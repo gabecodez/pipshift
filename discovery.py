@@ -1,4 +1,4 @@
-"""Read recent local agent activity. No prompts, tool arguments or reasoning are exported."""
+"""Read recent local agent activity. Only recognized terminal summaries and visible assistant prose are exported."""
 from contextlib import closing
 from hashlib import sha256
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import sys
 import time
+import terminal_preview as terminal
 
 ACTIVE_MS = 300_000
 FINISHED_MS = 60_000
@@ -66,6 +67,33 @@ def orca_state(db, turn, child=None):
     return "thinking" if last and any(value in THINKING for value in last) else "active"
 
 
+def with_screen(item, snippet):
+    if snippet:
+        item[1]["terminal"] = snippet
+    return item
+
+
+def orca_screen(db, scope, child=None):
+    owner = "root=1" if child is None else "root=0 AND producer_agent_id=?"
+    params = scope if child is None else (*scope, child)
+    row = db.execute(f"""SELECT json_extract(payload_json,'$.body') FROM journal_items
+        WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0 AND {owner}
+        AND kind IN ('tool-call','command') AND json_valid(payload_json)
+        AND (kind='command' OR lower(json_extract(payload_json,'$.body.name'))
+            IN ('shell','bash','exec_command','shell_command','powershell'))
+        ORDER BY ordinal DESC LIMIT 1""", params).fetchone()
+    if not row or not isinstance(row[0], str):
+        return {}
+    body = json.loads(row[0])
+    if not isinstance(body, dict):
+        return {}
+    output = body.get("output")
+    if isinstance(output, dict):
+        output = output.get("tail") or output.get("head")
+    return terminal.tool(body.get("name", "shell"), body.get("input") or body,
+                         output, body.get("exitCode"))
+
+
 def orca(path, now):
     with read_db(path) as db:
         chats = db.execute("""SELECT session_id,epoch,last_activity_at FROM journal_chat_state
@@ -98,7 +126,7 @@ def orca(path, now):
             scope = (sid, epoch, turn[0])
             phase = "done" if state == "done" else orca_state(db, scope)
             manager = snapshot("Orca", sid, stamp, phase, text)
-            yield manager
+            yield with_screen(manager, orca_screen(db, scope))
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
                 AND producer_agent_id IS NOT NULL AND root=0
@@ -112,7 +140,7 @@ def orca(path, now):
                 phase = "done" if state == "done" else orca_state(db, scope, child)
                 mini = snapshot("Orca", sid+child, stamp, phase, output)
                 mini[1].update(parentId=manager[1]["id"], name=f"Mini {number}", task="Orca subagent")
-                yield mini
+                yield with_screen(mini, orca_screen(db, scope, child))
 
 
 def linked(db, tables, table, sid, stamp, state, text):
@@ -123,6 +151,24 @@ def linked(db, tables, table, sid, stamp, state, text):
             parent = snapshot("OpenCode", row[0], stamp, "idle", "")
             item[1].update(parentId=parent[1]["id"], task="OpenCode subagent")
     return item
+
+
+def opencode_screen(db, mid, legacy=False):
+    table, kind, order = (("part", "json_extract(data,'$.type')", "time_updated")
+                          if legacy else ("session_part", "type", "ordinal"))
+    for raw, in db.execute(f"""SELECT data FROM {table} WHERE message_id=? AND {kind}='tool'
+                              ORDER BY {order} DESC LIMIT 16""", (mid,)):
+        part = json.loads(raw)
+        state = part.get("state") or {}
+        if not isinstance(state, dict):
+            continue
+        meta = state.get("metadata")
+        snippet = terminal.tool(part.get("name") or part.get("tool"), state.get("input"),
+                                state.get("output") or state.get("content"),
+                                meta.get("exit") if isinstance(meta, dict) else None)
+        if snippet:
+            return snippet
+    return {}
 
 
 def opencode_state(db, mid, legacy=False):
@@ -164,8 +210,8 @@ def opencode(path, now):
                     WHERE session_id=? AND message_id=? AND type='text'
                     ORDER BY ordinal DESC LIMIT 1""", (sid, mid)).fetchone() if kind != "user" else None
                 state = "done" if kind == "idle" else opencode_state(db, mid) if kind == "assistant" else "active"
-                yield linked(db, tables, "session_v2", sid, stamp, state,
-                               row[0] if row and row[0] else "")
+                item = linked(db, tables, "session_v2", sid, stamp, state, row[0] if row and row[0] else "")
+                yield with_screen(item, opencode_screen(db, mid) if kind != "user" else {})
         if {"message", "part"} <= tables:
             for sid, mid, stamp, completed, role in db.execute("""
                 SELECT session_id,id,time_updated,json_extract(data,'$.time.completed'),json_extract(data,'$.role')
@@ -183,8 +229,9 @@ def opencode(path, now):
                     WHERE message_id=? AND json_extract(data,'$.type')='text'
                     AND coalesce(json_extract(data,'$.synthetic'),0)=0
                     ORDER BY time_updated DESC LIMIT 1""", (mid,)).fetchone()
-                yield linked(db, tables, "session", sid, stamp, "done" if completed else opencode_state(db, mid, legacy=True),
-                               row[0] if row and row[0] else "")
+                state = "done" if completed else opencode_state(db, mid, legacy=True)
+                item = linked(db, tables, "session", sid, stamp, state, row[0] if row and row[0] else "")
+                yield with_screen(item, opencode_screen(db, mid, legacy=True))
 
 
 def visible_text(blocks):
@@ -232,11 +279,11 @@ def pi(directory, now):
             if header.get("parentSessionId"):
                 item[1].update(parentId=snapshot("Pi",header["parentSessionId"],stamp,"idle","")[1]["id"],
                                task="Pi subagent")
-            yield item
+            yield with_screen(item, terminal.latest(lines, "Pi"))
 
 
 def transcript(source, path, now):
-    """Use explicit public record types only. Never render raw JSON or tool content."""
+    """Use explicit public record types only. Never render raw JSON or arbitrary tool content."""
     stamp = int(path.stat().st_mtime * 1000)
     if stamp < now - ACTIVE_MS or not path.is_file() or path.is_symlink():
         return
@@ -324,7 +371,7 @@ def transcript(source, path, now):
         result = snapshot(source,key,stamp,state,text)
         if parent:
             result[1]["parentId"]=snapshot(source,parent,stamp,"idle","")[1]["id"]
-        return result
+        return with_screen(result, terminal.latest(lines, source))
 
 
 def files(home, now):
@@ -353,7 +400,14 @@ def files(home, now):
             calls = message.get("toolCalls") or []
             running = any(call.get("status") in RUNNING for call in calls)
             state = "working" if running else "thinking" if message.get("type") in THINKING else "active"
-            yield snapshot("Gemini CLI",path,stamp,state,text if isinstance(text,str) else "")
+            item = snapshot("Gemini CLI",path,stamp,state,text if isinstance(text,str) else "")
+            snippet = {}
+            if message.get("type") == "gemini":
+                for call in reversed(calls):
+                    snippet = terminal.tool(call.get("name"), call.get("args"), call.get("resultDisplay"))
+                    if snippet:
+                        break
+            yield with_screen(item, snippet)
         except (OSError,ValueError,TypeError,AttributeError,KeyError,IndexError):
             continue
 

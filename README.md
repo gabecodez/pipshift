@@ -18,7 +18,7 @@ The office grows in rows of two cubicles as more managers arrive. Subagents appe
 
 When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
 
-The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
+The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
 ### Bulletin board and kitchen
 
@@ -72,7 +72,22 @@ Open [the local office](http://127.0.0.1:8765) on the same machine in a modern b
 * **Process presence on Linux** — when no recent session is available for a harness, matching same-user processes share one sleeping placeholder per harness. Direct children of Orca’s provider launcher are excluded. Distinct sessions still get separate desks. Examples include Aider, Goose, Qwen Code, Kimi Code, Hermes Agent, Amp, Crush, Cline, Roo Code, Kilo Code, OpenHands, Continue, Droid, Mistral Vibe, Grok, Amazon Q, Kiro, Antigravity and Junie. This is a name match and can miss wrappers or match unrelated programs. It cannot tell whether a job is active or read its output. See [the registry](src/harnesses.json) for aliases and avatar palettes. A palette alone does not imply detection.
 * **Activity** — detected sessions with no recent events sleep after 90 seconds and leave after five minutes. Discovery reports completed turns for up to one minute. The open office holds unacknowledged results after that window. Process-only entries disappear when the executable exits. These are heuristics. Long silent runs can time out. Explicitly registered agents stay until they send a leave event. There is no fixed seat cap. Large teams require more GPU resources and zooming.
 
-Only visible assistant text in a supported record is displayed, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift does not display private reasoning, prompt records or tool arguments. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
+Speech bubbles use visible assistant text in a supported record, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift excludes private reasoning and prompt records from discovery. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
+
+### Terminal previews
+
+In the local office, a desk monitor can show the latest shell command, a few lines of output and the exit code. Click the agent to read a larger version. A shared desk cycles through previews every four seconds. With reduced motion, click each agent to see its own preview.
+
+Automatic detection reads structured shell events from supported session records. It keeps recognized command names and common verbs, selected short results such as test counts, build status and version numbers, and reported exit codes. Other command names appear as `shell`. Paths, arbitrary arguments and unrestricted stdout are excluded. These previews stay in the loopback UI. Pipshift never attaches to a terminal or runs the displayed commands. Chat-only sessions and process placeholders may have no shell events.
+
+Adapters can explicitly publish a short, plain-text excerpt with an update.
+
+```sh
+python3 bridge.py update checks --name Pi --task "Run tests" --state working --terminal-input "npm test"
+python3 bridge.py update checks --name Pi --task "Run tests" --state done --progress 100 --terminal-input "npm test" --terminal-output "24 passed" --exit-code 0
+```
+
+The HTTP equivalent is `"terminal":{"input":"npm test","output":"24 passed","exitCode":0}` inside the agent snapshot. Any of the three fields may be omitted. Leaving out `terminal` clears the display on the next update. Adapter excerpts are shared with connected office clients. Send only text safe for those viewers. The bridge drops some common secret patterns, strips terminal controls and keeps up to 64 characters of input and three 64-character output lines. The roster and environment endpoints exclude terminal text.
 
 ### What the animations mean
 

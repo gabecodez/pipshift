@@ -1,3 +1,4 @@
+import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
 import {
   OfficeTraffic,
@@ -639,10 +640,10 @@ const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
 const swivels = [];
 function terminal(pc, i) {
-  // Tiny fictional console. Nothing on the screen is executed or read from a shell.
+  // This canvas paints text only. It cannot execute terminal input.
   const screen = document.createElement("canvas");
-  screen.width = 76;
-  screen.height = 54;
+  screen.width = 152;
+  screen.height = 108;
   const ctx = screen.getContext("2d"),
     map = new T.CanvasTexture(screen);
   map.colorSpace = T.SRGBColorSpace;
@@ -671,10 +672,30 @@ function terminal(pc, i) {
     "run lint",
   ];
   let last;
-  terminals[i] = (typing, t) => {
+  terminals[i] = (typing, t, feed, demo) => {
     const frame = typing ? Math.floor(t * 6) + i * 27 : -1;
-    if (last === frame) return;
-    last = frame;
+    // Snapshots are replaced on each update. Reuse the texture between polls.
+    const key = feed || (demo ? "demo" : "live") + frame;
+    if (last === key) return;
+    last = key;
+    if (monitorText(feed)) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, screen.width, screen.height);
+      ctx.font = "bold 15px monospace";
+      const rows = monitorRows(feed);
+      rows.forEach(([value, color], j) => {
+        ctx.fillStyle = color;
+        ctx.fillText(value, 5, 18 + j * 20, 142);
+      });
+      if (rows.length < 5 && !Number.isInteger(feed.exitCode)) {
+        ctx.fillStyle = "#86ffe2";
+        ctx.fillRect(5, 8 + rows.length * 20, 8, 11);
+      }
+      map.needsUpdate = true;
+      return;
+    }
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 76, 54);
     ctx.font = "bold 10px monospace";
@@ -683,7 +704,10 @@ function terminal(pc, i) {
       ctx.fillText(s, 4, y);
     };
     line(11, "> pipshift", "#fff4a2");
-    if (typing) {
+    if (typing && !demo) {
+      line(26, "working…");
+      ctx.fillRect(4, 36, 5 + (frame % 16) * 4, 5);
+    } else if (typing) {
       const cmd = commands[Math.floor(frame / 30) % commands.length],
         step = frame % 30;
       line(23, "$ " + cmd.slice(0, step) + (step < cmd.length ? "_" : ""));
@@ -1789,7 +1813,7 @@ function face(model, target, dt, reduce) {
     Math.atan2(Math.sin(d), Math.cos(d)) *
     (reduce ? 1 : 1 - Math.exp(-10 * dt));
 }
-export function draw(all, t, dt, labels, reduce) {
+export function draw(all, t, dt, labels, reduce, demo) {
   kettle(reduce ? 0 : t);
   animateItems(reduce);
   const { managers: agents, slots, desks } = layout(all);
@@ -1833,8 +1857,9 @@ export function draw(all, t, dt, labels, reduce) {
     if (actor.visit) visits.set(i, actor.visit);
   }
   const talking = drawMinis(all, slots, t, dt, reduce);
+  const screens = deskScreens(all, agents, slots, reduce ? 0 : t);
   terminals.forEach((fn, i) => {
-    if (!agents[i]) fn(false, 0);
+    if (!agents[i]) fn(false, 0, screens.get(i), demo);
   });
   furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
   const groups = meetings(agents);
@@ -1940,7 +1965,7 @@ export function draw(all, t, dt, labels, reduce) {
       work = pose === "typing";
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
-    terminals[i](work, reduce ? 3 : t);
+    terminals[i](work, reduce ? 3 : t, screens.get(i), demo);
     if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
       face(

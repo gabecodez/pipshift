@@ -1,3 +1,4 @@
+import { monitorText } from "./monitor.mjs";
 import { inProgress } from "./activity.mjs";
 import {
   setOffice,
@@ -427,7 +428,7 @@ if (preview) {
   });
   // A viewport resize clears WebGL, even if the visitor paused the preview.
   window.addEventListener("resize", () => {
-    if (paused) draw(agents, elapsed, 0, labels, reduce);
+    if (paused) draw(agents, elapsed, 0, labels, reduce, !live);
   });
   canvas.addEventListener("webglcontextlost", () =>
     signalPreview("office-lost"),
@@ -446,7 +447,7 @@ function frame(ms) {
     elapsed += dt;
     if (!live) tick();
   }
-  draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
+  draw(agents, elapsed, paused ? 0 : dt, labels, reduce, !live);
   if (preview && !previewReady) {
     previewReady = true;
     signalPreview("office-ready");
@@ -1292,6 +1293,9 @@ function detail(i) {
     () => closet(agents.find((b) => b.id === a.id) || a),
     "edit-outfit",
   );
+  const screen = append("pre", "");
+  screen.className = "desk-terminal";
+  screen.setAttribute("aria-label", "Terminal preview");
   const outfitInfo = append("small", "");
   const deskInfo = append("p", "");
   const team = append("div", "");
@@ -1369,6 +1373,8 @@ function detail(i) {
       .filter(Boolean)
       .join(" · ");
     $("section p").textContent = current.task;
+    screen.textContent = monitorText(current.terminal);
+    screen.hidden = !screen.textContent;
     if (managed) {
       toggle(current);
       const previous = current.history.slice(
@@ -1592,6 +1598,13 @@ async function api(link, path, data) {
           ["color", "item", "mug"].some(
             (k) => a.desk[k] != null && typeof a.desk[k] !== "string",
           )) ||
+        (a.terminal != null &&
+          (typeof a.terminal !== "object" ||
+            ["input", "output"].some(
+              (k) => a.terminal[k] != null && typeof a.terminal[k] !== "string",
+            ) ||
+            (a.terminal.exitCode != null &&
+              !Number.isInteger(a.terminal.exitCode)))) ||
         (a.messages === true &&
           a.conversation != null &&
           (!Array.isArray(a.conversation) ||
@@ -1645,7 +1658,10 @@ function receive(next) {
   next.forEach((a) => {
     const prev = agents.find((b) => b.id === a.id);
     if (a.question && a.requestId !== prev?.requestId) beep();
-    if (JSON.stringify(prev) !== JSON.stringify(a))
+    if (
+      JSON.stringify({ ...prev, terminal: undefined }) !==
+      JSON.stringify({ ...a, terminal: undefined })
+    )
       log(
         a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""),
       );

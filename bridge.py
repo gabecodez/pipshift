@@ -1,6 +1,7 @@
 """Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
 from discovery import discover
+from terminal_preview import preview
 from runner import Studio
 from office import Office, DESK, LOOK, BOARD_SIZE, environment
 import json
@@ -99,6 +100,18 @@ def handle(method, path, data, rows=None):
         for key in ("output", "summary"):
             if data.get(key):
                 item[key] = field(data, key, 4000)
+        if "terminal" in data:
+            screen = data["terminal"]
+            if not isinstance(screen, dict) or not any(k in screen for k in ("input","output","exitCode")):
+                raise ValueError("terminal")
+            code = screen.get("exitCode")
+            if code is not None and (type(code) is not int or not -255 <= code <= 65535):
+                raise ValueError("exitCode")
+            command = field(screen, "input", 500) if "input" in screen else ""
+            output = field(screen, "output", 4000) if "output" in screen else ""
+            snippet = preview(command, output, code, supplied=True)
+            if snippet:
+                item["terminal"] = snippet
         for key in ("harness","meeting"):
             if data.get(key):
                 item[key] = field(data,key)
@@ -202,6 +215,10 @@ class Handler(BaseHTTPRequestHandler):
             share = parts.path in ("/create", "/prompt") and data.get("environment") is True
             scan = self.server.scan and (share or parts.path in ("/agents", "/roster", "/actions", "/environment"))
             rows = discover() if scan else []
+            # Only the loopback UI gets automatically detected shell excerpts.
+            if not local_ui or parts.path != "/agents":
+                for row in rows:
+                    row.pop("terminal", None)
             with lock:
                 if action:
                     if share:
@@ -242,6 +259,9 @@ def main():
     update.add_argument("--parent", dest="parentId")
     update.add_argument("--output")
     update.add_argument("--summary")
+    update.add_argument("--terminal-input")
+    update.add_argument("--terminal-output")
+    update.add_argument("--exit-code", type=int)
     update.add_argument("--talking-to", dest="talkingTo")
     update.add_argument("--messages", action="store_true", default=argparse.SUPPRESS,
                         help="Accept direct messages until leaving the office")
@@ -287,6 +307,10 @@ def main():
         parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
+        screen = {"input": data.pop("terminal_input"), "output": data.pop("terminal_output"),
+                  "exitCode": data.pop("exit_code")}
+        if any(value is not None for value in screen.values()):
+            data["terminal"] = {k:v for k,v in screen.items() if v is not None}
     path = "agents" if cmd == "update" else cmd
     if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "return"):
         path = "actions"

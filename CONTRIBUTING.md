@@ -14,9 +14,9 @@ Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:80
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Bundles the browser entry point into `docs/club.js`. Rebuild after changing imported JavaScript or the harness registry. |
+| `npm run build` | Builds the public docs and bundles the browser entry point into `docs/club.js`. Rebuild after changing imported JavaScript or the harness registry. |
 | `npm test` | Runs Python and JavaScript tests. The HTTP tests bind temporary loopback ports. |
-| `npm run check` | Runs both suites, then checks that the committed bundle matches a fresh in-memory build. It leaves the working tree alone. |
+| `npm run check` | Runs both suites, then checks that the committed website pages and bundle match a fresh in-memory build. It leaves the working tree alone. |
 | `python3 -m unittest test_discovery test_continuity` | Runs just the session reader and handoff tests. |
 | `node --test test_navigation.mjs test_meetings.mjs test_roundup.mjs` | Runs the route, meeting and mini roundup tests. |
 
@@ -64,6 +64,12 @@ For a release, dispatch **Desktop packages** in GitHub Actions. Each OS builds i
 | Animate mini excursions | [src/roundup.mjs](src/roundup.mjs) schedules trips on the manager’s motion actor. [src/play-poses.mjs](src/play-poses.mjs) animates the gestures. Use the traffic controller for both legs of a trip so a returning mini has a clear path. Keep these choices out of bridge snapshots. |
 | Change a reaction | [src/activity.mjs](src/activity.mjs) selects the desk pose. [src/sleep.mjs](src/sleep.mjs), [src/bubbles.mjs](src/bubbles.mjs) and [src/monitor.mjs](src/monitor.mjs) handle snores, dialogue and screens. [src/voice.mjs](src/voice.mjs) manages voice turns. |
 | Edit the demo or homepage | [src/choices.mjs](src/choices.mjs) drives simulated decisions. [src/showcase.mjs](src/showcase.mjs) scripts the preview. [docs/preview.js](docs/preview.js) controls the homepage embed. Edit HTML and CSS directly in [docs](docs/). |
+
+## Keep public documentation current
+
+When a feature, command, integration or data flow changes, update the relevant README section in the same change. The guide uses the README from **Explore the office** onward. Linux process aliases come from `src/harnesses.json`. The policy sources live in `website/`. Review the privacy policy whenever storage, hosting, discovery or connected services change.
+
+Run `npm run build` to refresh `docs/guide.html`, `docs/privacy.html` and `docs/terms.html`. They share navigation and footer markup with `docs/index.html`. Commit the generated pages alongside their sources. Run `npm run check` to catch stale files and broken site links. The Pages workflow builds fresh copies on each push to main.
 
 ## Before opening a pull request
 

@@ -25,9 +25,10 @@
     <meta property="og:url" content="https://gabecodez.github.io/pipshift/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="launch.css?v=8" />
-    <script src="preview.js?v=5" defer></script>
-    <script type="module" src="platform.mjs"></script>
+    <link rel="stylesheet" href="launch.css?v=9" />
+    <script src="stars.js" defer></script>
+    <script src="preview.js?v=6" defer></script>
+    <script type="module" src="platform.mjs?v=2"></script>
   </head>
   <body>
     <header>
@@ -35,9 +36,8 @@
         <a class="brand" href="./"
           ><img src="logo.svg" width="51" height="51" alt="" />Pipshift</a
         >
-        <a class="web-link" href="#web">Web setup</a>
-        <a class="nav-download" href="#setup">Download</a
-        ><a
+        <a href="guide.html">Docs</a>
+        <a
           class="btn repo"
           href="https://github.com/gabecodez/pipshift"
           aria-label="Pipshift on GitHub"
@@ -60,6 +60,11 @@
           </span>
         </a>
       </nav>
+      <div class="install">
+        <a href="#web">Terminal install</a>
+        <code>git clone https://github.com/gabecodez/pipshift.git &amp;&amp; python3 pipshift/bridge.py serve --launch</code>
+        <button type="button" data-copy aria-live="polite">Copy</button>
+      </div>
     </header>
     <main>
       <section class="hero">
@@ -160,7 +165,7 @@
             </li>
           </ul>
           <a
-            href="https://github.com/gabecodez/pipshift#what-gets-detected"
+            href="guide.html#what-gets-detected"
             aria-label="See all supported harnesses and detection details"
             >…and more</a
           >
@@ -206,6 +211,33 @@
         </section>
       </div>
       <section id="meet" aria-labelledby="meet-title">
+        <div class="intro">
+          <span class="label"><i></i> Interactive demo</span>
+          <h2 id="meet-title">Try a chat with <em>Pi</em></h2>
+          <p>
+            Ask Pi about its task. Type a message, dictate a draft or use
+            <strong>Voice mode</strong> to hear replies aloud.
+          </p>
+          <div class="actions">
+            <a class="btn play" href="office.html#talk"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16"
+                /></svg
+              >Talk to Pi</a
+            >
+          </div>
+          <small
+            >Voice needs a supported browser and microphone permission.</small
+          >
+        </div>
+        <div class="chat-preview" aria-label="Example conversation">
+          <div class="toy-title">Pi <span>Chat preview</span></div>
+          <p>What did you change?</p>
+          <p>I fixed the search filter. All 12 tests passed. Want to see the changes?</p>
+        </div>
+      </section>
+      <section id="wardrobe" aria-labelledby="wardrobe-title">
         <div class="toy">
           <div class="toy-title">
             <span>Pi’s wardrobe</span><span aria-hidden="true">✦ ✦ ✦</span>
@@ -240,44 +272,80 @@
           </div>
         </div>
         <div class="intro">
-          <span class="label"><i></i> Interactive demo</span>
-          <h2 id="meet-title">Try a chat with <em>Pi</em></h2>
-          <p>
-            Ask Pi about its task. Type a message, dictate a draft or use
-            <strong>Voice mode</strong> to hear replies aloud.
-          </p>
+          <span class="label"><i></i> Wardrobe</span>
+          <h2 id="wardrobe-title">Dress your <em>agents</em></h2>
           <p>
             Tap Pi to pet it. Use the arrows to preview outfits, then open the
             wardrobe to edit your selection. Agents can also choose their own
             clothes and desk decorations.
           </p>
           <div class="actions">
-            <a class="btn play" href="office.html#talk"
-              ><svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16"
-                /></svg
-              >Talk to Pi</a
-            >
             <a class="btn dress" href="office.html#wardrobe-kitty"
               >Open wardrobe</a
             >
           </div>
-          <small
-            >Voice needs a supported browser and microphone permission.</small
-          >
         </div>
       </section>
-      <section id="setup">
+      <section id="rooms" aria-labelledby="rooms-title">
+        <div>
+          <span class="label"><i></i> Office designs</span>
+          <h2 id="rooms-title">Choose a room</h2>
+          <p>Switch between the Studio, Tea room, Arcade and Seaside offices.
+            Use the paint roller in the office to change rooms while your team works.</p>
+        </div>
+        <figure class="gallery">
+          <a
+            href="desktop-arcade.png"
+            aria-label="View full-size desktop screenshot"
+          >
+            <img
+              src="desktop-arcade.png"
+              loading="lazy"
+              width="1120"
+              height="800"
+              alt="Pipshift desktop demo with six agents in the Arcade office"
+            />
+          </a>
+          <figcaption>
+            <div
+              class="designs"
+              role="group"
+              aria-label="Preview an office design"
+              hidden
+            >
+              <button type="button" data-room="studio" aria-pressed="false">
+                Studio
+              </button>
+              <button type="button" data-room="tea" aria-pressed="false">
+                Tea room
+              </button>
+              <button type="button" data-room="arcade" aria-pressed="true">
+                Arcade
+              </button>
+              <button type="button" data-room="seaside" aria-pressed="false">
+                Seaside
+              </button>
+            </div>
+            <small
+              ><a href="office.html#design"
+                >Try these designs in the web demo</a
+              ></small
+            >
+          </figcaption>
+        </figure>
+      </section>
+      <section id="setup" aria-labelledby="setup-title">
         <div>
           <span class="label"><i></i> Desktop app · v0.4.0</span>
-          <h2>Download Pipshift</h2>
+          <h2 id="setup-title">Download Pipshift</h2>
           <p>
             Unpack the app and open Pipshift. The app includes Python and starts
             the local bridge that connects your office to your agents. Choose
             <strong>View → Always on top</strong> to keep the office visible
             over your editor.
           </p>
+        </div>
+        <div>
           <div class="downloads" aria-label="Desktop downloads">
             <a
               class="btn"
@@ -366,46 +434,6 @@
             <span>Coming soon</span>
           </div>
         </div>
-        <figure class="gallery">
-          <a
-            href="desktop-arcade.png"
-            aria-label="View full-size desktop screenshot"
-          >
-            <img
-              src="desktop-arcade.png"
-              loading="lazy"
-              width="1120"
-              height="800"
-              alt="Pipshift desktop demo with six agents in the Arcade office"
-            />
-          </a>
-          <figcaption>
-            <div
-              class="designs"
-              role="group"
-              aria-label="Preview an office design"
-              hidden
-            >
-              <button type="button" data-room="studio" aria-pressed="false">
-                Studio
-              </button>
-              <button type="button" data-room="tea" aria-pressed="false">
-                Tea room
-              </button>
-              <button type="button" data-room="arcade" aria-pressed="true">
-                Arcade
-              </button>
-              <button type="button" data-room="seaside" aria-pressed="false">
-                Seaside
-              </button>
-            </div>
-            <small
-              ><a href="office.html#design"
-                >Try these designs in the web demo</a
-              ></small
-            >
-          </figcaption>
-        </figure>
       </section>
       <section id="web" aria-labelledby="web-title">
         <div>
@@ -426,12 +454,7 @@
           <div class="terminal">
             <div>
               <span>Terminal</span
-              ><button
-                type="button"
-                onclick="navigator.clipboard.writeText(document.querySelector('code').textContent).then(()=>this.textContent='Copied!',()=>this.textContent='Select to copy')"
-              >
-                Copy
-              </button>
+              ><button type="button" data-copy aria-live="polite">Copy</button>
             </div>
             <pre><code>git clone https://github.com/gabecodez/pipshift.git
 cd pipshift
@@ -445,7 +468,7 @@ python3 bridge.py serve --launch</code></pre>
           <h3>Existing sessions</h3>
           <p>
             Pipshift detects recent sessions from Orca, Codex and
-            <a href="https://github.com/gabecodez/pipshift#what-gets-detected"
+            <a href="guide.html#what-gets-detected"
               >other supported tools</a
             >. These sessions are read-only. Pipshift groups subagents at the
             same desk when the session includes a parent ID. For Grok Build and
@@ -462,7 +485,7 @@ python3 bridge.py serve --launch</code></pre>
           <p>
             Use the
             <a
-              href="https://github.com/gabecodez/pipshift#explicit-integrations"
+              href="guide.html#explicit-integrations"
               >bridge API</a
             >
             to let local or cloud agents report progress, pin notes and ask you
@@ -473,11 +496,33 @@ python3 bridge.py serve --launch</code></pre>
     </main>
     <footer>
       <div>
-        <a href="https://github.com/gabecodez/pipshift/blob/main/LICENSE"
-          >License</a
-        ><a href="https://github.com/gabecodez/pipshift#start-your-office"
-          >Setup guide ↗</a
-        ><a href="https://github.com/gabecodez/pipshift/issues">Feedback ↗</a>
+        <div>
+          <strong>Pipshift</strong>
+          <a href="office.html">Web demo</a>
+          <a href="./#setup">Desktop downloads</a>
+          <a href="./#web">Terminal setup</a>
+        </div>
+        <div>
+          <strong>Resources</strong>
+          <a href="guide.html">Documentation</a>
+          <a href="guide.html#what-gets-detected">Supported agents</a>
+          <a href="guide.html#http-and-cloud-integration">Bridge API</a>
+        </div>
+        <div>
+          <strong>Project</strong>
+          <a href="https://github.com/gabecodez/pipshift">GitHub</a>
+          <a href="guide.html#development">Contribute</a>
+          <a href="https://github.com/gabecodez/pipshift/issues">Report an issue</a>
+        </div>
+        <div>
+          <strong>Legal</strong>
+          <a href="terms.html">Terms and conditions</a>
+          <a href="privacy.html">Privacy policy</a>
+          <a href="https://github.com/gabecodez/pipshift/blob/main/LICENSE">License</a>
+        </div>
+      </div>
+      <div class="byline">
+        <a class="gabe-credit" href="https://gabecodez.dev/"><img src="gabecodez.png" width="24" height="24" alt="">Made by @gabecodez</a>
       </div>
     </footer>
   </body>

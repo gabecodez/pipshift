@@ -1,0 +1,29 @@
+Pipshift runs in a browser, on a desktop or through a bridge you choose. The public demo starts with a fictional team. You can explore it without connecting any accounts.
+
+## Visiting the site
+
+[GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) hosts this website and logs visitor IP addresses for security. The GitHub button requests the repository's star count from GitHub's API. That request sends no agent data or sign-in cookies. See the [GitHub privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+The homepage checks platform and processor information in your browser to suggest a download. Pipshift uses this information locally. The site includes no advertising or third-party analytics scripts.
+
+## Connecting an office
+
+The local bridge can read supported session records and, on Linux, check running processes for agents. An office can show names, status, tasks, visible assistant text and selected command previews. These can contain sensitive project details. Use a trusted computer. To turn off automatic discovery, start the bridge with `python3 bridge.py serve --manual`.
+
+Connecting a browser or mobile app to a bridge gives that client access to office data. A remote adapter receives your connection token and any messages and answers you send through it. Only connect to services you trust. Keep your token private. For sensitive work use the local office from a checkout you have reviewed.
+
+## Chats and voice
+
+Creating a live chat or sending a message can pass text to your configured agent, its provider or your adapter. They may keep their own logs and history. Check their policies before sharing sensitive information.
+
+Dictation and voice mode require microphone access. [Some browsers send audio to an online recognition service](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use **End voice** to stop or revoke microphone permission in your browser or device settings.
+
+## Storage and removal
+
+Room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
+
+The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.
+
+## Questions
+
+Use the [maintainer's contact links](https://gabecodez.dev/) for privacy questions. Keep tokens, private transcripts and identifying details out of public GitHub issues.

@@ -52,6 +52,11 @@ export async function platform({
 async function showDownload() {
   const { id, build, mobile } = await platform(navigator);
   if (!id) return;
+  if (id === "windows") {
+    for (const code of document.querySelectorAll(".install code, .terminal code"))
+      code.textContent = code.textContent.replace("python3 ", "py -3 ");
+    document.querySelector(".install a").textContent = "Command Prompt";
+  }
   const os = {
     mac: "Mac",
     windows: "Windows",
@@ -63,12 +68,10 @@ async function showDownload() {
   const button = document.querySelector(".primary-download");
   const choice =
     build && document.querySelector('[data-build="' + build + '"]');
-  for (const link of [button, document.querySelector(".nav-download")]) {
-    const image = new Image(24, 24);
-    image.src = "marks/" + mark + ".svg";
-    image.alt = "";
-    link.prepend(image);
-  }
+  const image = new Image(24, 24);
+  image.src = "marks/" + mark + ".svg";
+  image.alt = "";
+  button.prepend(image);
   if (choice) {
     button.href = choice.href;
     button.title =

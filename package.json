@@ -4,15 +4,16 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/docs.mjs",
     "test": "python3 -m unittest && node --test test_*.mjs",
-    "check": "npm test && node scripts/build.mjs --check",
+    "check": "npm test && node scripts/build.mjs --check && node scripts/docs.mjs --check",
     "start": "python3 -m http.server 8080 -d docs -b 127.0.0.1"
   },
   "dependencies": {
     "three": "0.170.0"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "marked": "15.0.12"
   }
 }

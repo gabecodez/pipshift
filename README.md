@@ -1,6 +1,6 @@
 # Pipshift
 
-[Project site](https://gabecodez.github.io/pipshift/) · [Open the web demo](https://gabecodez.github.io/pipshift/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
+[Project site](https://gabecodez.github.io/pipshift/) · [Documentation](https://gabecodez.github.io/pipshift/guide.html) · [Open the web demo](https://gabecodez.github.io/pipshift/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
 **An open-source visual workspace for AI agents.** Start an OpenCode, Pi or Claude Code conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
@@ -12,9 +12,9 @@
 
 The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
-[Meet Pi](https://gabecodez.github.io/pipshift/#meet) lets you pet Pi, browse four outfits and open the selected look in the demo wardrobe. **Talk to Pi** opens a simulated chat. The microphone stays off until you choose dictation or voice mode.
+[Talk to Pi](https://gabecodez.github.io/pipshift/#meet) opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the [wardrobe showcase](https://gabecodez.github.io/pipshift/#wardrobe), pet Pi, browse four outfits and open the selected look in the demo.
 
-Select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
+[Preview the rooms](https://gabecodez.github.io/pipshift/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
 
 The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
@@ -87,6 +87,8 @@ git clone https://github.com/gabecodez/pipshift.git
 cd pipshift
 python3 bridge.py serve --launch
 ```
+
+The homepage terminal shortcut combines the clone and startup steps. On Windows, use Command Prompt and replace `python3` with `py -3`. The clone creates a local folder. Run the server again from that folder when you restart your computer.
 
 Choose **+ Create** in the [local office](http://127.0.0.1:8765/), pick **OpenCode**, **Pi** or **Claude Code** and select **Start harness**. The agent walks to a cubicle. Enter your own first prompt or leave it blank to request a short greeting. Both options invoke your configured provider. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.
 

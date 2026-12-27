@@ -1,3 +1,4 @@
+import { inProgress } from "./activity.mjs";
 import { setOffice, look, wear, options, outfit, fabrics } from "./outfits.mjs";
 import { pat, tryOn } from "./world";
 import { Voice } from "./voice.mjs";
@@ -549,11 +550,11 @@ function writable(a) {
 function conversation(a) {
   if (!a.managed) return a.conversation || [];
   const history = a.history || [];
-  return a.state === "working" ? [...history, { prompt: a.task }] : history;
+  return inProgress(a) ? [...history, { prompt: a.task }] : history;
 }
 function busy(a) {
   return a.managed
-    ? a.state === "working"
+    ? inProgress(a)
     : !!a.conversation?.length && !a.conversation.at(-1).answer;
 }
 let demoMessage = 0;
@@ -730,7 +731,7 @@ function chat(id) {
     send.disabled = locked || input.readOnly;
     if (!waiting) return;
     if (b.managed) {
-      if (b.completionId === waiting.id && b.state !== "working")
+      if (b.completionId === waiting.id && !inProgress(b))
         settle(b.failure, b.output);
     } else {
       const answer = turns.find(
@@ -776,7 +777,7 @@ function demoTurn(id, harness, prompt, environment) {
   }
   a.environment = environment;
   a.task = prompt;
-  a.state = "working";
+  a.state = "thinking";
   a.output = "";
   a.due = elapsed + (id == null ? 5 : 2);
   paused = false;
@@ -831,10 +832,11 @@ function studioForm(a) {
   let ready = !!a,
     pending = false;
   function toggle(current) {
-    submit.disabled = !ready || pending || current?.state === "working";
+    submit.disabled = !ready || pending || inProgress(current);
     if (a)
-      submit.textContent =
-        current?.state === "working" ? "Working…" : "Send prompt";
+      submit.textContent = inProgress(current)
+        ? "Waiting for reply…"
+        : "Send prompt";
     if (close) close.disabled = submit.disabled;
   }
   if (!a) {
@@ -1236,7 +1238,7 @@ function detail(i) {
         a.answer = answer;
         a.output = "Got it, thanks!";
         delete a.question;
-        a.state = "working";
+        a.state = "thinking";
         a.progress = Math.min(100, a.progress + 5);
       }
       log("You answered " + a.name + " · " + answer);
@@ -1254,7 +1256,7 @@ function detail(i) {
 $("#settings").onclick = () => {
   panel(
     "Settings",
-    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
+    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
@@ -1310,7 +1312,9 @@ async function api(link, path, data) {
         !["id", "name", "task", "state"].every(
           (k) => typeof a[k] === "string" && a[k],
         ) ||
-        !["working", "thinking", "help", "done", "idle"].includes(a.state) ||
+        !["active", "working", "thinking", "help", "done", "idle"].includes(
+          a.state,
+        ) ||
         (a.outing != null &&
           (!["water", "snack"].includes(a.outing.kind) ||
             typeof a.outing.id !== "string")) ||

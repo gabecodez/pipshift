@@ -21,7 +21,7 @@ ASSETS = Path(__file__).resolve().parent / "docs"
 TYPES = {"office.html": "text/html", "club.js": "text/javascript", "style.css": "text/css",
          "thought.svg": "image/svg+xml", "thought-tail.svg": "image/svg+xml",
          "logo.svg": "image/svg+xml", "pixelify-sans.woff2": "font/woff2", "nunito.woff2": "font/woff2"}
-STATES = ("working", "thinking", "idle", "done")
+STATES = ("active", "working", "thinking", "idle", "done")
 agents, answers = {}, {}
 lock = Lock()
 office = Office()
@@ -77,7 +77,7 @@ def handle(method, path, data, rows=None):
         if len(answers) > 500:
             del answers[next(iter(answers))]
         del agent["requestId"], agent["question"]
-        agent["state"] = "working"
+        agent["state"] = "active"
         return 200, {"ok": True}
     if method == "POST" and path == "/agents":
         uid = field(data, "id")
@@ -228,7 +228,7 @@ def main():
     update.add_argument("id")
     update.add_argument("--name")
     update.add_argument("--task", required=True)
-    update.add_argument("--state", choices=STATES, default="working")
+    update.add_argument("--state", choices=STATES, default="active")
     update.add_argument("--progress", type=int, default=0)
     update.add_argument("--question")
     update.add_argument("--meeting")

@@ -76,11 +76,18 @@ class Studio:
     def merge(self, rows, local):
         now = time.monotonic()
         self.dismissed = {k: t for k, t in self.dismissed.items() if t > now}
-        active = {s["agent"]["harness"] for s in self.sessions.values() if s["agent"]["state"] == "working"}
+        active = {s["agent"]["harness"] for s in self.sessions.values() if s["agent"]["state"] == "active"}
         visible = [a for a in rows if a["id"] not in self.sessions and a["id"] not in self.dismissed
                    and not (a.get("presenceOnly") and a.get("harness") in active)]
         if local:
-            visible.extend(s["agent"].copy() for s in self.sessions.values())
+            # Keep launch/close locking independent of the live animation.
+            phases = {row["id"]: row.get("state") for row in rows}
+            for session in self.sessions.values():
+                agent = session["agent"].copy()
+                phase = phases.get(agent["id"])
+                if agent["state"] == "active" and phase in ("thinking", "working"):
+                    agent["state"] = phase
+                visible.append(agent)
         return visible
 
     def action(self, command, data, rows=()):
@@ -91,7 +98,7 @@ class Studio:
             if not isinstance(uid, str) or uid not in self.sessions:
                 return 404, {"error": "This desk has closed."}
             session = self.sessions[uid]
-            if session["agent"]["state"] == "working":
+            if session["agent"]["state"] == "active":
                 return 409, {"error": "Wait for the current answer."}
             if command == "dismiss":
                 session["folder"].cleanup()
@@ -102,7 +109,7 @@ class Studio:
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000 or "\x00" in prompt:
             return 400, {"error": "Enter a prompt of up to 4,000 characters."}
         prompt = prompt.strip()
-        if sum(s["agent"]["state"] == "working" for s in self.sessions.values()) >= 4:
+        if sum(s["agent"]["state"] == "active" for s in self.sessions.values()) >= 4:
             return 409, {"error": "Four agents are working. Try again after one finishes."}
         if command == "create":
             harness = data.get("harness")
@@ -111,13 +118,13 @@ class Studio:
             if len(self.sessions) >= 24:
                 return 409, {"error": "Close an unused desk before creating another."}
             sid = "ses_" + secrets.token_hex(14) if harness == "OpenCode" else str(uuid.uuid4())
-            uid = snapshot(harness, sid, 0, "working", "")[1]["id"]
+            uid = snapshot(harness, sid, 0, "active", "")[1]["id"]
             agent = dict(id=uid, name=harness+" "+uid[-3:].upper(), harness=harness,
                          managed=True, progress=None, history=[])
             session = dict(sid=sid, agent=agent, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
             self.sessions[uid] = session
         agent = session["agent"]
-        agent.update(task=prompt, state="working", output="", failure="", completionId=secrets.token_hex(8))
+        agent.update(task=prompt, state="active", output="", failure="", completionId=secrets.token_hex(8))
         context = None
         if data.get("environment") is True:
             team = {a["id"]: a for a in rows}

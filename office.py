@@ -14,7 +14,7 @@ def environment(rows, uid=None):
     desk = seats.get(occupant.get("parentId", uid))
     total = max(4, (len(seats) + 1) // 2 * 2)
     states = {state: sum(a["state"] == state for a in rows)
-              for state in ("working", "thinking", "help", "idle", "done")}
+              for state in ("active", "working", "thinking", "help", "idle", "done")}
     return {
         "cubicles": {"total": total, "occupied": len(seats), "perRow": 2},
         "yourDesk": desk,
@@ -52,7 +52,7 @@ class Office:
         now = time.monotonic()
         for uid, activity in list(self.activities.items()):
             a = roster.get(uid)
-            if (not a or now >= activity["end"] or a["state"] not in ("working", "thinking")
+            if (not a or now >= activity["end"] or a["state"] not in ("active", "working", "thinking")
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
@@ -105,7 +105,7 @@ class Office:
                 return 404, {"error": "Unknown invitee"}
             if (a.get("parentId") or a.get("question") or a.get("meeting") or a.get("talkingTo")
                     or member in occupied or member in self.activities
-                    or a["state"] not in ("working", "thinking")):
+                    or a["state"] not in ("active", "working", "thinking")):
                 return 409, {"error": "Unavailable agent", "id": member}
         # Reserve the shared meeting area or refreshment station atomically.
         if any((kind == "meet") == (v["kind"] == "meet") for v in self.activities.values()):

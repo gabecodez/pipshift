@@ -18,7 +18,7 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(200, bridge.handle("POST", "/reply", reply)[0])
         self.assertEqual(409, bridge.handle("POST", "/reply", reply)[0])
         self.assertEqual("Today", bridge.handle("GET", "/answer", reply)[1]["answer"])
-        self.assertEqual("working", bridge.agents["a"]["state"])
+        self.assertEqual("active", bridge.agents["a"]["state"])
 
     def test_replaced(self):
         rid = self.update(question="Where?")[1]["requestId"]

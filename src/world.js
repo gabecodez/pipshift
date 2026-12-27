@@ -1,3 +1,4 @@
+import { deskPose, inProgress } from "./activity.mjs";
 import { look, fabrics } from "./outfits.mjs";
 import { completions } from "./lifecycle.mjs";
 import { colors as deskColors, styleFor } from "./choices.mjs";
@@ -1238,7 +1239,7 @@ function breaks(agents, groups, t) {
       groups[j].length === 1 &&
       !visits.has(j) &&
       !arrivals.has(a.id) &&
-      (a.state === "working" || a.state === "thinking"),
+      inProgress(a),
   );
   if (i >= 0) {
     const { id, kind } = agents[i].outing;
@@ -1307,21 +1308,26 @@ function drawMinis(agents, t, reduce) {
             (a.meeting && a.meeting === b.meeting)),
       );
       const dest = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
+      const pose = deskPose(a, peers.length > 0 || pats.has(a.id));
       m.p.rotation.y =
-        peers.length || a.state === "working"
+        pose === "typing"
           ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
           : 0.52;
       m.body.position.y =
         -0.58 + (a.state === "done" ? 0 : 0.08 * Math.sin(s * 5));
-      m.head.rotation.z = 0.14 * Math.sin(s * 2);
+      m.head.rotation.z = (pose === "thinking" ? 0.21 : 0.04) * Math.sin(s * 2);
       m.feet.forEach((f) => (f.position.y = 0.2));
-      m.head.rotation.x = 0;
+      m.head.rotation.x = pose === "thinking" ? -0.14 : 0;
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) =>
         h.position.set(
           k ? 0.47 : -0.47,
           1.3 +
-            (a.state === "working" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.12),
+            (pose === "typing"
+              ? 0.21 * Math.sin(s * 10 + k * 3)
+              : pose === "thinking" && k
+                ? 0.36
+                : 0.04),
           0.49,
         ),
       );
@@ -1631,11 +1637,21 @@ export function draw(all, t, dt, labels, reduce) {
       (agent.state === "idle" || agent.state === "done");
     const other = talking.get(i),
       walk = arriving.has(i) || (visits.has(i) && !stop && other === undefined),
-      think = agent.state === "thinking",
-      work = agent.state === "working" && !stop;
+      pose = deskPose(
+        agent,
+        away ||
+          clap ||
+          wave != null ||
+          other !== undefined ||
+          pats.has(agent.id) ||
+          (labels[i].message?.direct &&
+            showMessage(labels[i].message, t, false)),
+      ),
+      think = pose === "thinking",
+      work = pose === "typing";
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
-    terminals[i](work && !walk && !clap && other === undefined, reduce ? 3 : t);
+    terminals[i](work, reduce ? 3 : t);
     if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
       face(
@@ -1676,9 +1692,11 @@ export function draw(all, t, dt, labels, reduce) {
         ? 0.35 + 0.08 * Math.sin(s * 2)
         : other !== undefined
           ? 0.15 * Math.sin(s * 10)
-          : work
-            ? 0.058 * beat
-            : 0;
+          : think
+            ? -0.14 + 0.055 * Math.sin(s * 2)
+            : work
+              ? 0.058 * beat
+              : 0;
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
@@ -1696,13 +1714,13 @@ export function draw(all, t, dt, labels, reduce) {
             ? 0.22 * k * beat
             : other !== undefined
               ? 0.18 * k * beat
-              : think && j
-                ? 0.31
-                : work
-                  ? k * 0.124 * beat
-                  : 0),
-        work && !walk && other === undefined ? 0.89 : 0.56,
+              : work
+                ? k * 0.124 * beat
+                : 0),
+        work ? 0.89 : 0.56,
       );
+      if (think && j)
+        hands[j].position.set(0.22, 1.61 + 0.04 * Math.sin(s * 3), 0.66);
     }
     if (stop) {
       // Reach, turn back toward the room and lift the snack or cup to the mouth.

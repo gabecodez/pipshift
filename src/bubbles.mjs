@@ -92,7 +92,8 @@ function taskMessage(previous, agent, now) {
   }
   if (agent.state === "idle") return snapshot;
 
-  const thought = summary && summary !== previous?.summary;
+  const thinking = agent.state == null || agent.state === "thinking";
+  const thought = thinking && summary && summary !== previous?.summary;
   const speech = output && output !== previous?.output;
   if (thought || speech) {
     const useSummary = thought && (!speech || agent.state === "thinking");
@@ -104,7 +105,12 @@ function taskMessage(previous, agent, now) {
       previous,
     );
   }
-  if (previous?.type === "help" || !previous?.text) return snapshot;
+  if (
+    previous?.type === "help" ||
+    !previous?.text ||
+    (previous.type === "thinking" && !thinking)
+  )
+    return snapshot;
   const current = previous.type === "thinking" ? summary : output;
   return current === previous.text ? { ...previous, ...snapshot } : snapshot;
 }

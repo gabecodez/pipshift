@@ -26,6 +26,46 @@ def read_db(path):
     return closing(db)
 
 
+RUNNING = {"running", "in_progress", "in-progress", "executing", "started"}
+THINKING = {"thinking", "reasoning", "agent_reasoning", "reasoning_delta", "thinking_delta"}
+CALLS = {"tool_use", "toolCall", "tool_call", "functionCall", "function_call",
+         "custom_tool_call", "skill", "skill_call", "server_tool_use"}
+
+
+def block_state(blocks):
+    """Classify the latest structured event without interpreting any prose."""
+    if isinstance(blocks, list):
+        for block in reversed(blocks):
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind in CALLS:
+                status = block.get("status")
+                return "working" if not status or status in RUNNING else "active"
+            if kind in THINKING:
+                return "thinking"
+            if kind in ("text", "tool_result", "toolResult"):
+                break
+    return "active"
+
+
+def orca_state(db, turn, child=None):
+    # A turn can include several workers. An open tool belongs to its producer.
+    owner = "root=1" if child is None else "root=0 AND producer_agent_id=?"
+    params = turn if child is None else (*turn, child)
+    where = f"""session_id=? AND epoch=? AND turn_item_id=? AND hidden=0 AND {owner}"""
+    running = db.execute(f"""SELECT 1 FROM journal_items WHERE {where}
+        AND kind IN ('tool-call','skill','command','file-change','diff')
+        AND lifecycle_state IN ('running','in_progress','executing','started') LIMIT 1""", params).fetchone()
+    if running:
+        return "working"
+    last = db.execute(f"""SELECT kind,lifecycle_state,
+        CASE WHEN kind='status' AND json_valid(payload_json)
+             THEN json_extract(payload_json,'$.body.presentation') END
+        FROM journal_items WHERE {where} ORDER BY ordinal DESC LIMIT 1""", params).fetchone()
+    return "thinking" if last and any(value in THINKING for value in last) else "active"
+
+
 def orca(path, now):
     with read_db(path) as db:
         chats = db.execute("""SELECT session_id,epoch,last_activity_at FROM journal_chat_state
@@ -37,7 +77,7 @@ def orca(path, now):
                 ORDER BY ordinal DESC LIMIT 1""", (sid, epoch)).fetchone()
             if not turn:
                 continue
-            state = {"running": "working", "completed": "done"}.get(turn[1])
+            state = {"running": "active", "completed": "done"}.get(turn[1])
             if not state or (state == "done" and stamp < now - FINISHED_MS):
                 continue
             # Restrict text to visible assistant message blocks in this turn.
@@ -55,7 +95,9 @@ def orca(path, now):
                 text = visible_text(blocks)
                 if text:
                     break
-            manager = snapshot("Orca", sid, stamp, state, text)
+            scope = (sid, epoch, turn[0])
+            phase = "done" if state == "done" else orca_state(db, scope)
+            manager = snapshot("Orca", sid, stamp, phase, text)
             yield manager
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
@@ -67,7 +109,8 @@ def orca(path, now):
                     AND producer_agent_id=? AND kind='message' AND message_role='assistant'
                     AND assistant_prose=1 ORDER BY ordinal DESC LIMIT 1""", (sid,epoch,turn[0],child)).fetchone()
                 output = visible_text(json.loads(row[0])["body"]["blocks"]) if row and row[0] else ""
-                mini = snapshot("Orca", sid+child, stamp, state, output)
+                phase = "done" if state == "done" else orca_state(db, scope, child)
+                mini = snapshot("Orca", sid+child, stamp, phase, output)
                 mini[1].update(parentId=manager[1]["id"], name=f"Mini {number}", task="Orca subagent")
                 yield mini
 
@@ -80,6 +123,21 @@ def linked(db, tables, table, sid, stamp, state, text):
             parent = snapshot("OpenCode", row[0], stamp, "idle", "")
             item[1].update(parentId=parent[1]["id"], task="OpenCode subagent")
     return item
+
+
+def opencode_state(db, mid, legacy=False):
+    table, kind, order = (("part", "json_extract(data,'$.type')", "time_updated")
+                          if legacy else ("session_part", "type", "ordinal"))
+    row = db.execute(f"""SELECT {kind}, json_extract(data,'$.state.status'),
+        json_extract(data,'$.time.end') FROM {table} WHERE message_id=?
+        ORDER BY {order} DESC LIMIT 1""", (mid,)).fetchone()
+    if row:
+        kind, status, ended = row
+        if not ended and kind in ("tool", "skill") and status in RUNNING:
+            return "working"
+        if not ended and kind in THINKING:
+            return "thinking"
+    return "active"
 
 
 def opencode(path, now):
@@ -105,23 +163,27 @@ def opencode(path, now):
                 row = db.execute("""SELECT json_extract(data,'$.text') FROM session_part
                     WHERE session_id=? AND message_id=? AND type='text'
                     ORDER BY ordinal DESC LIMIT 1""", (sid, mid)).fetchone() if kind != "user" else None
-                yield linked(db, tables, "session_v2", sid, stamp, "done" if kind=="idle" else "working",
+                state = "done" if kind == "idle" else opencode_state(db, mid) if kind == "assistant" else "active"
+                yield linked(db, tables, "session_v2", sid, stamp, state,
                                row[0] if row and row[0] else "")
         if {"message", "part"} <= tables:
-            for sid, mid, stamp, completed in db.execute("""
-                SELECT session_id,id,time_updated,json_extract(data,'$.time.completed')
-                FROM message WHERE time_updated>? AND json_extract(data,'$.role')='assistant'
+            for sid, mid, stamp, completed, role in db.execute("""
+                SELECT session_id,id,time_updated,json_extract(data,'$.time.completed'),json_extract(data,'$.role')
+                FROM message WHERE time_updated>? AND json_extract(data,'$.role') IN ('user','assistant')
                 ORDER BY time_updated DESC""", (now-ACTIVE_MS,)):
                 if sid in seen:
                     continue
                 seen.add(sid)
+                if role == "user":
+                    yield linked(db, tables, "session", sid, stamp, "active", "")
+                    continue
                 if completed and stamp < now - FINISHED_MS:
                     continue
                 row = db.execute("""SELECT json_extract(data,'$.text') FROM part
                     WHERE message_id=? AND json_extract(data,'$.type')='text'
                     AND coalesce(json_extract(data,'$.synthetic'),0)=0
                     ORDER BY time_updated DESC LIMIT 1""", (mid,)).fetchone()
-                yield linked(db, tables, "session", sid, stamp, "done" if completed else "working",
+                yield linked(db, tables, "session", sid, stamp, "done" if completed else opencode_state(db, mid, legacy=True),
                                row[0] if row and row[0] else "")
 
 
@@ -146,7 +208,7 @@ def pi(directory, now):
             if f.tell():
                 f.readline()
             lines = f.readlines()
-        state, text = "working", ""
+        state, text = "active", ""
         for line in reversed(lines):
             try:
                 item = json.loads(line)
@@ -155,13 +217,13 @@ def pi(directory, now):
             if item.get("type") != "message":
                 continue
             msg = item.get("message", {})
-            if msg.get("role") == "user":
+            if msg.get("role") in ("user", "toolResult", "tool"):
                 break
             if msg.get("role") != "assistant":
                 continue
-            if msg.get("stopReason") == "stop":
-                state = "done"
-            text = visible_text(msg.get("content", []))
+            blocks = msg.get("content", [])
+            state = "done" if msg.get("stopReason") == "stop" else block_state(blocks)
+            text = visible_text(blocks)
             break
         else:
             continue
@@ -198,45 +260,66 @@ def transcript(source, path, now):
         key = path.stem
         if path.parent.name == "subagents":
             parent = path.parent.parent.name
-    state, text, found = "working", "", False
+    state, text, found = None, "", False
     for line in reversed(lines):
         try:
             event = json.loads(line)
         except ValueError:
             continue
         kind = event.get("type")
-        if source == "Codex" and kind == "event_msg":
+        if source == "Codex" and kind in ("event_msg", "response_item"):
             msg = event["payload"]
-            if msg.get("type") in ("task_complete","turn_aborted"):
-                state = "done"
-            if msg.get("type") == "agent_message":
-                text = msg.get("message","")
+            event_type = msg.get("type", "")
+            if event_type in ("task_complete", "turn_aborted"):
+                state = state or "done"
+                found = True
+            elif event_type in ("agent_message", "task_started", "user_message"):
+                if event_type == "agent_message":
+                    text = msg.get("message", "")
                 found = True
                 break
-            if msg.get("type") == "task_started":
+            elif event_type in THINKING:
+                state = state or "thinking"
                 found = True
-                break
-        if source == "GitHub Copilot":
+            elif event_type in CALLS or event_type in (
+                    "exec_command_begin", "patch_apply_begin", "mcp_tool_call_begin",
+                    "web_search_begin", "skill_started"):
+                state = state or "working"
+                found = True
+            elif event_type in ("function_call_output", "custom_tool_call_output", "tool_result",
+                                "skill_completed") or event_type.endswith("_end"):
+                state = state or "active"
+                found = True
+        elif source == "GitHub Copilot":
             if kind == "session.idle":
-                state = "done"
-            if kind in ("assistant.message","user.message"):
+                state = state or "done"
+                found = True
+            elif kind in ("assistant.message", "user.message"):
                 found = True
                 if kind == "assistant.message":
                     text = event["data"].get("content","")
                 break
-        if source in ("Claude Code","Cursor","OpenClaw"):
+            elif kind in ("tool.execution_start", "skill.invoked", "tool.execution_complete",
+                          "assistant.reasoning", "assistant.turn_start"):
+                state = state or {"tool.execution_start": "working", "skill.invoked": "working",
+                                  "assistant.reasoning": "thinking"}.get(kind, "active")
+                found = True
+        elif source in ("Claude Code","Cursor","OpenClaw"):
             msg = event.get("message") or event
             role = msg.get("role")
-            if role == "user":
+            if role in ("user", "toolResult", "tool"):
                 found = True
                 break
             if role == "assistant":
                 found = True
-                blocks = msg.get("content",[])
+                blocks = msg.get("content", [])
                 text = visible_text(blocks) if isinstance(blocks,list) else ""
-                if msg.get("stop_reason")=="end_turn" or msg.get("stopReason")=="stop":
+                if msg.get("stop_reason") == "end_turn" or msg.get("stopReason") == "stop":
                     state = "done"
+                else:
+                    state = block_state(blocks)
                 break
+    state = state or "active"
     if found and isinstance(text,str) and (state!="done" or stamp >= now-FINISHED_MS):
         result = snapshot(source,key,stamp,state,text)
         if parent:
@@ -267,7 +350,10 @@ def files(home, now):
                 continue
             message=json.loads(path.read_text())["messages"][-1]
             text=message.get("content") if message.get("type")=="gemini" else ""
-            yield snapshot("Gemini CLI",path,stamp,"working",text if isinstance(text,str) else "")
+            calls = message.get("toolCalls") or []
+            running = any(call.get("status") in RUNNING for call in calls)
+            state = "working" if running else "thinking" if message.get("type") in THINKING else "active"
+            yield snapshot("Gemini CLI",path,stamp,state,text if isinstance(text,str) else "")
         except (OSError,ValueError,TypeError,AttributeError,KeyError,IndexError):
             continue
 
@@ -351,7 +437,7 @@ def discover():
             parent=results[parent][1].get("parentId")
         if parent in chain:
             item.pop("parentId",None)
-        if item["state"]=="working" and stamp < now-90000:
+        if item["state"] in ("active", "thinking", "working") and stamp < now-90000:
             item["state"]="idle"
     rows = sorted(results.values(), key=lambda r: (r[1]["state"] == "done", -r[0]))
     return [item for _, item in rows]

@@ -93,7 +93,7 @@ class StudioTest(TestCase):
         self.studio.action("create", data, rows)
         session, prompt, context = thread.call_args.kwargs["args"]
         self.assertEqual(context["yourDesk"], 2)
-        self.assertEqual(context["agentsByState"]["working"], 1)
+        self.assertEqual(context["agentsByState"]["active"], 1)
         with mock.patch("runner.invoke", return_value="OK") as invoke:
             self.studio.turn(session, prompt, context)
             message = invoke.call_args.args[4]
@@ -114,3 +114,11 @@ class StudioTest(TestCase):
             self.assertEqual("", args[args.index("--tools")+1])
             self.assertIn("--strict-mcp-config", args)
             self.assertEqual(b"Hi", proc.communicate.call_args.args[0])
+
+    @mock.patch("runner.Thread")
+    def test_turn_locks_are_independent_of_the_current_pose(self, thread):
+        uid = self.studio.action("create", self.data)[1]["id"]
+        for phase in ("active", "thinking", "working", "done"):
+            row, = self.studio.merge([dict(id=uid,state=phase)], True)
+            self.assertEqual(row["state"], "active" if phase == "done" else phase)
+            self.assertEqual(self.studio.action("dismiss", dict(id=uid))[0], 409)

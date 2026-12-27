@@ -58,6 +58,15 @@ Open [the local office](http://127.0.0.1:8765) on the same machine in a modern b
 
 Only visible assistant text in a supported record is displayed, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift does not display private reasoning, prompt records or tool arguments. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
 
+### What the animations mean
+
+- **Active** is a neutral, awake pose. A prompt, a chat response, progress updates and an open turn alone do not trigger typing. This is the default for CLI updates.
+- **Thinking** turns the robot toward the room with a hand at its chin when a harness reports a thinking phase. An adapter can provide a public summary.
+- **Working** faces the computer, moves the hands and animates the terminal. The readers look for active tool calls, commands, file edits and skill events. Adapters should report `--state working` during actual work, then send the next state when that action ends.
+- **Idle** sleeps. **Done** triggers the completion wave. Questions, conversations and breaks interrupt the desk animations.
+
+The same rules apply to minis. Some harnesses expose only a turn’s start and finish. Short actions between polls can go unseen. Pipshift uses event types and status flags to select a pose and never shows private reasoning.
+
 ### Explicit integrations
 
 In a second terminal in the repository, set the printed token without saving it in Bash history.
@@ -139,7 +148,7 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 {"id":"writer","name":"Codex","task":"Discuss changes","state":"working","progress":56,"talkingTo":"reviewer"}
 ```
 
-Use integer progress from 0 to 100 and state working, thinking, idle, or done. Omit talkingTo for solo work. Send a question string to request help.
+Use integer progress from 0 to 100 and state active, working, thinking, idle, or done. Omit talkingTo for solo work. Send a question string to request help.
 
 For cloud agents, connect a trusted HTTPS service implementing this API via **Demo office**. Allow the UI origin to send GET, POST, OPTIONS and the Authorization and Content-Type headers. Alternatively, run a local adapter that consumes your provider's events and posts them to the loopback bridge. No cloud service is bundled.
 

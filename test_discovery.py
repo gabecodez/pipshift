@@ -101,3 +101,74 @@ class Readers(unittest.TestCase):
         self.assertEqual("manager",leader["output"])
         self.assertEqual("child",worker["output"])
         self.assertEqual(leader["id"],worker["parentId"])
+        self.assertEqual(("active","active"),(leader["state"],worker["state"]))
+        with sqlite3.connect(self.file) as db:
+            db.executescript("""
+            INSERT INTO journal_items VALUES('s',1,'w','running',0,'t',0,0,5,'tool-call',0,NULL,NULL,'a');
+            INSERT INTO journal_items VALUES('s',1,'r',NULL,0,'t',0,1,6,'thinking',0,NULL,NULL,NULL);
+            """)
+        leader,worker=[item for _,item in discovery.orca(self.file,1000)]
+        self.assertEqual(("thinking","working"),(leader["state"],worker["state"]))
+        with sqlite3.connect(self.file) as db:
+            db.execute("UPDATE journal_items SET lifecycle_state='completed' WHERE item_id='w'")
+        leader,worker=[item for _,item in discovery.orca(self.file,1000)]
+        self.assertEqual(("thinking","active"),(leader["state"],worker["state"]))
+
+    def test_codex_transitions_do_not_guess_from_chat_text(self):
+        events = [{"type":"session_meta","payload":{"id":"s"}}]
+        for kind, phase in [("task_started","active"), ("agent_reasoning","thinking"),
+                            ("exec_command_begin","working"), ("exec_command_end","active"),
+                            ("agent_message","active"), ("patch_apply_begin","working"),
+                            ("patch_apply_end","active"), ("skill_started","working"),
+                            ("skill_completed","active"), ("task_complete","done")]:
+            events.append({"type":"event_msg","payload":{"type":kind, "message":"writing code"}})
+            self.write(*events)
+            agent = discovery.transcript("Codex", self.file, self.now)[1]
+            self.assertEqual(agent["state"],phase,kind)
+
+    def test_pi_and_claude_stop_typing_after_tool_result(self):
+        for role, block, phase in [("user","text","active"), ("assistant","thinking","thinking"),
+                                   ("assistant","tool_use","working"), ("toolResult","text","active"),
+                                   ("assistant","text","active")]:
+            self.write({"type":"session","id":"s"},
+                       {"type":"message","message":{"role":role,"content":[{"type":block,"text":"sample"}]}})
+            for agent in (next(discovery.pi(self.root,self.now))[1],
+                          discovery.transcript("Claude Code",self.file,self.now)[1]):
+                self.assertEqual(agent["state"],phase)
+                if role != "assistant" or block != "text":
+                    self.assertFalse(agent["output"])
+
+    def test_copilot_tools_and_thinking(self):
+        for kind,state in [("user.message","active"),("assistant.reasoning","thinking"),
+                           ("tool.execution_start","working"),("tool.execution_complete","active")]:
+            self.write({"type":kind, "data":{}})
+            self.assertEqual(discovery.transcript("GitHub Copilot", self.file, self.now)[1]["state"],state)
+
+    def test_opencode_latest_part_decides_the_pose(self):
+        with sqlite3.connect(self.file) as db:
+            db.executescript("""
+            CREATE TABLE session_message(session_id,id,type,time_updated,seq);
+            CREATE TABLE session_part(session_id,message_id,type,ordinal,data);
+            INSERT INTO session_message VALUES('a','m','assistant',999,1);
+            """)
+            for ordinal,(kind, data, phase) in enumerate([
+                ("text",{"text":"Running tests"},"active"),
+                ("reasoning",{},"thinking"),
+                ("tool",{"state":{"status":"running"}},"working"),
+                ("tool",{"state":{"status":"completed"}},"active")]):
+                db.execute("INSERT INTO session_part VALUES('a','m',?,?,?)", (kind,ordinal,json.dumps(data)))
+                db.commit()
+                self.assertEqual(next(discovery.opencode(self.file,1000))[1]["state"],phase)
+
+    def test_legacy_opencode_ignores_old_work_after_new_prompt(self):
+        with sqlite3.connect(self.file) as db:
+            db.executescript("""
+            CREATE TABLE message(session_id,id,time_updated,data);
+            CREATE TABLE part(message_id,time_updated,data);
+            INSERT INTO message VALUES('a','m',995,'{"role":"assistant"}');
+            INSERT INTO part VALUES('m',996,'{"type":"tool","state":{"status":"running"}}');
+            """)
+        self.assertEqual(next(discovery.opencode(self.file,1000))[1]["state"],"working")
+        with sqlite3.connect(self.file) as db:
+            db.execute("""INSERT INTO message VALUES('a','n',999,'{"role":"user"}')""")
+        self.assertEqual(next(discovery.opencode(self.file,1000))[1]["state"],"active")

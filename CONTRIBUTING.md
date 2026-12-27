@@ -18,7 +18,7 @@ Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:80
 | `npm test` | Runs Python and JavaScript tests. The HTTP tests bind temporary loopback ports. |
 | `npm run check` | Runs both suites, then checks that the committed bundle matches a fresh in-memory build. It leaves the working tree alone. |
 | `python3 -m unittest test_discovery test_continuity` | Runs just the session reader and handoff tests. |
-| `node --test test_navigation.mjs test_meetings.mjs` | Runs just the route and meeting tests. |
+| `node --test test_navigation.mjs test_meetings.mjs test_roundup.mjs` | Runs the route, meeting and mini roundup tests. |
 
 To test the bridge with synthetic data, run `python3 bridge.py serve --manual` and open [the local office](http://127.0.0.1:8765/). This disables discovery and leaves launching off. Use the [adapter examples](README.md#explicit-integrations) in another terminal. Port 8765 must be free. If an installed service already owns that port, the static demo and automated tests can run alongside it.
 
@@ -45,6 +45,7 @@ To test the bridge with synthetic data, run `python3 bridge.py serve --manual` a
 | Change a robot or outfit | [src/robot.mjs](src/robot.mjs) constructs the model and reusable wardrobe. [src/outfits.mjs](src/outfits.mjs) resolves saved overrides. Keep the catalogs aligned with [office.py](office.py). |
 | Edit furniture or a room | [src/geometry.mjs](src/geometry.mjs) supplies shared materials and mesh helpers. [src/interiors.mjs](src/interiors.mjs) defines room designs. [src/world.js](src/world.js) places desks, kitchen fixtures and click targets. Clone shared materials before recoloring one object. |
 | Change movement | [src/navigation.mjs](src/navigation.mjs) assigns bays and reserves paths. [src/meetings.mjs](src/meetings.mjs) groups conversations. [src/chair.mjs](src/chair.mjs) coordinates seat height, feet and swivels. Update the obstacle tests when furniture moves. |
+| Animate mini excursions | [src/roundup.mjs](src/roundup.mjs) schedules trips on the manager’s motion actor. [src/play-poses.mjs](src/play-poses.mjs) animates the gestures. Use the traffic controller for both legs of a trip so a returning mini has a clear path. Keep these choices out of bridge snapshots. |
 | Change a reaction | [src/activity.mjs](src/activity.mjs) selects the desk pose. [src/sleep.mjs](src/sleep.mjs), [src/bubbles.mjs](src/bubbles.mjs) and [src/monitor.mjs](src/monitor.mjs) handle snores, dialogue and screens. [src/voice.mjs](src/voice.mjs) manages voice turns. |
 | Edit the demo or homepage | [src/choices.mjs](src/choices.mjs) drives simulated decisions. [src/showcase.mjs](src/showcase.mjs) scripts the preview. [docs/preview.js](docs/preview.js) controls the homepage embed. Edit HTML and CSS directly in [docs](docs/). |
 

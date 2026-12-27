@@ -1,0 +1,159 @@
+import { inProgress } from "./activity.mjs";
+import { playPath, roundupPath } from "./navigation.mjs";
+
+// All times are office seconds. Keep the routine on the manager's motion
+// actor so a poll can replace the entire roster without restarting play.
+function available(a, actor, busy) {
+  return (
+    actor?.visible &&
+    inProgress(a) &&
+    !busy.has(a.id) &&
+    !a.question &&
+    !a.meeting &&
+    !a.outing &&
+    a.talkingTo == null
+  );
+}
+
+function atDesk(actor) {
+  return !actor.leg && !actor.visit && actor.position.equals(actor.home);
+}
+
+function start(manager, crew, slots, motion, busy, round) {
+  const { actors, traffic } = motion;
+  const path = roundupPath(manager.home);
+  if (!traffic.canStart(manager, path)) return;
+  // Rotate through overflow bays. A busy sibling can sit this turn out.
+  const pairs = new Map();
+  for (const a of crew) {
+    const actor = actors.get(a.id);
+    if (!available(a, actor, busy) || !atDesk(actor)) continue;
+    const { bay, slot } = slots.get(a.id);
+    if (!pairs.has(bay)) pairs.set(bay, []);
+    pairs.get(bay).push({ id: a.id, actor, slot, bay });
+  }
+  if (!pairs.size) return;
+  const pair = [...pairs.values()][round % pairs.size];
+  const turn = Math.floor(round / pairs.size);
+  if (turn % 2) pair.reverse();
+  const kids = [];
+  for (const kid of pair) {
+    const { actor, slot } = kid;
+    const destination = kids.length
+      ? "desk"
+      : ["aisle", "neighbor", "desk"][turn % 3];
+    let route = playPath(actor.home, slot, destination);
+    if (destination !== "desk" && !traffic.canStart(actor, route, actor.scale))
+      route = playPath(actor.home, slot, "desk");
+    if (!traffic.canStart(actor, route, actor.scale)) continue;
+    kids.push({
+      ...kid,
+      delay: kids.length * 0.36,
+      request: { key: "wander", path: route, speed: 3.75, reserveReturn: true },
+    });
+  }
+  if (kids.length)
+    return {
+      kids,
+      fetchAfter: turn % 3 === 1 ? 3.25 : 2.2,
+      request: { key: "roundup", path, reserveReturn: true },
+    };
+}
+
+// Plans only last one frame. Withdrawing a request tells
+// OfficeTraffic to finish the current leg and return along the reserved route.
+export function runRoundups(
+  all,
+  seating,
+  motion,
+  t,
+  reduce,
+  busy,
+  preview = false,
+) {
+  const plans = new Map();
+  const { managers, crews, slots } = seating;
+  const { actors } = motion;
+  for (const [seat, lead] of managers.entries()) {
+    const parent = actors.get(lead.id);
+    if (!parent) continue;
+    const crew = crews.get(lead.id);
+    if (reduce || !crew) {
+      delete parent.play;
+      continue;
+    }
+    const clock = (parent.play ??= {
+      next: t + 1.1 + (seat % 7) * 2.3,
+      round: 0,
+    });
+    if (
+      !available(lead, parent, busy) ||
+      (parent.visit && parent.visit.key !== "roundup") ||
+      (parent.leg && !parent.visit)
+    ) {
+      clock.trip = null;
+      clock.next = Math.max(clock.next, t + 1.2);
+      continue;
+    }
+    if (!clock.trip && t >= clock.next && atDesk(parent)) {
+      clock.trip = start(parent, crew, slots, motion, busy, clock.round);
+      if (!clock.trip) {
+        clock.next = t + 1.3;
+        continue;
+      }
+      clock.trip.started = t;
+      clock.round++;
+      clock.next = t + (preview ? 40 : 21 + Math.random() * 13);
+    }
+    const trip = clock.trip;
+    if (!trip) continue;
+    const age = t - trip.started;
+    trip.kids = trip.kids.filter(({ id, actor, bay, slot }) => {
+      const current = slots.get(id);
+      return (
+        current?.bay === bay &&
+        current.slot === slot &&
+        actors.get(id) === actor &&
+        (!actor.leg || actor.visit) &&
+        all[current.index].parentId === lead.id &&
+        available(all[current.index], actor, busy)
+      );
+    });
+    if (!trip.kids.length || age > 9) {
+      clock.trip = null;
+      continue;
+    }
+    const calling = parent.visit === trip.request && !parent.leg;
+    if (calling) trip.called ??= t;
+    const sinceCall = calling ? t - trip.called : -1;
+    if (sinceCall >= 1 && trip.kids.every(({ actor }) => atDesk(actor))) {
+      trip.settled ??= t;
+      if (t - trip.settled > 0.55) {
+        clock.trip = null;
+        continue;
+      }
+    }
+    if (
+      calling ||
+      (age > trip.fetchAfter && trip.kids.some(({ actor }) => actor.visit))
+    ) {
+      const focus = trip.kids.find(({ actor }) => actor.visit) ?? trip.kids[0];
+      plans.set(lead.id, {
+        request: trip.request,
+        target: focus.actor.position,
+        sinceCall,
+      });
+    }
+    for (const kid of trip.kids) {
+      if (age < kid.delay) continue;
+      const release = sinceCall >= 0.55 + kid.delay;
+      plans.set(kid.id, {
+        request: release ? null : kid.request,
+        target: parent.position,
+        sinceCall,
+        settled: release && atDesk(kid.actor),
+      });
+    }
+  }
+  return plans;
+}

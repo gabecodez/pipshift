@@ -1,0 +1,80 @@
+import { box, group, lit } from "./geometry.mjs";
+
+// Screen-facing pixel rays make the silent call and the startled hop readable
+// even at the default zoom. Each reused model owns just one set.
+function rays(worker, pulse, mini) {
+  if (!worker.rays) {
+    const marks = (worker.rays = group(worker.p));
+    const color = lit(mini ? 0xffe754 : 0xff994b),
+      edge = lit(0x67395c);
+    for (const side of [-1, 0, 1]) {
+      const mark = group(marks, side * 0.46, side ? 0.2 : 0.36, 0);
+      mark.rotation.z = -side * 0.65;
+      box(mark, edge, 0, 0, 0, 0.205, 0.53, 0.08);
+      box(mark, color, 0, 0, 0.055, 0.115, 0.39, 0.05);
+    }
+    marks.traverse((o) => (o.castShadow = false));
+  }
+  const marks = worker.rays;
+  marks.visible = pulse > 0.05;
+  marks.rotation.y = 0.64 - worker.p.rotation.y;
+  marks.position.y = worker.body.position.y + 3.5 + 0.15 * pulse;
+  marks.scale.setScalar((mini ? 1.35 : 0.85) * pulse);
+}
+
+export function beckon(worker, age) {
+  const { body, head, mouth, hands, eyes } = worker;
+  const beat = Math.sin(age * 9);
+  const pull = 0.5 + 0.5 * beat;
+  body.position.y += 0.09 * pull;
+  head.rotation.x = 0.24 + 0.09 * beat;
+  head.rotation.z = 0.13 * Math.sin(age * 4);
+  mouth.scale.y = 1.4 + pull;
+  hands.forEach((hand, i) => {
+    hand.position.set(
+      (i ? 1 : -1) * (0.75 - 0.39 * pull),
+      1.36 + 0.47 * pull,
+      0.94 - 0.18 * pull,
+    );
+    eyes[i].scale.y = pull > 0.94 ? 0.16 : 1;
+  });
+  rays(worker, Math.min(1, age * 8) * (0.75 + 0.25 * beat), false);
+}
+
+export function toddle(worker, actor, play, time) {
+  const { body, head, mouth, feet, hands, eyes } = worker;
+  const running = actor.leg === "return";
+  const step = Math.sin(time * (running ? 19 : 13));
+  const walking = actor.angle != null;
+  const called = play.sinceCall >= 0;
+  const surprise =
+    called && play.sinceCall < 0.5 ? Math.sin(Math.PI * play.sinceCall * 2) : 0;
+  const peek = !called && !walking ? Math.max(0, Math.sin(time * 5)) : 0;
+  const lift = 0.55 * surprise + (walking ? 0.18 * Math.abs(step) : 0);
+  body.position.y = -0.56 + lift + 0.09 * peek;
+  body.rotation.z = walking ? 0.105 * step : 0;
+  head.rotation.z = walking ? -0.09 * step : 0.23 * Math.sin(time * 4);
+  head.rotation.x = play.settled
+    ? 0.23 * Math.sin(time * 11)
+    : called
+      ? -0.22
+      : -0.08 + 0.12 * Math.cos(time * 5);
+  mouth.scale.y = 1 + 2.3 * surprise;
+  for (const [i, hand] of hands.entries()) {
+    const side = i ? 1 : -1;
+    const stride = walking ? step * side : 0;
+    feet[i].position.y = 0.2 + lift + Math.max(0, stride) * 0.16;
+    feet[i].position.z = walking ? stride * 0.36 : 0.24;
+    if (walking)
+      hand.position.set(side * 0.69, 1.32 + 0.27 * stride, 0.43 - 0.3 * stride);
+    else if (play.settled) hand.position.set(side * 0.19, 1.28, 0.62);
+    else
+      hand.position.set(
+        side * (0.51 + 0.35 * surprise - 0.24 * peek),
+        1.39 + 0.86 * surprise + 0.62 * peek,
+        0.69,
+      );
+    eyes[i].scale.y = peek > 0.8 || play.settled ? 0.13 : 1 + surprise * 0.35;
+  }
+  if (surprise) rays(worker, surprise, true);
+}

@@ -1,3 +1,5 @@
+import { runRoundups } from "./roundup.mjs";
+import { beckon, toddle } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
@@ -1248,7 +1250,7 @@ function breaks(agents, groups, t) {
 }
 
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
-function drawMinis(agents, { managers, slots, crews }, t, dt, reduce) {
+function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
   let used = 0;
   const included = pets.slice(0, managers.length);
   for (const manager of managers) {
@@ -1271,25 +1273,45 @@ function drawMinis(agents, { managers, slots, crews }, t, dt, reduce) {
       const actor =
         movement.actors.get(a.id) ??
         movement.add(a.id, home, 0.52, arrivals.has(manager.id));
+      const play = plans.get(a.id);
       if (actor.visible || !arrivals.has(manager.id))
-        movement.update(actor, home, null, dt, reduce);
+        movement.update(actor, home, play?.request, dt, reduce);
       place(m, actor, dt, reduce);
       const s = reduce ? 0 : t + used * 1.2;
       const chatting = members.some((b) => b !== a && talkingTogether(a, b));
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
-      const wave = m.p.visible && !actor.leg ? completions.wave(a, t) : null;
+      const wave =
+        m.p.visible && !actor.leg && !actor.visit
+          ? completions.wave(a, t)
+          : null;
       const sleeping =
         m.p.visible &&
         !actor.leg &&
         wave == null &&
         !chatting &&
         (a.state === "idle" || a.state === "done");
-      const pose = deskPose(a, chatting || pats.has(a.id));
-      if (!actor.leg)
-        m.p.rotation.y =
-          pose === "typing"
-            ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
-            : 0.52;
+      const pose = deskPose(
+        a,
+        chatting || pats.has(a.id) || actor.leg || actor.visit,
+      );
+      const playing = play && (actor.visit || play.settled);
+      if (!actor.leg) {
+        const direction =
+          playing && play.sinceCall >= 0
+            ? play.target
+            : pose === "typing"
+              ? dest
+              : null;
+        const heading = direction
+          ? Math.atan2(
+              direction.x - m.p.position.x,
+              direction.z - m.p.position.z,
+            )
+          : 0.52 + (playing ? 0.42 * Math.sin(s * 3) : 0);
+        face(m.p, heading, dt, reduce);
+      }
+      m.body.rotation.z = 0;
+      if (m.rays) m.rays.visible = false;
       m.body.position.y =
         -0.58 + (sleeping ? 0.045 * Math.sin(s * 1.8) : 0.08 * Math.sin(s * 5));
       m.head.rotation.z = (pose === "thinking" ? 0.21 : 0.04) * Math.sin(s * 2);
@@ -1312,6 +1334,7 @@ function drawMinis(agents, { managers, slots, crews }, t, dt, reduce) {
         ),
       );
       m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
+      if (playing) toddle(m, actor, play, s);
       if (wave != null) m.p.rotation.y = 0.62;
       cheerPose(
         m,
@@ -1504,7 +1527,14 @@ export function draw(all, t, dt, labels, reduce, demo) {
     } else arrivals.delete(a.id);
     if (actor.visit) visits.set(i, actor.visit);
   }
-  const talking = drawMinis(all, seating, t, dt, reduce);
+  // Actual conversations, requests and celebrations take priority over play.
+  const busy = new Set(pats.keys());
+  for (const a of all) {
+    if (a.talkingTo != null) busy.add(a.talkingTo);
+    if (applauseFor(a, t)) busy.add(a.id);
+  }
+  const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
+  const talking = drawMinis(all, seating, plans, t, dt, reduce);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t);
   terminals.forEach((fn, i) => {
     if (!agents[i]) fn(false, 0, screens.get(i), demo);
@@ -1519,14 +1549,17 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const visitor = walksToMeeting(agents, group, i);
     const resting = outing?.i === i;
     const home = pets[i].home;
-    const key = resting
-      ? "break"
-      : visitor
-        ? JSON.stringify(group.map((j) => [j, agents[j].id]))
-        : "";
+    const roundup = plans.get(agents[i].id)?.request;
+    const key = roundup
+      ? roundup.key
+      : resting
+        ? "break"
+        : visitor
+          ? JSON.stringify(group.map((j) => [j, agents[j].id]))
+          : "";
     let request = null;
     if (key && !arriving.has(i)) {
-      request = {
+      request = roundup ?? {
         key,
         path: resting
           ? outing.path
@@ -1584,6 +1617,9 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const away = visits.has(i) || arriving.has(i);
     const wave = away ? null : completions.wave(agent, t);
     const clap = !away && !reduce && target && applauseFor(agent, t);
+    const play = plans.get(agent.id);
+    const calling = play && play.sinceCall >= 0 && actor.ready;
+    if (pets[i].rays) pets[i].rays.visible = false;
     const other = talking.get(i);
     const sleeping =
       !away &&
@@ -1617,7 +1653,14 @@ export function draw(all, t, dt, labels, reduce, demo) {
         dt,
         false,
       );
-    else if (other !== undefined && !arriving.has(i)) {
+    else if (calling) {
+      face(
+        p,
+        Math.atan2(play.target.x - p.position.x, play.target.z - p.position.z),
+        dt,
+        reduce,
+      );
+    } else if (other !== undefined && !arriving.has(i)) {
       const dir = other.clone().sub(p.position);
       face(p, Math.atan2(dir.x, dir.z), dt, reduce);
     } else if (stop) {
@@ -1699,6 +1742,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
     seatWorker(pets[i], actor, i);
+    if (calling) beckon(pets[i], play.sinceCall);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
     snore(pets[i], sleeping, s, reduce);

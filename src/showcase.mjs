@@ -17,8 +17,9 @@ export function showcase(agents, seconds) {
     open.question = "Sunrise or starry sky?";
   }
   if (t >= 1 && t < 9) {
-    orca.talkingTo = pi.id;
-    if (t >= 4 && t < 6) orca.output = "Ready to ship?";
+    // Leave Orca free to fetch its wandering minis during the first chat.
+    claude.talkingTo = pi.id;
+    if (t >= 4 && t < 6) claude.output = "Ready to ship?";
     if (t >= 6) pi.output = "One last test!";
   }
   if (t >= 5 && t < 15)
@@ -40,8 +41,8 @@ export function showcase(agents, seconds) {
     open.outing = { kind: "water", id: "water-" + Math.floor(seconds / 40) };
   if (t >= 30 && t < 33) orca.output = "It's live!";
   if (t >= 32 && t < 38) {
-    claude.talkingTo = pi.id;
-    if (t >= 35) claude.output = "Nice work!";
+    orca.talkingTo = pi.id;
+    if (t >= 35) orca.output = "Nice work!";
   }
 }
 

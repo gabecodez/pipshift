@@ -15,6 +15,29 @@ const rowOf = (pos) => Math.floor((pos.z - rowZ(0) + 1.7) / pitch);
 export function miniHome(seat, slot) {
   return point(seat[0] + (slot ? -0.76 : -1.95), seat[1] + 2.14);
 }
+// A wandering mini uses the cross aisle. Its sibling takes a shorter path
+// away from the other bay, leaving room for the manager to step out.
+export function playPath(home, slot, destination) {
+  if (destination !== "desk") {
+    const z = aisle(rowOf(home));
+    const path = [home, point(home.x, z)];
+    if (destination === "neighbor") {
+      const x = home.x < 0 ? 3.25 : -4.2;
+      return [...path, point(x, z), point(x, z + 0.6)];
+    }
+    // Turn into the open floor before stopping so the next row's CRT
+    // doesn't hide the little jump when the manager calls.
+    const x = home.x < 0 ? 0.95 : -0.95;
+    return [...path, point(x, z), point(x, z - 1.1)];
+  }
+  const z = home.z + 1.44;
+  return [home, point(home.x, z), point(home.x + (slot ? 0.28 : -0.4), z)];
+}
+
+export function roundupPath(home) {
+  return [home, point(home.x, home.z + 2.12)];
+}
+
 export function exitPath(home) {
   const row = rowOf(home),
     z = aisle(row);
@@ -86,17 +109,26 @@ export class Traffic {
   park(who, position, scale = 1) {
     this.claims.set(who, { path: [position], radius: 1.03 * scale });
   }
-  start(who, path, scale = 1) {
+  canStart(who, path, scale = 1) {
     const radius = 1.03 * scale;
     for (const [id, other] of this.claims)
       if (
         id !== who &&
-        (conflicts(path, other.path, radius + other.radius) ||
+        // Short play trips keep a clear way back when the manager calls.
+        (conflicts(
+          path,
+          id.visit?.reserveReturn ? id.visit.path : other.path,
+          radius + other.radius,
+        ) ||
           // An absent visitor still needs their chair for the return leg.
           (id.visit && conflicts(path, [id.home], radius + other.radius)))
       )
         return false;
-    this.claims.set(who, { path: [...path], radius });
+    return true;
+  }
+  start(who, path, scale = 1) {
+    if (!this.canStart(who, path, scale)) return false;
+    this.claims.set(who, { path: [...path], radius: 1.03 * scale });
     return true;
   }
   advance(who, position, step) {
@@ -242,7 +274,14 @@ export class OfficeTraffic {
       return;
     }
     // Slow down for the turn and hop at either end of a desk transfer.
-    const speed = chairDistance(a) < 1.85 ? 3.3 : a.exiting ? 5.6 : 5.35;
+    const speed =
+      chairDistance(a) < 1.85
+        ? 3.3
+        : a.exiting
+          ? 5.6
+          : a.leg === "visit"
+            ? (a.visit.speed ?? 5.35)
+            : 5.35;
     a.angle = traffic.advance(a, a.position, dt * speed);
     if (!traffic.moving(a)) {
       if (a.leg === "out") {

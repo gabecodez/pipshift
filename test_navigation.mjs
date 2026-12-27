@@ -8,6 +8,8 @@ import {
   chairZ,
   rowZ,
   miniHome,
+  playPath,
+  roundupPath,
   layout,
   visitPath,
   meetingPath,
@@ -66,6 +68,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   for (const h of homes) {
     for (const path of [
       exitPath(h),
+      roundupPath(h),
       kitchenPath(h, true),
       kitchenPath(h, false),
       meetingPath(h),
@@ -76,7 +79,17 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
       for (const m of crew) assert(!conflicts(path, [m], 1.56));
     }
   }
-  for (const m of crew) check(exitPath(m), 0.54);
+  for (const [i, m] of crew.entries()) {
+    check(exitPath(m), 0.54);
+    for (const destination of ["desk", "aisle", "neighbor"]) {
+      const path = playPath(m, i % 2, destination);
+      check(path, 0.54);
+      for (const other of crew)
+        if (other !== m) assert(!conflicts(path, [other], 1.08));
+      for (const chair of homes)
+        assert(!conflicts(path, roundupPath(chair), 1.57));
+    }
+  }
 });
 
 test("overflow minis have individual bays outside traffic lanes", () => {

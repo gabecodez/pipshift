@@ -52,12 +52,35 @@ python3 bridge.py leave lead
 
 An adapter can call the CLI from its task, message, and approval hooks or use HTTP directly. Each update replaces one agent's entire snapshot. Keep the same question present until answered. Pause updates while waiting for input to avoid reopening a resolved question. Treat answers as data. The bridge does not run commands or grant permissions.
 
+### Let agents make office decisions
+
+A trusted agent can use the bridge CLI from its own tools. Give it its roster ID, the path to `bridge.py` and access to the bridge through the environment. Use a trusted adapter if the agent should only control one seat. The shared bridge token grants access to **all** seats. Never put tokens in prompts or commit them to a repository.
+
+```bash
+python3 bridge.py roster
+python3 bridge.py desk lead --color mint --item aquarium --mug lemon
+python3 bridge.py meet lead review tests --seconds 30
+python3 bridge.py return lead
+python3 bridge.py snack lead
+python3 bridge.py water review
+```
+
+These are independent examples. Replace the IDs with active managers from the roster. For example, an agent can call a review once a feature is ready, then take a break while tests run. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
+
+- **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. The shelf holds a plant, flowers, lamp, aquarium, rocket or none. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
+- **Meetings** — the first ID is the host, followed by one or more invitees. Two agents chat at a desk. Larger groups gather in the aisle. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
+- **Breaks** — a snack or water request starts a temporary trip and clears automatically after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
+
+The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent or its adapter must request actions. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use `GET /roster` to observe invitations and its own communication channel to coordinate work.
+
 ## HTTP and cloud integration
 
 External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing and replying only.
 
 | Request | Body or result |
 | --- | --- |
+| GET /roster | List IDs, names, availability, personalized desk choices and active actions without task messages. |
+| POST /actions | Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
 | GET /agents | Returns `{"agents":[...]}` in seating order. |
 | POST /reply | Send `{"id":"writer","requestId":"…","answer":"Launch day"}`. Returns 409 for stale requests. |
@@ -82,7 +105,7 @@ Open `pipshift.code-workspace` or use any editor. Node.js 18+ and Python 3 are s
 npm ci
 npm run build
 python3 -m unittest
-node --test test_bubbles.mjs
+node --test test_*.mjs
 npm start
 ```
 

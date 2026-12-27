@@ -1,6 +1,7 @@
 """Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
 from discovery import discover
+from office import Office, COLORS, ITEMS
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ TYPES = {"index.html": "text/html", "club.js": "text/javascript", "style.css": "
 STATES = ("working", "thinking", "idle", "done")
 agents, answers = {}, {}
 lock = Lock()
+office = Office()
 
 
 def field(obj, key, limit=128):
@@ -31,9 +33,17 @@ def field(obj, key, limit=128):
     return value.strip()
 
 
-def handle(method, path, data):
-    if method == "GET" and path == "/agents":
-        return 200, {"agents": list(agents.values())}
+def handle(method, path, data, rows=None):
+    if rows is None:
+        rows = list(agents.values())
+    if method == "GET" and path in ("/agents", "/roster"):
+        team = office.view(rows)
+        if path == "/roster":
+            fields = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk")
+            team = [{k: a[k] for k in fields if k in a} for a in team]
+        return 200, {"agents": team}
+    if method == "POST" and path == "/actions":
+        return office.act(data, rows)
     if method == "GET" and path == "/answer":
         key = field(data, "id"), field(data, "requestId")
         return 200, {"answer": answers.get(key)}
@@ -81,6 +91,7 @@ def handle(method, path, data):
         return 200, item
     if method == "POST" and path == "/leave":
         uid = field(data,"id")
+        office.leave(uid)
         agents.pop(uid, None)
         for child in list(agents):
             if agents[child].get("parentId")==uid:
@@ -155,12 +166,11 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
-            scan = self.server.scan and self.command == "GET" and parts.path == "/agents"
+            scan = self.server.scan and parts.path in ("/agents","/roster","/actions")
             rows = discover() if scan else []
             with lock:
-                status, result = handle(self.command, parts.path, data)
-                if scan:
-                    result["agents"] = seat_local(rows, self.server.order)
+                seats = seat_local(rows, self.server.order) if scan else None
+                status, result = handle(self.command, parts.path, data, seats)
                 body = json.dumps(result).encode()
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "Invalid request"})
@@ -186,7 +196,18 @@ def main():
     update.add_argument("--output")
     update.add_argument("--summary")
     update.add_argument("--talking-to", dest="talkingTo")
-    commands.add_parser("leave").add_argument("id")
+    commands.add_parser("roster")
+    for action in ("leave", "snack", "water", "return"):
+        commands.add_parser(action).add_argument("id")
+    desk = commands.add_parser("desk")
+    desk.add_argument("id")
+    desk.add_argument("--color", choices=COLORS)
+    desk.add_argument("--mug", choices=COLORS)
+    desk.add_argument("--item", choices=ITEMS)
+    meet = commands.add_parser("meet")
+    meet.add_argument("id")
+    meet.add_argument("invite", nargs="+")
+    meet.add_argument("--seconds",type=int,default=25)
     answer = commands.add_parser("answer")
     answer.add_argument("id")
     answer.add_argument("requestId")
@@ -206,8 +227,10 @@ def main():
         parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
-    path = {"update": "agents", "leave": "leave", "answer": "answer"}[cmd]
-    payload = json.dumps(data).encode()
+    path = {"update":"agents","leave":"leave","answer":"answer","roster":"roster"}.get(cmd,"actions")
+    if path == "actions":
+        data["action"] = cmd
+    payload = None if cmd=="roster" else json.dumps(data).encode()
     if cmd == "answer":
         path += "?" + urlencode(data)
         payload = None

@@ -1,0 +1,62 @@
+import unittest
+from unittest.mock import patch
+
+from office import Office
+
+
+class OfficeTest(unittest.TestCase):
+    def setUp(self):
+        self.office = Office()
+        self.team = [dict(id=uid, state="working", progress=45) for uid in "abcd"]
+
+    def act(self, action, uid="a", **kwargs):
+        return self.office.act(dict(id=uid, action=action, **kwargs), self.team)[0]
+
+    def view(self):
+        return self.office.view(self.team)
+
+    def test_desk_follows_agent(self):
+        self.assertEqual(200, self.act("desk", color="sky", item="lamp"))
+        self.assertEqual(200, self.act("desk", mug="lemon"))
+        self.team.reverse()
+        self.assertEqual(self.view()[-1]["desk"], dict(color="sky", item="lamp", mug="lemon"))
+        self.assertNotIn("desk", self.view()[0])
+        with self.assertRaises(ValueError):
+            self.act("desk", item="invalid")
+        self.office.leave("a")
+        self.assertNotIn("desk", self.view()[-1])
+
+    def test_break_is_temporary(self):
+        with patch("office.time.monotonic", return_value=100):
+            self.assertEqual(200, self.act("snack"))
+            self.assertEqual(409, self.act("water", "b"))
+            self.assertEqual("snack", self.view()[0]["outing"]["kind"])
+            self.assertEqual(45, self.view()[0]["progress"])
+        with patch("office.time.monotonic", return_value=113):
+            self.assertNotIn("outing",self.view()[0])
+            self.assertEqual(200,self.act("water","b"))
+            self.assertEqual(200,self.act("return","b"))
+            self.assertNotIn("outing",self.view()[1])
+
+    def test_invite_busy_or_missing(self):
+        self.team[1]["state"]="idle"
+        self.assertEqual(409,self.act("meet", invite=["b","c"]))
+        self.assertEqual(404,self.act("meet", invite=["c","x"]))
+        self.assertEqual(self.team,self.view())
+
+    def test_help_and_host_departure(self):
+        self.assertEqual(200,self.act("meet",invite=["b","c"]))
+        a,b,c,d=self.view()
+        self.assertEqual(a["meeting"],c["meeting"])
+        self.assertEqual(b["host"],"a")
+        self.assertNotIn("meeting",d)
+        self.team[1]["question"]="What now?"
+        self.assertNotIn("meeting",self.view()[1])
+        self.office.leave("a")
+        self.assertNotIn("meeting",self.view()[2])
+
+    def test_meeting_ends(self):
+        with patch("office.time.monotonic",return_value=100):
+            self.assertEqual(200,self.act("meet",invite=["b","c"],seconds=15))
+        with patch("office.time.monotonic",return_value=116):
+            self.assertEqual(self.view(),self.team)

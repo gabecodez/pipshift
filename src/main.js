@@ -1,3 +1,4 @@
+import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
 import { draw, hit, reset, resize, leave } from "./world";
 const $ = (s) => document.querySelector(s),
@@ -116,6 +117,7 @@ function sync() {
   $("#connect i").dataset.state =
     live?.status === "Offline" ? "offline" : "working";
 }
+let decide;
 function demo() {
   live = null;
   reset();
@@ -155,6 +157,7 @@ function demo() {
       summary: "Comparing two shades of plum.",
     },
   );
+  decide = demoMind(agents, log);
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
 }
@@ -173,37 +176,16 @@ function tick() {
   const n = Math.floor(elapsed);
   if (n === offset) return;
   offset = n;
-  const [orca, , pi, claude] = agents;
-  // Let the visitors arrive before anyone speaks. Motion itself is silent.
-  const phase = n % 64;
-  if (n % 6 && n % 55 && ![5, 9, 11, 15, 17, 20, 22, 24, 27].includes(phase))
-    return;
-  if (phase === 5) {
-    orca.talkingTo = pi.id;
-    log("Orca went to chat with Pi about the release.");
-  }
-  if (phase === 9) orca.output = "Ready for review?";
-  if (phase === 11) pi.output = "Yep! Send it over.";
-  if (phase === 15) {
-    delete orca.talkingTo;
-    log("Orca headed back to work.");
-  }
-  if (phase === 17) {
-    for (const i of [0, 2, 3]) agents[i].meeting = "review";
-    log("Orca, Pi and Claude Code gathered for review.");
-  }
-  if (phase === 20) orca.output = "Preview is ready!";
-  if (phase === 22) pi.output = "Adding it to the release.";
-  if (phase === 24) claude.output = "All tests passed!";
-  if (phase === 27) for (const a of agents) delete a.meeting;
+  decide(n);
   if (n % 6 === 0)
     agents.forEach((a, i) => {
       if (
         a.parentId != null ||
         a.meeting ||
         a.question ||
-        a.talkingTo ||
-        orca.talkingTo === i
+        a.outing ||
+        a.talkingTo != null ||
+        agents.some((b) => b.talkingTo === i)
       )
         return;
       // Progress ticks alone should never generate dialogue.
@@ -226,7 +208,15 @@ function tick() {
       }
     });
   if (n % 55 === 0 && !agents.some((a) => a.question)) {
-    const a = agents[3];
+    const a =
+      agents.find(
+        (b) =>
+          b.parentId == null &&
+          !b.outing &&
+          !b.meeting &&
+          b.talkingTo == null &&
+          !agents.some((c) => c.talkingTo === b.id),
+      ) || agents[3];
     a.question = "Which browser should I check next?";
     a.state = "help";
     log(a.name + " · " + a.question);
@@ -409,6 +399,7 @@ function detail(i) {
   const a = agents[i];
   if (!a) return list(false);
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
+  const deskInfo = append("p", "");
   const team = append("div", "");
   const update = () => {
     const current = agents[i];
@@ -453,6 +444,19 @@ function detail(i) {
       .filter(Boolean)
       .join(" · ");
     $("section p").textContent = current.task;
+    const style = styleFor(current);
+    deskInfo.hidden = current.parentId != null;
+    deskInfo.textContent = [
+      style.color + " cubicle",
+      style.mug + " mug",
+      style.item === "none" ? "" : style.item,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (current.host != null)
+      deskInfo.textContent +=
+        " — review led by " +
+        (agents.find((b) => b.id === current.host)?.name || "teammate");
     $("progress").hidden = current.progress == null;
     $("progress").value = current.progress ?? 0;
     for (const key of ["output", "summary"]) {
@@ -564,6 +568,13 @@ async function api(link, path, data) {
           (k) => typeof a[k] === "string" && a[k],
         ) ||
         !["working", "thinking", "help", "done", "idle"].includes(a.state) ||
+        (a.outing != null &&
+          (!["water", "snack"].includes(a.outing.kind) ||
+            typeof a.outing.id !== "string")) ||
+        (a.desk != null &&
+          ["color", "item", "mug"].some(
+            (k) => a.desk[k] != null && typeof a.desk[k] !== "string",
+          )) ||
         (a.progress !== null && !Number.isFinite(a.progress)) ||
         ["output", "summary", "question"].some(
           (k) => a[k] != null && typeof a[k] !== "string",

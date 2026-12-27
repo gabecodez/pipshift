@@ -1,0 +1,145 @@
+export const colors = {
+  mint: 0x6acdb2,
+  coral: 0xf48694,
+  lilac: 0xb199ed,
+  sky: 0x72b9ee,
+  lemon: 0xffcd55,
+  peach: 0xffab76,
+};
+const decor = ["plant", "lamp", "flowers", "rocket", "aquarium", "none"];
+const names = Object.keys(colors);
+export function styleFor(a) {
+  if (!a) return { color: "mint", mug: "sky", item: "none" };
+  const hash = Array.from(String(a.harness || a.name) + ":" + a.id).reduce(
+    (n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0,
+    0,
+  );
+  const prefs = a.desk || {};
+  return {
+    color: Object.hasOwn(colors, prefs.color)
+      ? prefs.color
+      : names[hash % names.length],
+    mug: Object.hasOwn(colors, prefs.mug)
+      ? prefs.mug
+      : names[(hash + 2) % names.length],
+    item: decor.includes(prefs.item) ? prefs.item : decor[hash % 5],
+  };
+}
+
+// Demo decisions are local to each worker. Live integrations supply their own actions.
+export function demoMind(agents, log, random = Math.random) {
+  const workers = agents.filter((a) => a.parentId == null);
+  const preferences = [
+    ["mint", "coral", "aquarium"],
+    ["lilac", "lemon", "flowers"],
+    ["coral", "lilac", "lamp"],
+    ["sky", "mint", "rocket"],
+  ];
+  const plans = workers.map((agent, i) => {
+    const [color, mug, item] = preferences[i];
+    agent.desk = { color, mug, item };
+    return {
+      agent,
+      reviewAt: agent.progress + 2 + Math.floor(random() * 5),
+      breakAt: 19 + random() * 24,
+      nextChat: 5 + random() * 14,
+      thirst: random() > 0.5,
+    };
+  });
+  let gathering = null,
+    lastChat = -10,
+    lastBreak = -15,
+    lastMeeting = -10;
+  function available(a) {
+    return (
+      !a.question &&
+      !a.outing &&
+      !a.meeting &&
+      a.talkingTo == null &&
+      (a.state === "thinking" || a.state === "working")
+    );
+  }
+  function finish(t) {
+    for (const a of gathering.members) {
+      delete a.meeting;
+      delete a.host;
+      delete a.talkingTo;
+    }
+    lastChat = t;
+    gathering = null;
+  }
+  return function decide(t) {
+    for (const a of workers)
+      if (a.outing && (t >= a.outing.end || a.question)) delete a.outing;
+    if (gathering) {
+      const { members, start } = gathering;
+      const age = t - start;
+      if (age >= 11 || members.some((a) => a.question)) finish(t);
+      else {
+        const index = (age - 4) / 2;
+        if (Number.isInteger(index) && members[index]) {
+          const a = members[index];
+          const line =
+            index === 0
+              ? members.length === 2
+                ? "Ready to review?"
+                : "Team check-in?"
+              : [
+                  "Header is ready!",
+                  "Artwork is ready!",
+                  "Updating the roadmap.",
+                  "Tests look good!",
+                ][a.id];
+          a.output = line;
+          log(a.name + " · " + line);
+        }
+      }
+    }
+    for (const plan of plans) {
+      const a = plan.agent;
+      if (!available(a) || gathering?.members.includes(a)) continue;
+      const peers = workers.filter((b) => b !== a && available(b));
+      const review =
+        a.progress >= plan.reviewAt &&
+        t - lastMeeting >= 25 &&
+        peers.length >= 2;
+      if (
+        !gathering &&
+        t - lastChat >= 5 &&
+        peers.length &&
+        (review || t >= plan.nextChat)
+      ) {
+        const members = [
+          a,
+          ...(review ? peers : [peers[Math.floor(random() * peers.length)]]),
+        ];
+        gathering = { members, start: t };
+        if (review) {
+          for (const b of members) {
+            b.meeting = "review-" + t;
+            b.host = a.id;
+          }
+          lastMeeting = t;
+          plan.reviewAt = a.progress + 12;
+        } else a.talkingTo = members[1].id;
+        plan.nextChat = t + 40 + random() * 25;
+        log(
+          review
+            ? a.name + " called a group review."
+            : a.name + " went to chat with " + members[1].name + ".",
+        );
+        break;
+      }
+      if (t >= plan.breakAt && t - lastBreak >= 15 && a.state === "working") {
+        a.outing = {
+          id: "break-" + t,
+          kind: plan.thirst ? "water" : "snack",
+          end: t + 12,
+        };
+        lastBreak = t;
+        plan.breakAt = t + 45 + random() * 30;
+        plan.thirst = !plan.thirst;
+      }
+    }
+  };
+}

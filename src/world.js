@@ -1,3 +1,4 @@
+import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage } from "./bubbles.mjs";
 import * as T from "three";
 const canvas = document.querySelector("#world");
@@ -384,12 +385,95 @@ function terminal(pc, i) {
   };
 }
 
+const furnishings = [];
+function accessories(p, i, panels, cup) {
+  const g = group(p, 1.59, 1.2, -0.95);
+  const models = {};
+  function make(name) {
+    const o = group(g);
+    if (name === "plant") plant(o, 0, 0, 0, 1.05, cup);
+    if (name === "flowers") {
+      cyl(o, cup, 0, 0.21, 0, 0.25, 0.42);
+      for (const k of [-1, 0, 1]) {
+        const y = k === 0 ? 1.15 : 0.89;
+        cyl(o, leaf, k * 0.19, 0.54, 0, 0.035, 0.74);
+        for (let n = 0; n < 6; n++) {
+          const r = (n * Math.PI) / 3;
+          orb(
+            o,
+            k === 0 ? rose : paper,
+            k * 0.26 + 0.15 * Math.sin(r),
+            y + 0.15 * Math.cos(r),
+            0,
+            0.105,
+            0.11,
+          );
+        }
+        orb(o, gold, k * 0.26, y, 0.08, 0.12, 0.12);
+      }
+    }
+    if (name === "lamp") {
+      cyl(o, cup, 0, 0.06, 0, 0.34, 0.12);
+      cyl(o, wood, 0, 0.55, 0, 0.055, 1);
+      orb(o, lit(0xfff6b3), 0, 0.82, 0, 0.26, 0.24);
+      mesh(
+        o,
+        new T.CylinderGeometry(0.23, 0.47, 0.5, 8),
+        0xffbc56,
+        0,
+        1.11,
+        0,
+        1,
+        1,
+        1,
+      );
+      cyl(o, paper, 0, 0.88, 0, 0.47, 0.07);
+    }
+    if (name === "rocket") {
+      cyl(o, paper, 0, 0.72, 0, 0.26, 0.92);
+      mesh(o, new T.ConeGeometry(0.27, 0.46, 8), rose, 0, 1.39, 0, 1, 1, 1);
+      for (const k of [-1, 1])
+        box(o, rose, k * 0.28, 0.26, 0, 0.17, 0.49, 0.23).rotation.z = k * 0.29;
+      orb(o, ink, 0.08, 0.85, 0.22, 0.155, 0.16, 0.09);
+      orb(o, blue, 0.09, 0.86, 0.26, 0.11, 0.11, 0.08);
+    }
+    if (name === "aquarium") {
+      box(o, 0x68cfde, 0, 0.56, 0, 1.11, 0.95, 0.62);
+      for (const y of [0.07, 1.02]) box(o, ink, 0, y, 0, 1.2, 0.13, 0.7);
+      orb(o, 0xff8336, 0.05, 0.56, 0.33, 0.25, 0.15, 0.08);
+      box(o, gold, -0.26, 0.55, 0.34, 0.18, 0.18, 0.05).rotation.z = 0.78;
+      box(o, ink, 0.19, 0.6, 0.41, 0.05, 0.05, 0.04);
+      for (let n = 0; n < 3; n++)
+        orb(o, paper, 0.34 + n * 0.053, 0.69 + n * 0.09, 0.35, 0.038, 0.04);
+    }
+    o.traverse((m) => {
+      m.userData.personal = true;
+      m.castShadow = false;
+    });
+    return o;
+  }
+  let previous;
+  furnishings[i] = (agent) => {
+    const { item, mug, color } = styleFor(agent);
+    panels.color.set(deskColors[color]);
+    cup.color.set(deskColors[mug]);
+    if (item === previous) return;
+    if (models[previous]) models[previous].visible = false;
+    if (item !== "none") {
+      models[item] ??= make(item);
+      models[item].visible = true;
+    }
+    previous = item;
+  };
+}
+
 function desk(x, z, i, owner = room) {
   const p = group(owner, x, 0, z),
     c = colors[i % 4];
   p.scale.x = 0.95;
   shadow(p, 0, 0, 2.72, 1.63);
-  const wallColor = [0x76c8bf, 0xa49cde, 0xf4a0a4, 0x7fbbea][i % 4];
+  const wallColor = mat(paper).clone(),
+    cup = mat(paper).clone();
   for (const [u, v, w, d] of [
     [0, -1.45, 4.64, 0.17],
     [-2.26, -0.03, 0.17, 2.98],
@@ -417,8 +501,8 @@ function desk(x, z, i, owner = room) {
   }
   box(p, light, -1.05, 1.14, 0, 2.18, 0.19, 2.2);
   box(p, 0xffe3af, 0, 1.1, -0.94, 4.35, 0.16, 0.73);
-  plant(p, 1.77, 1.18, -0.97, 0.79, i % 2 ? rose : paper);
-  books(p, 1, 1.18, -1, 3);
+  accessories(p, i, wallColor, cup);
+  books(p, 0.42, 1.18, -1, 3);
   const pc = group(p, -1.22, 1.25, -0.16);
   pc.rotation.y = 0.98;
   box(pc, paper, 0, 0.09, 0, 1.21, 0.18, 0.86);
@@ -455,7 +539,7 @@ function desk(x, z, i, owner = room) {
         0.042,
         0.097,
       );
-  mug(p, -1.68, 1.25, 0.8, c);
+  mug(p, -1.68, 1.25, 0.8, cup);
   const chair = group(p, 0.84, 0, 0.39);
   for (let j = 0; j < 5; j++) {
     const leg = group(chair);
@@ -669,41 +753,42 @@ function exits(t, dt, reduce) {
     if (length < 0.04) d.route.shift();
   }
 }
-let nextBreak = 34,
-  breakNumber = 0,
-  outing = null;
+let outing = null;
+const seenBreaks = new Map();
 function breaks(agents, groups, t) {
   if (outing) {
-    const i = outing.i;
+    const { i, id, uid, until } = outing;
+    const a = agents[i];
     if (
-      !agents[i] ||
-      agents[i].talkingTo != null ||
-      agents[i].meeting ||
-      agents[i].question ||
+      !a ||
+      a.id !== uid ||
+      a.outing?.id !== id ||
+      a.question ||
+      a.meeting ||
+      a.talkingTo != null ||
       groups[i].length > 1 ||
-      t > outing.until ||
-      agents[i].state !== "working"
+      t >= until ||
+      a.state === "idle" ||
+      a.state === "done"
     )
       outing = null;
   }
-  if (!outing && t >= nextBreak) {
-    nextBreak = t + 18;
-    const eligible = agents
-      .map((a, i) => i)
-      .filter(
-        (i) =>
-          agents[i].state === "working" &&
-          agents[i].talkingTo == null &&
-          !agents[i].meeting &&
-          groups[i].length === 1 &&
-          !visits.has(i),
-      );
-    if (!eligible.length) {
-      nextBreak = t + 5;
-      return;
-    }
-    const i = eligible[breakNumber % eligible.length],
-      snack = breakNumber++ % 2 === 1;
+  if (outing) return;
+  const i = agents.findIndex(
+    (a, j) =>
+      a.outing?.id &&
+      seenBreaks.get(a.id) !== a.outing.id &&
+      !a.question &&
+      !a.meeting &&
+      a.talkingTo == null &&
+      groups[j].length === 1 &&
+      !visits.has(j) &&
+      (a.state === "working" || a.state === "thinking"),
+  );
+  if (i >= 0) {
+    const { id, kind } = agents[i].outing;
+    seenBreaks.set(agents[i].id, id);
+    const snack = kind === "snack";
     const home = pets[i].home.clone(),
       lane = home.z + 1.68;
     const path = [
@@ -722,7 +807,14 @@ function breaks(agents, groups, t) {
     let distance = 0;
     for (let j = 1; j < path.length; j++)
       distance += path[j].distanceTo(path[j - 1]);
-    outing = { i, path, snack, until: t + distance / 4.1 + 4 };
+    outing = {
+      i,
+      id,
+      uid: agents[i].id,
+      path,
+      snack,
+      until: t + distance / 4.1 + 4,
+    };
   }
 }
 
@@ -823,7 +915,7 @@ for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
 room.updateMatrixWorld(true);
 const batches = new Map();
 room.traverse((o) => {
-  if (!o.isMesh || o.material.transparent) return;
+  if (!o.isMesh || o.material.transparent || o.userData.personal) return;
   const key = o.geometry.uuid + o.material.uuid;
   if (!batches.has(key)) batches.set(key, []);
   batches.get(key).push(o);
@@ -907,7 +999,7 @@ const visits = new Map();
 export function reset() {
   visits.clear();
   outing = null;
-  nextBreak = 34;
+  seenBreaks.clear();
   pets.forEach((a) => a.p.position.copy(a.home));
 }
 function travel(a, b) {
@@ -969,6 +1061,7 @@ export function draw(all, t, dt, labels, reduce) {
     if (!all[i] || all[i].parentId != null) fn(false, 0);
   });
   const agents = all.filter((a) => a.parentId == null);
+  furnishings.forEach((apply, i) => apply(agents[i]));
   const groups = meetings(agents),
     talking = family;
   breaks(agents, groups, t);

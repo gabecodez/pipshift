@@ -356,12 +356,6 @@ footer > div {
     margin: 14px auto;
     max-width: 12ch;
   }
-  h1 br {
-    display: none;
-  }
-  h1 br:after {
-    content: " ";
-  }
   .pitch p {
     margin-inline: auto;
   }

@@ -831,3 +831,101 @@ main button.bubble.thinking:after {
   background: currentColor;
   pointer-events: none;
 }
+
+#create {
+  background: #9aebc9;
+  gap: 5px;
+  padding-inline: 14px;
+  margin: 0 3px 0 1px;
+  box-shadow: inset 0 -4px #68c0ad;
+}
+#create:hover {
+  background: #b6ffde;
+}
+#create b {
+  font-size: 1.3em;
+}
+.composer {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+.composer label {
+  display: block;
+}
+.composer textarea,
+.composer select {
+  display: block;
+  margin-bottom: 0;
+  resize: vertical;
+}
+.composer small a {
+  display: block;
+  margin-top: 6px;
+}
+.composer [role="alert"]:empty {
+  display: none;
+}
+.composer [role="alert"] {
+  color: #8a2650;
+  margin: 0;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.62;
+}
+.close-desk {
+  box-shadow: none;
+  border: none;
+  text-decoration: underline;
+  height: 32px;
+  font-size: 15px;
+}
+dialog .output,
+dialog details {
+  white-space: pre-wrap;
+  overflow: auto;
+  max-height: 26vh;
+  user-select: text;
+}
+dialog details {
+  margin: 10px 0;
+}
+dialog summary {
+  cursor: pointer;
+}
+@media (max-width: 1020px) {
+  aside {
+    bottom: 100px;
+  }
+}
+@media (max-width: 650px) {
+  nav {
+    font-size: 14px;
+    white-space: nowrap;
+    max-width: 96vw;
+  }
+  nav button {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  nav svg {
+    display: none;
+  }
+  #create {
+    padding: 0 7px;
+  }
+  nav strong {
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 370px) {
+  nav button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  #create b {
+    display: none;
+  }
+}

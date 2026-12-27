@@ -1,22 +1,33 @@
 # Pipshift
 
-[Visit the office](https://gabecodez.github.io/pipshift/) · [MIT license](LICENSE)
+[Project site](https://gabecodez.github.io/pipshift/) · [Try the interactive demo](https://gabecodez.github.io/pipshift/office.html) · [MIT license](LICENSE)
 
-A PS1-inspired office for AI agents. The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+**An open-source visual workspace for AI agents.** Start an OpenCode or Pi conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
-The public page starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
+## Explore the office
 
-## Live agents
+The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+
+The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
+
+## Start your office
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
 
 ```sh
 git clone https://github.com/gabecodez/pipshift.git
 cd pipshift
-python3 bridge.py serve
+python3 bridge.py serve --launch
 ```
+
+Choose **+ Create** in the [local office](http://127.0.0.1:8765/), pick **OpenCode** or **Pi** and enter a prompt. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.
+
+- **Prerequisites** — install and sign in to your preferred CLI first. The bridge finds `pi` and `opencode` on its PATH at startup. Use a compatible Node runtime for Pi. Launch was tested on Linux with Pi supporting `--session-id` and OpenCode supporting `run --standalone --session`.
+- **Scope** — creation starts a chat in a new temporary directory using the CLI's configured provider. Provider charges may apply. The bridge sends prompts via standard input, asks OpenCode to deny tools and disables Pi tools and extensions. This is a chat interface. It has no project editor or sandbox. Use trusted CLI installations and configurations.
+- **Lifetime** — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a desk clears its temporary work directory. CLIs and their providers may retain their own history.
+- **Access** — omit `--launch` for monitoring alone. Only the loopback UI offers real creation and follow-ups. The bridge checks the browser origin and request headers. Other local programs can imitate these headers, so use launch mode on a trusted single-user computer. Existing sessions discovered in other apps remain read-only.
 
 Open [the local office](http://127.0.0.1:8765) on the same machine in a modern browser. The local page auto-connects and refreshes every 2.5 seconds. The Pages demo cannot inspect your machine by itself. To connect from Pages, choose **Demo office** and paste the printed bridge token if your browser allows loopback requests. For private projects use the local UI from a reviewed checkout.
 
@@ -109,7 +120,7 @@ node --test test_*.mjs
 npm start
 ```
 
-Visit http://127.0.0.1:8080. Edit the 3D scene in src/world.js, interactions in src/main.js, and markup or styles in docs. Rebuild after JavaScript changes. Commit the generated docs/club.js alongside source changes. GitHub Pages serves main's /docs directory.
+Visit http://127.0.0.1:8080 for the project site or /office.html for the demo. Edit the 3D scene in src/world.js, interactions in src/main.js, and markup or styles in docs. Rebuild after JavaScript changes. Commit the generated docs/club.js alongside source changes. GitHub Pages serves main's /docs directory.
 
 Contributions are welcome. Include steps for testing behavior changes and screenshots for visual changes. Use simulated data in reports.
 

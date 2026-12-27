@@ -2,45 +2,149 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Pipshift · Agent office</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pipshift · A pixel office for your AI agents</title>
+    <meta
+      name="description"
+      content="Create OpenCode and Pi agents, send follow-ups and watch your team work in a little 3D office. Free and open source."
+    />
+    <link rel="canonical" href="https://gabecodez.github.io/pipshift/" />
+    <meta
+      property="og:title"
+      content="Pipshift · A pixel office for your AI agents"
+    />
+    <meta
+      property="og:description"
+      content="Create agents, send prompts and watch them work. Try the interactive demo or run your own office locally."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://gabecodez.github.io/pipshift/office.png"
+    />
+    <meta property="og:url" content="https://gabecodez.github.io/pipshift/" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="launch.css" />
   </head>
   <body>
-    <canvas
-      id="world"
-      aria-label="3D agent office. Drag to pan. Select a coworker or use Agents."
-    ></canvas>
-    <main id="labels"></main>
-    <div id="empty" hidden>Waiting for agents…</div>
     <header>
-      <h1><img src="logo.svg" alt="" />Pipshift</h1>
-      <div class="controls">
-        <button id="connect"><i></i><span>Demo office</span><b>⌄</b></button
-        ><button
-          id="sound"
-          title="Enable sounds"
-          aria-label="Enable sounds"
-        ></button
-        ><button id="settings" aria-label="Settings" title="Settings"></button>
-      </div>
+      <nav aria-label="Main">
+        <a class="brand" href="./"
+          ><img src="logo.svg" width="51" height="51" alt="" />Pipshift</a
+        >
+        <a href="#setup">Setup</a
+        ><a class="btn repo" href="https://github.com/gabecodez/pipshift"
+          >GitHub ↗</a
+        >
+      </nav>
     </header>
-    <nav>
-      <button id="agents">Agents <strong>4</strong></button
-      ><button id="inbox">Inbox <strong>1</strong></button
-      ><button id="activity">Activity</button>
-    </nav>
-    <aside>
-      <button id="minus" title="Zoom out" aria-label="Zoom out">−</button
-      ><button id="plus" title="Zoom in" aria-label="Zoom in">+</button
-      ><button id="fit" title="Reset view" aria-label="Reset view"></button>
-    </aside>
-    <dialog>
-      <button id="close" aria-label="Close">×</button>
-      <section></section>
-    </dialog>
-    <div id="toast" role="status"></div>
-    <script src="club.js" defer></script>
+    <main>
+      <section class="hero">
+        <div class="pitch">
+          <span class="label"><i></i> Open source · MIT</span>
+          <h1>A pixel office <br />for your <br /><em>AI agents.</em></h1>
+          <p>
+            Create an agent, send a prompt and watch it get to work. Click a
+            desk to read the answer or ask a follow-up.
+          </p>
+          <div class="actions">
+            <a class="btn play" href="office.html"
+              ><b aria-hidden="true"></b>Try the demo</a
+            ><a class="btn" href="#setup">Run locally</a>
+          </div>
+          <small>Simulated team · No sign-in needed for the demo</small>
+        </div>
+        <a
+          class="scene"
+          href="office.html"
+          aria-label="Enter the interactive Pipshift demo"
+          ><img
+            src="office.png"
+            width="1140"
+            height="840"
+            alt="A pixel office with miniature robots working, asking questions and huddling around desks."
+        /></a>
+      </section>
+      <div class="strip">
+        <section class="features" aria-label="How it works">
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#99e8ce" d="M4 6H20V9H22V19H2V9H4ZM11 6V2H13V6" />
+              <path d="M7 10V14M17 10V14M10 15H14" />
+            </svg>
+            <h2>Create a teammate</h2>
+            <p>
+              Start an OpenCode or Pi chat with your own CLI setup. Each desk
+              keeps its conversation ready for the next prompt.
+            </p>
+          </article>
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#c5afff" d="M2 3H22V17H2ZM8 21H16M12 17V21" />
+              <path d="M6 7L9 10L6 13M12 13H17" />
+            </svg>
+            <h2>See who’s busy</h2>
+            <p>
+              Follow local sessions from Orca, Codex, Claude Code and more. Mini
+              agents sit beside their manager as the office grows.
+            </p>
+          </article>
+          <article>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#ffacc3" d="M2 3H22V17H11L6 21V17H2Z" />
+              <path d="M6 10H8M11 10H13M16 10H18" />
+            </svg>
+            <h2>Answer a question</h2>
+            <p>
+              Pink bubbles mean someone needs you. Reply through a connected
+              adapter or try the inbox in the demo.
+            </p>
+          </article>
+        </section>
+      </div>
+      <section id="setup">
+        <div>
+          <span class="label">Local setup</span>
+          <h2>Open your office</h2>
+          <p>
+            Use Python 3.9+ and a WebGL 2 browser. To create agents, install and
+            sign in to OpenCode or Pi first. Your provider’s usage fees may
+            apply.
+          </p>
+          <a href="https://github.com/gabecodez/pipshift#start-your-office"
+            >Read the setup guide ↗</a
+          >
+        </div>
+        <div>
+          <div class="terminal">
+            <div>
+              <span>Terminal</span
+              ><button
+                type="button"
+                onclick="navigator.clipboard.writeText(document.querySelector('code').textContent).then(()=>this.textContent='Copied!',()=>this.textContent='Select to copy')"
+              >
+                Copy
+              </button>
+            </div>
+            <pre><code>git clone https://github.com/gabecodez/pipshift.git
+cd pipshift
+python3 bridge.py serve --launch</code></pre>
+          </div>
+          <p>
+            Then open <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a> and
+            select <strong>+ Create</strong>.
+          </p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div>
+        Pipshift · MIT license<a
+          href="https://github.com/gabecodez/pipshift/issues"
+          >Feedback ↗</a
+        >
+      </div>
+    </footer>
   </body>
 </html>

@@ -1,6 +1,7 @@
 """Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
 from discovery import discover
+from runner import Studio
 from office import Office, COLORS, ITEMS
 import json
 import os
@@ -17,7 +18,7 @@ PORT = 8765
 LOCAL = f"http://{HOST}:{PORT}"
 ORIGINS = {LOCAL, "http://127.0.0.1:8080", "https://gabecodez.github.io"}
 ASSETS = Path(__file__).resolve().parent / "docs"
-TYPES = {"index.html": "text/html", "club.js": "text/javascript", "style.css": "text/css",
+TYPES = {"office.html": "text/html", "club.js": "text/javascript", "style.css": "text/css",
          "thought.svg": "image/svg+xml", "thought-tail.svg": "image/svg+xml",
          "logo.svg": "image/svg+xml", "pixelify-sans.woff2": "font/woff2", "nunito.woff2": "font/woff2"}
 STATES = ("working", "thinking", "idle", "done")
@@ -146,14 +147,22 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "OPTIONS":
             return self.reply(200, {})
         parts = urlsplit(self.path)
-        name = parts.path[1:] or "index.html"
+        name = "office.html" if parts.path in ("/", "/index.html") else parts.path[1:]
         if self.command == "GET" and name in TYPES:
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
-        local_ui = (self.headers.get("Sec-Fetch-Site") == "same-origin"
+        studio = self.server.studio
+        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss")
+        same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
-                    and self.headers.get("Origin", LOCAL) == LOCAL
-                    and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply")})
+                    and self.headers.get("Origin", LOCAL) == LOCAL)
+        local_ui = same_site and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply")}
+        if action:
+            if not (studio and same_site and self.command == "POST"
+                    and self.headers.get("Origin") == LOCAL
+                    and self.headers.get_content_type() == "application/json"):
+                return self.reply(403, {"error": "Open the local office with launch enabled."})
+            local_ui = True
         if not local_ui and not secrets.compare_digest(auth, b"Bearer " + self.server.token):
             return self.reply(401, {})
         try:
@@ -169,8 +178,13 @@ class Handler(BaseHTTPRequestHandler):
             scan = self.server.scan and parts.path in ("/agents","/roster","/actions")
             rows = discover() if scan else []
             with lock:
-                seats = seat_local(rows, self.server.order) if scan else None
-                status, result = handle(self.command, parts.path, data, seats)
+                if action:
+                    status, result = studio.action(parts.path[1:], data)
+                else:
+                    if studio and parts.path in ("/agents", "/roster"):
+                        rows = studio.merge(rows, local_ui)
+                    seats = seat_local(rows, self.server.order) if scan or (studio and self.command == "GET") else None
+                    status, result = handle(self.command, parts.path, data, seats)
                 body = json.dumps(result).encode()
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "Invalid request"})
@@ -182,7 +196,9 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("serve").add_argument("--manual", action="store_true")
+    serve = commands.add_parser("serve")
+    serve.add_argument("--manual", action="store_true")
+    serve.add_argument("--launch", action="store_true", help="Allow this computer's local UI to run Pi and OpenCode")
     update = commands.add_parser("update")
     update.add_argument("id")
     update.add_argument("--name")
@@ -219,6 +235,7 @@ def main():
         with ThreadingHTTPServer((HOST, PORT), Handler) as server:
             server.token = token.encode()
             server.scan = not data["manual"]
+            server.studio = Studio(lock) if data["launch"] else None
             server.order = []
             print(f"Office: {LOCAL}\nPrivate bridge token: {token}", flush=True)
             server.serve_forever()

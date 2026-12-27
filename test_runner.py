@@ -1,0 +1,81 @@
+from http.server import ThreadingHTTPServer
+from http.client import HTTPConnection
+import json
+from threading import Lock, Thread
+from unittest import TestCase, mock
+
+import bridge
+import runner
+
+
+class StudioTest(TestCase):
+    def setUp(self):
+        self.studio = runner.Studio(Lock())
+        self.studio.tools = {"Pi": "/bin/pi", "OpenCode": "/bin/opencode"}
+        self.data = {"harness": "Pi", "prompt": "Hello"}
+        self.addCleanup(lambda: [s["folder"].cleanup() for s in self.studio.sessions.values()])
+
+    def test_launch_control(self):
+        with ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler) as server:
+            server.studio = self.studio
+            server.scan = False
+            server.token = b"test"
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def post(origin, path="/tools"):
+                    headers = {"Host": "127.0.0.1:8765", "Origin": origin, "Sec-Fetch-Site": "same-origin",
+                               "X-Pipshift": "local", "Authorization": "Bearer test", "Content-Type": "application/json"}
+                    conn = HTTPConnection(*server.server_address, timeout=4)
+                    conn.request("POST", path, "{}", headers)
+                    res = conn.getresponse()
+                    conn.close()
+                    return res.status
+                self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
+                self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
+                self.assertEqual(200, post(bridge.LOCAL))
+                server.studio = None
+                self.assertEqual(403, post(bridge.LOCAL))
+            finally:
+                server.shutdown()
+
+    @mock.patch("runner.Thread")
+    def test_only_known_tools_and_nonempty_prompts(self, thread):
+        for change in [{"harness": "shell"}, {"prompt": " "}, {"prompt": "a"*4001}]:
+            self.assertEqual(400, self.studio.action("create", {**self.data, **change})[0])
+        self.assertEqual(404, self.studio.action("prompt", {"id": "unrelated"})[0])
+        thread.assert_not_called()
+
+    @mock.patch("runner.Thread")
+    def test_resume_and_dismiss(self, thread):
+        uid = self.studio.action("create", self.data)[1]["id"]
+        session = self.studio.sessions[uid]
+        follow = dict(id=uid, prompt="Next")
+        self.assertEqual(409, self.studio.action("prompt", follow)[0])
+        self.assertEqual(409, self.studio.action("dismiss", follow)[0])
+        with mock.patch("runner.invoke", return_value="Yes") as invoke:
+            self.studio.turn(session, "Hello")
+            self.assertEqual(202, self.studio.action("prompt", follow)[0])
+            self.studio.turn(session, "Next")
+            self.assertEqual(invoke.call_args_list[0].args[2], invoke.call_args_list[1].args[2])
+        rows = [{"id":uid}]
+        self.assertEqual([], self.studio.merge(rows, False))
+        current, = self.studio.merge(rows, True)
+        self.assertEqual(2, len(current["history"]))
+        self.assertEqual("done", current["state"])
+        self.assertEqual(200, self.studio.action("dismiss", follow)[0])
+        self.assertEqual([], self.studio.merge(rows, True))
+
+    @mock.patch.dict("os.environ", {"PIPSHIFT_TOKEN": "private"})
+    @mock.patch("runner.subprocess.Popen")
+    def test_stdin_and_visible_output(self, popen):
+        proc = popen.return_value.__enter__.return_value
+        proc.returncode = 0
+        payload = "\n".join(json.dumps(dict(type=kind, sessionID="sid", part={"text":kind}))
+                            for kind in ("reasoning", "text", "tool"))
+        proc.communicate.return_value = (payload.encode(), None)
+        prompt = "--another-flag @file"
+        self.assertEqual("text", runner.invoke("opencode", "OpenCode", "sid", "/tmp", prompt))
+        self.assertNotIn(prompt, popen.call_args.args[0])
+        self.assertFalse(popen.call_args.kwargs.get("shell"))
+        self.assertNotIn("PIPSHIFT_TOKEN", popen.call_args.kwargs["env"])
+        self.assertEqual(prompt.encode(), proc.communicate.call_args.args[0])

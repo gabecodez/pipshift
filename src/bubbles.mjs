@@ -60,7 +60,8 @@ export function updateMessage(previous, agent, now) {
       return { ...previous, ...snapshot };
     return dialogue(snapshot, question, "help", now, previous);
   }
-  if (agent.state === "idle" || agent.state === "done") return snapshot;
+  if (agent.state === "idle" || (agent.state === "done" && !agent.managed))
+    return snapshot;
 
   const thought = summary && summary !== previous?.summary;
   const speech = output && output !== previous?.output;

@@ -86,3 +86,11 @@ test("emoji and combining accents stay intact and long previews leave time to re
   assert.equal(visibleLength(msg, msg.until - 2.5), msg.text.length);
   assert(msg.until < 8);
 });
+
+test("completed studio replies type once and remain available for inspection", () => {
+  const a = { managed: true, state: "done", output: "My reply" };
+  const first = updateMessage(null, a, 1);
+  assert.equal(first.type, "speech");
+  assert.equal(visibleLength(first, 1), 1);
+  assert.equal(showMessage(updateMessage(first, a, 7), 7, false), false);
+});

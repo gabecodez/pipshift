@@ -182,9 +182,23 @@ function tick() {
   if (n === offset) return;
   offset = n;
   decide(n);
+  for (const a of agents)
+    if (a.managed && a.due <= elapsed) {
+      a.state = "done";
+      a.output =
+        "Demo reply · " +
+        a.harness +
+        " received prompt " +
+        (a.history.length + 1) +
+        ".";
+      a.history.push({ prompt: a.task, answer: a.output });
+      delete a.due;
+      log(a.name + " · " + a.output);
+    }
   if (n % 6 === 0)
     agents.forEach((a, i) => {
       if (
+        a.managed ||
         a.parentId != null ||
         a.meeting ||
         a.question ||
@@ -351,6 +365,162 @@ function append(tag, msg, parent = section) {
   parent.append(el);
   return el;
 }
+let sampleId = 0;
+function demoTurn(id, harness, prompt) {
+  let a = agents.find((b) => b.id === id);
+  if (!a) {
+    a = {
+      id: "sample-" + ++sampleId,
+      name: harness + " " + sampleId,
+      harness,
+      managed: true,
+      history: [],
+      progress: null,
+    };
+    agents.splice(
+      agents.findIndex((b) => b.parentId != null),
+      0,
+      a,
+    );
+    reset();
+  }
+  a.task = prompt;
+  a.state = "working";
+  a.output = "";
+  a.due = elapsed + 2;
+  paused = false;
+  sync();
+}
+function studioForm(a) {
+  const form = append("form", "");
+  form.className = "composer";
+  const link = live;
+  let select;
+  if (!a) {
+    const label = append("label", "Harness", form);
+    select = append("select", "", label);
+    select.name = "harness";
+    select.disabled = true;
+  }
+  const label = append("label", a ? "Follow-up prompt" : "First prompt", form);
+  const input = append("textarea", "", label);
+  input.placeholder = a
+    ? "Ask another question…"
+    : "Suggest three names for a tiny moon base.";
+  input.rows = 3;
+  input.required = true;
+  input.maxLength = 4000;
+  const note = append(
+    "small",
+    link
+      ? "Uses your local CLI and its configured provider. Usage may cost money. Chat only, with tools disabled by request."
+      : "Simulated replies only. Your prompt stays in this tab.",
+    form,
+  );
+  if (!link) {
+    const setup = append("a", "Run real agents locally ↗", note);
+    setup.href = "https://github.com/gabecodez/pipshift#start-your-office";
+    setup.target = "_blank";
+    setup.rel = "noopener";
+  }
+  const error = append("p", "", form);
+  error.role = "alert";
+  const submit = append(
+    "button",
+    a ? "Send prompt" : link ? "Create agent" : "Create demo agent",
+    form,
+  );
+  submit.className = "primary";
+  let ready = !!a,
+    pending = false;
+  function toggle(current) {
+    submit.disabled = !ready || pending || current?.state === "working";
+    if (a)
+      submit.textContent =
+        current?.state === "working" ? "Working…" : "Send prompt";
+    if (close) close.disabled = submit.disabled;
+  }
+  const close = a ? append("button", "Close desk", form) : null;
+  if (close) {
+    close.type = "button";
+    close.className = "close-desk";
+    close.onclick = async () => {
+      pending = true;
+      toggle(a);
+      try {
+        if (link) {
+          await api(link, "dismiss", { id: a.id });
+          poll(link);
+        } else {
+          receive(agents.filter((b) => b !== a));
+        }
+        modal.close();
+      } catch (err) {
+        error.textContent = err.message;
+        pending = false;
+        toggle(a);
+      }
+    };
+  }
+  toggle(a);
+  if (!a) {
+    const fill = ({ tools }) => {
+      if (!tools.length) {
+        error.textContent =
+          "Install Pi or OpenCode on your PATH and restart the bridge.";
+        return;
+      }
+      for (const tool of tools) select.add(new Option(tool, tool));
+      ready = true;
+      select.disabled = false;
+      toggle();
+    };
+    if (!link) fill({ tools: ["OpenCode", "Pi"] });
+    else
+      api(link, "tools", {})
+        .then(fill)
+        .catch(() => {
+          error.textContent =
+            "Start the local bridge with python3 bridge.py serve --launch to enable creation.";
+        });
+    input.focus();
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const prompt = input.value.trim();
+    if (submit.disabled || !prompt) return;
+    pending = true;
+    toggle(a);
+    try {
+      if (link) {
+        await api(
+          link,
+          a ? "prompt" : "create",
+          a ? { id: a.id, prompt } : { harness: select.value, prompt },
+        );
+        poll(link);
+      } else demoTurn(a?.id, select?.value, prompt);
+      if (form.isConnected) modal.close();
+      notify(a ? "Prompt sent" : "Desk added · Select the agent to follow up");
+    } catch (err) {
+      pending = false;
+      toggle(a);
+      error.textContent = err.message;
+    }
+  };
+  return toggle;
+}
+$("#create").onclick = () => {
+  panel("Create agent");
+  if (live && !live.local) {
+    append("p", "Create agents from your local office.");
+    const open = append("a", "Open local office ↗");
+    open.href = "http://127.0.0.1:8765/";
+    return;
+  }
+  studioForm();
+};
+
 function list(help) {
   panel(help ? "Inbox" : "Agents");
   const rows = new Map();
@@ -406,7 +576,12 @@ function detail(i) {
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
   const deskInfo = append("p", "");
   const team = append("div", "");
+  const managed = a.managed && (!live || live.local);
+  const past = append("details", "");
+  past.hidden = true;
+  let toggle;
   const update = () => {
+    i = agents.findIndex((b) => b.id === a.id);
     const current = agents[i];
     if (!current || current.id !== a.id) return list(false);
     if (a.question !== current.question || a.requestId !== current.requestId)
@@ -449,6 +624,25 @@ function detail(i) {
       .filter(Boolean)
       .join(" · ");
     $("section p").textContent = current.task;
+    if (managed) {
+      toggle(current);
+      const previous = current.history.slice(
+        0,
+        current.output ? -1 : undefined,
+      );
+      if (
+        previous.length &&
+        past.childElementCount !== 1 + 2 * previous.length
+      ) {
+        past.replaceChildren();
+        append("summary", "Earlier turns · " + previous.length, past);
+        for (const turn of previous) {
+          append("p", turn.prompt, past);
+          append("p", turn.answer, past);
+        }
+        past.hidden = false;
+      }
+    }
     const style = styleFor(current);
     deskInfo.hidden = current.parentId != null;
     deskInfo.textContent = [
@@ -466,12 +660,15 @@ function detail(i) {
     $("progress").value = current.progress ?? 0;
     for (const key of ["output", "summary"]) {
       const block = $("." + key);
-      block.hidden = !current[key];
-      block.textContent = current[key] || "";
+      const value =
+        (key === "output" && managed && current.failure) || current[key];
+      block.hidden = !value;
+      block.textContent = value || "";
     }
   };
   append("p", "").className = "summary";
   append("p", "").className = "output";
+  if (managed) toggle = studioForm(a);
   update();
   refresh = update;
   if (a.answer) append("p", "Your reply · " + a.answer);
@@ -548,6 +745,10 @@ async function api(link, path, data) {
     body: data ? JSON.stringify(data) : undefined,
     signal: AbortSignal.timeout(7000),
   });
+  if (!res.ok && link.local && data && path !== "reply") {
+    const info = await res.json().catch(() => ({}));
+    throw Error(info.error || "Local bridge unavailable.");
+  }
   if (!res.ok)
     throw Error(
       res.status === 401
@@ -599,7 +800,10 @@ function receive(next) {
   const gone = [];
   agents.forEach((a, i) => {
     // A process placeholder becomes a detected session without walking out.
-    if (a.presenceOnly && next.some((b) => b.detected && b.harness === a.harness))
+    if (
+      a.presenceOnly &&
+      next.some((b) => b.detected && b.harness === a.harness)
+    )
       return;
     if (!next.some((b) => b.id === a.id)) {
       gone.push({ i, agent: a, mini: a.parentId != null });

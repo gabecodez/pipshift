@@ -1,0 +1,134 @@
+"""Local, opt-in conversations. The browser can choose a harness, never a command or path."""
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import signal
+import subprocess
+import tempfile
+from threading import Thread
+import time
+import uuid
+
+from discovery import snapshot
+
+
+def commands():
+    return {name: path for name, exe in (("OpenCode", "opencode"), ("Pi", "pi"))
+            if (path := shutil.which(exe))}
+
+
+def invoke(exe, harness, sid, directory, prompt):
+    env = {k: v for k, v in os.environ.items() if k not in ("PIPSHIFT_TOKEN", "CLUB_TOKEN")}
+    if harness == "Pi":
+        args = [exe, "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
+                "--no-context-files", "--no-approve", "--offline", "--session-id", sid, "-p"]
+    else:
+        env["OPENCODE_CONFIG_CONTENT"] = '{"permission":{"*":"deny"}}'
+        args = [exe, "run", "--standalone", "--format", "json", "--session", sid]
+    # Use stdin even for prompts beginning with flags, @paths or shell syntax.
+    with subprocess.Popen(args, cwd=directory, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          start_new_session=True) as process:
+        try:
+            raw, _ = process.communicate(prompt.encode(), timeout=180)
+        except subprocess.TimeoutExpired:
+            if os.name == "posix":
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                process.kill()
+            process.communicate()
+            raise
+        if process.returncode:
+            raise ValueError("CLI failed")
+    output = raw.decode("utf-8", errors="replace").strip()
+    if harness == "OpenCode":
+        messages = []
+        for line in output.splitlines():
+            event = json.loads(line)
+            if event.get("type") == "error":
+                raise ValueError("OpenCode error")
+            if event.get("type") == "text" and event.get("sessionID") == sid:
+                messages.append(event["part"]["text"])
+        output = "\n".join(messages).strip()
+    if not output:
+        raise ValueError("Empty response")
+    return output[:16000]
+
+
+class Studio:
+    """All public operations and worker completions share the bridge lock."""
+    def __init__(self, lock):
+        self.lock = lock
+        self.tools = commands()
+        self.sessions = {}
+        self.dismissed = {}
+
+    def merge(self, rows, local):
+        now = time.monotonic()
+        self.dismissed = {k: t for k, t in self.dismissed.items() if t > now}
+        active = {s["agent"]["harness"] for s in self.sessions.values() if s["agent"]["state"] == "working"}
+        visible = [a for a in rows if a["id"] not in self.sessions and a["id"] not in self.dismissed
+                   and not (a.get("presenceOnly") and a.get("harness") in active)]
+        if local:
+            visible.extend(s["agent"].copy() for s in self.sessions.values())
+        return visible
+
+    def action(self, command, data):
+        if command == "tools":
+            return 200, {"tools": list(self.tools)}
+        uid = data.get("id")
+        if command != "create":
+            if not isinstance(uid, str) or uid not in self.sessions:
+                return 404, {"error": "This desk has closed."}
+            session = self.sessions[uid]
+            if session["agent"]["state"] == "working":
+                return 409, {"error": "Wait for the current answer."}
+            if command == "dismiss":
+                session["folder"].cleanup()
+                del self.sessions[uid]
+                self.dismissed[uid] = time.monotonic() + 310
+                return 200, {"ok": True}
+        prompt = data.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 4000 or "\x00" in prompt:
+            return 400, {"error": "Enter a prompt of up to 4,000 characters."}
+        prompt = prompt.strip()
+        if sum(s["agent"]["state"] == "working" for s in self.sessions.values()) >= 4:
+            return 409, {"error": "Four agents are working. Try again after one finishes."}
+        if command == "create":
+            harness = data.get("harness")
+            if not isinstance(harness, str) or harness not in self.tools:
+                return 400, {"error": "Choose an installed harness."}
+            if len(self.sessions) >= 24:
+                return 409, {"error": "Close an unused desk before creating another."}
+            sid = str(uuid.uuid4()) if harness == "Pi" else "ses_" + secrets.token_hex(14)
+            uid = snapshot(harness, sid, 0, "working", "")[1]["id"]
+            agent = dict(id=uid, name=harness+" "+uid[-3:].upper(), harness=harness,
+                         managed=True, progress=None, history=[])
+            session = dict(sid=sid, agent=agent, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
+            self.sessions[uid] = session
+        agent = session["agent"]
+        agent.update(task=prompt, state="working", output="", failure="")
+        Thread(target=self.turn, args=(session, prompt), daemon=True).start()
+        return 202, {"id": uid}
+
+    def turn(self, session, prompt):
+        agent = session["agent"]
+        harness = agent["harness"]
+        output = failure = ""
+        try:
+            output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name, prompt)
+        except subprocess.TimeoutExpired:
+            failure = "The agent timed out after 3 minutes. Try a shorter prompt."
+        except Exception:
+            failure = f"{harness} could not reply. Check the CLI version, sign-in and model settings."
+        with self.lock:
+            history = agent["history"]
+            if output:
+                history = (history + [{"prompt": prompt, "answer": output}])[-8:]
+            agent.update(state="idle" if failure else "done", output=output,
+                         failure=failure, history=history)

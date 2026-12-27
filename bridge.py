@@ -1,5 +1,6 @@
-"""Cubicle Club single-user loopback bridge and agent client. Python 3.9+."""
+"""Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
+from discovery import discover
 import json
 import os
 from pathlib import Path
@@ -48,13 +49,26 @@ def handle(method, path, data):
         return 200, {"ok": True}
     if method == "POST" and path == "/agents":
         uid = field(data, "id")
-        if uid not in agents and len(agents) >= 4:
-            return 409, {"error": "All four seats are taken"}
+        parent = data.get("parentId")
+        if parent:
+            parent = field(data,"parentId")
+            if parent == uid or parent not in agents or agents[parent].get("parentId"):
+                return 409, {"error": "Unknown manager"}
+        if uid in agents and agents[uid].get("parentId") != parent:
+            return 409, {"error": "Leave before changing managers"}
         progress = data.get("progress")
         if type(progress) is not int or not 0 <= progress <= 100 or data.get("state") not in STATES:
             raise ValueError("progress or state")
         item = dict(id=uid, name=field(data, "name", 40), task=field(data, "task", 500),
                     progress=progress, state=data["state"])
+        if parent:
+            item["parentId"] = parent
+        for key in ("output", "summary"):
+            if data.get(key):
+                item[key] = field(data, key, 4000)
+        for key in ("harness","meeting"):
+            if data.get(key):
+                item[key] = field(data,key)
         if data.get("talkingTo"):
             item["talkingTo"] = field(data, "talkingTo")
         if data.get("question"):
@@ -65,9 +79,33 @@ def handle(method, path, data):
         agents[uid] = item
         return 200, item
     if method == "POST" and path == "/leave":
-        agents.pop(field(data, "id"), None)
+        uid = field(data,"id")
+        agents.pop(uid, None)
+        for child in list(agents):
+            if agents[child].get("parentId")==uid:
+                del agents[child]
         return 200, {"ok": True}
     return 404, {}
+
+
+def seat_local(rows, prior):
+    # Preserve seats between polls even when two active turns alternate writes.
+    local = {a["id"]: a for a in rows if a["id"] not in agents}
+    selected = [k for k,a in local.items() if not a.get("parentId")]
+    order = [uid for uid in prior if uid in selected]
+    order.extend(uid for uid in selected if uid not in order)
+    prior[:] = order
+    result = list(agents.values())
+    for uid in order:
+        item = local[uid].copy()
+        if sum(a["name"] == item["name"] for a in local.values()) > 1:
+            item["name"] += " " + uid[-3:].upper()
+        result.append(item)
+    for parent in order:
+        children = [a for a in local.values() if a.get("parentId")==parent]
+        for i, child in enumerate(children,1):
+            result.append({**child, "name": child["harness"] + " · " + str(i)})
+    return result
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -100,7 +138,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.command == "GET" and name in TYPES:
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
-        if not secrets.compare_digest(auth, b"Bearer " + self.server.token):
+        local_ui = (self.headers.get("Sec-Fetch-Site") == "same-origin"
+                    and self.headers.get("X-Pipshift") == "local"
+                    and self.headers.get("Origin", LOCAL) == LOCAL
+                    and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply")})
+        if not local_ui and not secrets.compare_digest(auth, b"Bearer " + self.server.token):
             return self.reply(401, {})
         try:
             if self.command == "GET":
@@ -112,8 +154,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
+            scan = self.server.scan and self.command == "GET" and parts.path == "/agents"
+            rows = discover() if scan else []
             with lock:
                 status, result = handle(self.command, parts.path, data)
+                if scan:
+                    result["agents"] = seat_local(rows, self.server.order)
                 body = json.dumps(result).encode()
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "Invalid request"})
@@ -125,7 +171,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("serve")
+    commands.add_parser("serve").add_argument("--manual", action="store_true")
     update = commands.add_parser("update")
     update.add_argument("id")
     update.add_argument("--name")
@@ -133,6 +179,11 @@ def main():
     update.add_argument("--state", choices=STATES, default="working")
     update.add_argument("--progress", type=int, default=0)
     update.add_argument("--question")
+    update.add_argument("--meeting")
+    update.add_argument("--harness")
+    update.add_argument("--parent", dest="parentId")
+    update.add_argument("--output")
+    update.add_argument("--summary")
     update.add_argument("--talking-to", dest="talkingTo")
     commands.add_parser("leave").add_argument("id")
     answer = commands.add_parser("answer")
@@ -140,16 +191,18 @@ def main():
     answer.add_argument("requestId")
     data = vars(parser.parse_args())
     cmd = data.pop("command")
-    token = os.getenv("CLUB_TOKEN")
+    token = os.getenv("PIPSHIFT_TOKEN") or os.getenv("CLUB_TOKEN")
     if cmd == "serve":
         token = token or secrets.token_urlsafe(32)
         with ThreadingHTTPServer((HOST, PORT), Handler) as server:
             server.token = token.encode()
+            server.scan = not data["manual"]
+            server.order = []
             print(f"Office: {LOCAL}\nPrivate bridge token: {token}", flush=True)
             server.serve_forever()
         return
     if not token:
-        parser.error("Set CLUB_TOKEN to the bridge token")
+        parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
     path = {"update": "agents", "leave": "leave", "answer": "answer"}[cmd]

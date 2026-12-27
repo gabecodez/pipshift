@@ -26,12 +26,20 @@ class BridgeTest(unittest.TestCase):
         reply = dict(id="a", requestId=rid, answer="Here")
         self.assertEqual(409, bridge.handle("POST", "/reply", reply)[0])
 
-    def test_capacity(self):
-        for i in "abcd":
-            self.assertEqual(200, self.update(id=i)[0])
-        self.assertEqual(409, self.update(id="e")[0])
-        bridge.handle("POST", "/leave", {"id": "a"})
-        self.assertEqual(200, self.update(id="e")[0])
+    def test_dynamic_capacity(self):
+        for i in range(15):
+            self.assertEqual(200, self.update(id=str(i))[0])
+        self.assertEqual(15,len(bridge.agents))
+
+    def test_team(self):
+        self.update(harness="Codex",output="Public",summary="Reviewing",meeting="review")
+        child=self.update(id="b",parentId="a",question="Ready?")[1]
+        self.assertEqual("a",child["parentId"])
+        self.assertEqual("Public",bridge.agents["a"]["output"])
+        self.assertEqual(409,self.update(id="c",parentId="missing")[0])
+        self.assertEqual(200,bridge.handle("POST","/reply",dict(id="b",requestId=child["requestId"],answer="Yes"))[0])
+        bridge.handle("POST","/leave",{"id":"a"})
+        self.assertFalse(bridge.agents)
 
     def test_validation(self):
         with self.assertRaises(ValueError):

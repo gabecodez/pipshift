@@ -1,0 +1,79 @@
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import time
+import unittest
+
+import discovery
+
+
+class Readers(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.file = self.root / "agent.jsonl"
+        self.now = int(time.time()*1000)
+        self.blocks = [{"type":"thinking","text":"excluded"},{"type":"text","text":"shown"}]
+
+    def write(self, *rows):
+        self.file.write_text("".join(json.dumps(row)+"\n" for row in rows))
+
+    def test_pi(self):
+        self.write({"type":"session","id":"worker","parentSessionId":"leader"},
+                   {"type":"message","message":{"role":"assistant","content":self.blocks}})
+        item = next(discovery.pi(self.root,self.now))[1]
+        self.assertEqual("shown",item["output"])
+        self.assertIn("parentId",item)
+        self.assertFalse(list(discovery.pi(self.root,self.now+310000)))
+
+    def test_claude(self):
+        self.write({"message":{"role":"assistant","content":self.blocks}})
+        item = discovery.transcript("Claude Code", self.file,self.now)[1]
+        self.assertEqual("shown",item["output"])
+
+    def test_codex(self):
+        self.write({"payload":{"originator":"codex-tui","id":"test","parent_thread_id":"parent"}},
+                   {"type":"event_msg","payload":{"type":"agent_message","message":"visible"}},
+                   {"type":"event_msg","payload":{"type":"agent_reasoning","text":"excluded"}})
+        item=discovery.transcript("Codex",self.file,self.now)[1]
+        self.assertEqual("visible",item["output"])
+        self.assertIn("parentId",item)
+        self.write({"payload":{"originator":"orca_desktop"}})
+        self.assertIsNone(discovery.transcript("Codex",self.file,self.now))
+
+    def test_opencode(self):
+        with sqlite3.connect(self.file) as db:
+            db.executescript("""
+            CREATE TABLE session_message(session_id,id,type,time_updated,seq);
+            CREATE TABLE session_part(session_id,message_id,type,ordinal,data);
+            CREATE TABLE session_v2(id,parent_id);
+            INSERT INTO session_v2 VALUES('a','b');
+            INSERT INTO session_message VALUES('a','m','assistant',999,1);
+            INSERT INTO session_part VALUES('a','m','text',0,'{"text":"shown"}');
+            INSERT INTO session_part VALUES('a','m','reasoning',1,'{"text":"excluded"}');
+            """)
+        item=next(discovery.opencode(self.file,1000))[1]
+        self.assertEqual("shown",item["output"])
+        self.assertIn("parentId",item)
+
+    def test_orca(self):
+        with sqlite3.connect(self.file) as db:
+            db.executescript("""
+            CREATE TABLE journal_chat_state(session_id,epoch,last_activity_at);
+            INSERT INTO journal_chat_state VALUES('s',1,999);
+            CREATE TABLE journal_items(session_id,epoch,item_id,lifecycle_state,turn_marker,
+                turn_item_id,hidden,root,ordinal,kind,assistant_prose,message_role,payload_json,
+                producer_agent_id);
+            INSERT INTO journal_items VALUES('s',1,'t','running',1,NULL,0,1,0,'turn',0,NULL,NULL,NULL);
+            """)
+            for n,text in enumerate(["manager","child","hidden"]):
+                payload=json.dumps({"body":{"blocks":[{"type":"text","text":text}]}})
+                db.execute("""INSERT INTO journal_items VALUES('s',1,?,NULL,0,'t',?,?,?,
+                           'message',1,'assistant',?,?)""",
+                           (n,int(n==2),int(n!=1),n+1,payload,"a" if n==1 else None))
+        leader,worker=[item for _,item in discovery.orca(self.file,1000)]
+        self.assertEqual("manager",leader["output"])
+        self.assertEqual("child",worker["output"])
+        self.assertEqual(leader["id"],worker["parentId"])

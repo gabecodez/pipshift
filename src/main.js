@@ -1,4 +1,4 @@
-import { draw, hit, reset, resize } from "./world";
+import { draw, hit, reset, resize, leave } from "./world";
 const $ = (s) => document.querySelector(s),
   sky = $("#sky"),
   canvas = $("#world"),
@@ -46,6 +46,9 @@ function backdrop() {
   ctx.globalAlpha = 0.68;
   for (const [x, y, s] of [
     [0.035, 0.29, 2],
+    [0.34, 0.32, 0.64],
+    [0.44, 0.215, 0.85],
+    [0.29, 0.43, 0.68],
     [0.235, 0.18, 0.7],
     [0.83, 0.22, 0.85],
     [0.99, 0.39, 1.7],
@@ -83,16 +86,16 @@ function icon(id) {
 for (const id of Object.keys(icons))
   if ($("#" + id)) $("#" + id).insertAdjacentHTML("afterbegin", icon(id));
 const initial = [
-  ["Pip", "Build the landing page", 68, "working"],
+  ["Orca", "Build the landing page", 68, "working"],
   [
-    "Mochi",
+    "OpenCode",
     "Choose a launch illustration",
     42,
     "help",
-    "Should I draw a sunrise or a starry sky for the welcome screen?",
+    "Sunrise or starry sky?",
   ],
-  ["Bean", "Plan the next release", 24, "thinking"],
-  ["Sprout", "Run the browser tests", 83, "working"],
+  ["Pi", "Plan the next release", 24, "thinking"],
+  ["Claude Code", "Run the browser tests", 83, "working"],
 ];
 let agents = [],
   logs = [],
@@ -101,30 +104,56 @@ let agents = [],
   elapsed = 0,
   reduce = matchMedia("(prefers-reduced-motion: reduce)").matches,
   paused = false;
-const labels = Array.from({ length: 4 }, (_, i) => {
+const labels = [];
+function makeLabel(i) {
   const tag = document.createElement("button"),
     bubble = document.createElement("button");
   tag.className = "tag";
   tag.innerHTML = "<i></i><span></span>";
+  bubble.onpointerenter = () => tag.classList.add("reveal");
+  bubble.onpointerleave = () => tag.classList.remove("reveal");
   tag.onclick = bubble.onclick = () => detail(i);
   $("#labels").append(tag, bubble);
   return { tag, bubble };
-});
+}
+const demoLines = [
+  ["Header is ready!", "Links are wired up.", "Mobile layout fits!"],
+  ["Drawing the sky…", "Colors are in!", "Added soft clouds."],
+  ["What ships first?", "Sorting the wishlist…", "Drafted a roadmap!"],
+  ["12 tests passed!", "Checking Firefox…", "No broken links!"],
+];
+function speech(a) {
+  if (a.question) return a.question;
+  if (a.state === "thinking" && a.summary) return a.summary;
+  return a.output || a.summary || (a.detected ? "Working…" : a.task);
+}
+const percent = (a) => (a.progress == null ? "" : a.progress + "%");
 function sync() {
+  const total = agents.filter((a) => a.parentId == null).length;
+  while (labels.length < total) labels.push(makeLabel(labels.length));
   labels.forEach(({ tag, bubble }, i) => {
-    const a = agents[i];
+    const a = agents[i]?.parentId == null ? agents[i] : null;
     tag.hidden = bubble.hidden = !a;
     if (!a) return;
-    tag.querySelector("span").textContent = a.name;
+    const crew = agents.filter((b) => b.parentId === a.id);
+    tag.querySelector("span").textContent =
+      a.name + (crew.length ? " +" + crew.length : "");
     tag.querySelector("i").dataset.state = a.state;
-    tag.title = a.name + " · " + a.state + " · " + a.progress + "%";
+    tag.setAttribute(
+      "aria-label",
+      [a.name, a.state, percent(a)].filter(Boolean).join(" · "),
+    );
     bubble.className = "bubble " + a.state;
-    bubble.textContent = a.question ? "!" : "...";
+    const line = speech(a);
+    bubble.title = line;
+    bubble.replaceChildren();
+    append("span", line, bubble);
     bubble.setAttribute(
       "aria-label",
-      a.question ? "Answer " + a.name : "Inspect " + a.name,
+      (a.question ? "Answer " : "Inspect ") + a.name + " · " + line,
     );
   });
+  $("#empty").hidden = !live || agents.length > 0;
   $("#agents strong").textContent = agents.length;
   const badge = $("#inbox strong");
   badge.textContent = agents.filter((a) => a.question).length;
@@ -146,8 +175,31 @@ function demo() {
     progress,
     state,
     question,
+    output: demoLines[id][0],
   }));
   logs = [];
+  agents.push(
+    {
+      id: 4,
+      parentId: 0,
+      name: "Orca · 1",
+      harness: "Orca",
+      task: "Check the mobile layout",
+      progress: 61,
+      state: "working",
+      output: "The buttons fit on a phone!",
+    },
+    {
+      id: 5,
+      parentId: 0,
+      name: "Orca · 2",
+      harness: "Orca",
+      task: "Review colors",
+      progress: 35,
+      state: "thinking",
+      summary: "Comparing two shades of plum.",
+    },
+  );
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
 }
@@ -166,19 +218,47 @@ function tick() {
   const n = Math.floor(elapsed);
   if (n === offset) return;
   offset = n;
-  if (n % 28 !== 5 && n % 28 !== 15 && n % 6 && n % 55) return;
+  if (
+    n % 64 !== 5 &&
+    n % 64 !== 15 &&
+    n % 6 &&
+    n % 55 &&
+    n % 64 !== 17 &&
+    n % 64 !== 27
+  )
+    return;
   const pip = agents[0];
-  if (n % 28 === 5) {
+  if (n % 64 === 5) {
     pip.talkingTo = 2;
-    log("Pip went to chat with Bean about the release.");
+    pip.output = "Ready for review?";
+    agents[2].output = "Yep! Send it over.";
+    log("Orca went to chat with Pi about the release.");
   }
-  if (n % 28 === 15) {
+  if (n % 64 === 15) {
     delete pip.talkingTo;
-    log("Pip headed back to work.");
+    pip.output = "Sent the preview!";
+    agents[2].output = "Reviewing the page…";
+    log("Orca headed back to work.");
   }
+  if (n % 64 === 17) {
+    for (const i of [0, 2, 3]) agents[i].meeting = "review";
+    pip.output = "Preview is ready!";
+    agents[2].output = "Adding it to the release.";
+    agents[3].output = "All tests passed!";
+    log("Orca, Pi and Claude Code gathered for review.");
+  }
+  if (n % 64 === 27) for (const a of agents) delete a.meeting;
   if (n % 6 === 0)
     agents.forEach((a, i) => {
-      if (a.question || a.talkingTo) return;
+      if (
+        a.parentId != null ||
+        a.meeting ||
+        a.question ||
+        a.talkingTo ||
+        pip.talkingTo === i
+      )
+        return;
+      a.output = demoLines[i][Math.floor(n / 6) % 3];
       if (a.state === "done") {
         a.state = "thinking";
         a.progress = 0;
@@ -188,6 +268,7 @@ function tick() {
         a.progress = Math.min(100, a.progress + 3);
         if (a.progress === 100) {
           a.state = "done";
+          a.output = "All done!";
           log(a.name + " finished " + a.task);
         }
       }
@@ -220,9 +301,28 @@ canvas.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, moved: false };
   canvas.setPointerCapture(e.pointerId);
 };
+const miniTip = append("div", "", document.body);
+miniTip.id = "miniTip";
+miniTip.hidden = true;
+function hover(i, e) {
+  labels.forEach(({ tag }, j) => tag.classList.toggle("reveal", j === i));
+  const a = agents[i];
+  miniTip.hidden = a?.parentId == null;
+  if (!miniTip.hidden) {
+    miniTip.textContent = a.name + " · " + speech(a);
+    miniTip.style.left =
+      Math.max(95, Math.min(innerWidth - 95, e.clientX)) + "px";
+    miniTip.style.top = e.clientY - 18 + "px";
+  }
+}
+canvas.onpointerleave = () => hover(-1);
 canvas.onpointermove = (e) => {
   if (!drag) {
-    canvas.style.cursor = hit(e.clientX, e.clientY) >= 0 ? "pointer" : "grab";
+    const i = hit(e.clientX, e.clientY),
+      a = agents[i];
+    hover(i, e);
+    canvas.style.cursor = a ? "pointer" : "grab";
+
     return;
   }
   const x = e.clientX - drag.x,
@@ -331,10 +431,13 @@ function list(help) {
       }
       row.querySelector("i").dataset.state = a.state;
       row.querySelector("span").textContent =
-        a.name + " · " + (help ? a.question : a.state);
-      row.querySelector("small").textContent = help
-        ? "Reply ›"
-        : a.progress + "%";
+        (a.parentId != null
+          ? "↳ " + agents.find((m) => m.id === a.parentId)?.name + " / "
+          : "") +
+        a.name +
+        " · " +
+        (help ? a.question : a.state);
+      row.querySelector("small").textContent = help ? "Reply ›" : percent(a);
     }
   };
   refresh();
@@ -353,23 +456,60 @@ function detail(i) {
   const a = agents[i];
   if (!a) return list(false);
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
+  const team = append("div", "");
   const update = () => {
     const current = agents[i];
     if (!current || current.id !== a.id) return list(false);
     if (a.question !== current.question || a.requestId !== current.requestId)
       return detail(i);
+    const relatives = agents.filter(
+      (b) => b.parentId === a.id || b.id === a.parentId,
+    );
+    team.replaceChildren();
+    if (relatives.length)
+      append(
+        "small",
+        a.parentId == null ? "Subagents" : "Project manager",
+        team,
+      );
+    for (const b of relatives) {
+      const btn = append(
+        "button",
+        b.name + " · " + (b.question || b.state),
+        team,
+      );
+      btn.className = "row";
+      btn.onclick = () => detail(agents.indexOf(b));
+    }
     const peer = agents.find(
       (b) => b.id === current.talkingTo || b.talkingTo === current.id,
     );
-    $("section small").textContent =
-      (peer ? "Chatting with " + peer.name : current.state) +
-      " · " +
-      current.progress +
-      "% · " +
-      (live ? "Connected office" : "Demo");
+    $("section small").textContent = [
+      current.meeting
+        ? "Group discussion"
+        : peer
+          ? "Chatting with " + peer.name
+          : current.state,
+      percent(current),
+      current.detected
+        ? "Local · read only"
+        : live
+          ? "Connected office"
+          : "Demo",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     $("section p").textContent = current.task;
-    $("progress").value = current.progress;
+    $("progress").hidden = current.progress == null;
+    $("progress").value = current.progress ?? 0;
+    for (const key of ["output", "summary"]) {
+      const block = $("." + key);
+      block.hidden = !current[key];
+      block.textContent = current[key] || "";
+    }
   };
+  append("p", "").className = "summary";
+  append("p", "").className = "output";
   update();
   refresh = update;
   if (a.answer) append("p", "Your reply · " + a.answer);
@@ -398,6 +538,7 @@ function detail(i) {
         if (live !== link) return;
       } else {
         a.answer = answer;
+        a.output = "Got it, thanks!";
         delete a.question;
         a.state = "working";
         a.progress = Math.min(100, a.progress + 5);
@@ -417,7 +558,7 @@ function detail(i) {
 $("#settings").onclick = () => {
   panel(
     "Settings",
-    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to see their task.</p><p>🟢 Working　🟣 Thinking<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/cubicle-club" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
+    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to see their task.</p><p>🟢 Working　🟣 Thinking<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
@@ -437,7 +578,9 @@ async function api(link, path, data) {
     credentials: "omit",
     redirect: "error",
     headers: {
-      Authorization: "Bearer " + link.token,
+      ...(link.local
+        ? { "X-Pipshift": "local" }
+        : { Authorization: "Bearer " + link.token }),
       "Content-Type": "application/json",
     },
     body: data ? JSON.stringify(data) : undefined,
@@ -455,7 +598,12 @@ async function api(link, path, data) {
   if (data) return json;
   if (
     !Array.isArray(json.agents) ||
-    json.agents.length > 4 ||
+    new Set(json.agents.map((a) => a?.id)).size !== json.agents.length ||
+    json.agents.some(
+      (a) =>
+        a?.parentId != null &&
+        !json.agents.some((b) => b?.id === a.parentId && b.parentId == null),
+    ) ||
     json.agents.some(
       (a) =>
         !a ||
@@ -463,27 +611,37 @@ async function api(link, path, data) {
           (k) => typeof a[k] === "string" && a[k],
         ) ||
         !["working", "thinking", "help", "done", "idle"].includes(a.state) ||
-        !Number.isFinite(a.progress) ||
+        (a.progress !== null && !Number.isFinite(a.progress)) ||
+        ["output", "summary", "question"].some(
+          (k) => a[k] != null && typeof a[k] !== "string",
+        ) ||
         a.progress < 0 ||
         a.progress > 100 ||
         (a.state === "help" && (!a.question || !a.requestId)),
     )
   )
     throw Error("Unexpected bridge response.");
-  return json.agents;
+  return json.agents.sort(
+    (a, b) => Number(a.parentId != null) - Number(b.parentId != null),
+  );
 }
 function receive(next) {
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
+  const gone = [];
+  agents.forEach((a, i) => {
+    if (!next.some((b) => b.id === a.id)) {
+      gone.push({ i, agent: a, mini: a.parentId != null });
+      log(a.name + " left the office.");
+    }
+  });
+  if (gone.length) leave(gone);
   if (agents.some((a, i) => next[i]?.id !== a.id)) reset();
   next.forEach((a) => {
     const prev = agents.find((b) => b.id === a.id);
     if (a.question && a.requestId !== prev?.requestId) beep();
     if (JSON.stringify(prev) !== JSON.stringify(a))
       log(
-        a.name +
-          " · " +
-          (a.question || a.task + " · " + a.state + " " + a.progress + "%") +
-          (a.talkingTo ? " → " + a.talkingTo : ""),
+        a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""),
       );
   });
   agents = next;
@@ -496,7 +654,7 @@ async function poll(link) {
   try {
     const next = await api(link, "agents");
     if (link !== live || link.seq !== seq) return;
-    link.status = "Live office";
+    link.status = link.local ? "Local office" : "Live office";
     receive(next);
   } catch {
     if (link !== live || link.seq !== seq) return;
@@ -514,7 +672,9 @@ $("#connect").onclick = () => {
       live.status,
       '<p></p><small></small><button class="primary">Return to demo</button>',
     );
-    $("section p").textContent = live.url;
+    $("section p").textContent = live.local
+      ? "Watching supported local harnesses. Detected sessions are read only."
+      : live.url;
     $("section small").textContent =
       live.status === "Offline"
         ? "Showing last known data. Retrying…"
@@ -527,7 +687,7 @@ $("#connect").onclick = () => {
   }
   panel(
     "Connect agents",
-    '<p>This demo uses simulated coworkers. Connect a local bridge or a trusted cloud endpoint to see your own agents.</p><form><label>Bridge URL<input required type="url" value="http://127.0.0.1:8765"></label><label>Bridge token<input type="password" required autocomplete="off" placeholder="Only use a Cubicle Club token"></label><button class="primary">Connect</button><p role="alert"></p></form><a href="https://github.com/gabecodez/cubicle-club#live-agents" target="_blank" rel="noopener">Bridge setup ↗</a>',
+    '<p>Run python3 bridge.py serve and open the local office to detect active local harnesses. Or connect here with your bridge token.</p><form><label>Bridge URL<input required type="url" value="http://127.0.0.1:8765"></label><label>Bridge token<input type="password" required autocomplete="off" placeholder="Only use a Pipshift token"></label><button class="primary">Connect</button><p role="alert"></p></form><a href="https://github.com/gabecodez/pipshift#live-agents" target="_blank" rel="noopener">Bridge setup ↗</a>',
   );
   const form = $("form"),
     submit = $("form button");
@@ -571,3 +731,11 @@ $("#connect").onclick = () => {
     }
   };
 };
+
+if (location.origin === "http://127.0.0.1:8765") {
+  live = { local: true, url: location.origin, status: "Local office", seq: 0 };
+  agents = [];
+  logs = [];
+  sync();
+  poll(live);
+}

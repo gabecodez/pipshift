@@ -152,32 +152,16 @@ const back = wall(0, -5.68, 15.3, 0),
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
   box(a, wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
-  box(a, lit(0x82dafa), 0, 0, 0.07, w, 2.48, 0.06);
-  for (let i = 0; i < 6; i++)
-    box(
-      a,
-      lit([0xa1e6ff, 0xbeedff, 0xd4f4ff][i % 3]),
-      0,
-      -0.35 - i * 0.16,
-      0.11,
-      w,
-      0.17,
-      0.01,
-    );
-  for (let i = 0; i < 3; i++) {
-    const b = group(a, (i - 1) * w * 0.29, rand() * 1.12 - 0.5, 0.14);
-    for (let j = -2; j <= 2; j++)
-      box(
-        b,
-        lit(0xfffdf3),
-        j * 0.17,
-        0.05 * (2 - Math.abs(j)),
-        0,
-        0.19,
-        0.17 + 0.1 * (2 - Math.abs(j)),
-        0.02,
-      );
-  }
+  // Write transparent pixels to reveal the shared sky through the wall.
+  const glass = new T.MeshBasicMaterial({
+    color: 0,
+    transparent: true,
+    opacity: 0,
+    blending: T.NoBlending,
+  });
+  const pane = box(a, glass, 0, 0, 0.093, w, 2.48, 0.056);
+  pane.renderOrder = 1;
+  pane.castShadow = false;
   for (const t of [-1, 0, 1])
     box(a, paper, (t * w) / 2, 0, 0.2, 0.12, 2.6, 0.14);
   for (const t of [-1, 1]) box(a, paper, 0, t * 1.25, 0.2, w + 0.2, 0.13, 0.15);
@@ -287,15 +271,15 @@ box(room, paper, 4.09, 1.44, -4.39, 1, 0.12, 0.86);
 mug(room, 4.1, 1.5, -4.14, paper);
 mug(room, 5, 1.38, -4.41, mint);
 plant(room, 5.93, 1.38, -4.61, 0.91);
-box(room, paper, -6.44, 0.99, 2.52, 1.12, 1.98, 1.13);
-box(room, blue, -6.44, 1.34, 3.1, 0.89, 0.64, 0.07);
-cyl(room, blue, -6.44, 2.53, 2.52, 0.47, 1);
-for (const y of [2.16, 2.85]) cyl(room, 0x9ee6ff, -6.44, y, 2.52, 0.51, 0.09);
+box(room, paper, -6.68, 0.99, 2.52, 1.12, 1.98, 1.13);
+box(room, blue, -6.68, 1.34, 3.1, 0.89, 0.64, 0.07);
+cyl(room, blue, -6.68, 2.53, 2.52, 0.47, 1);
+for (const y of [2.16, 2.85]) cyl(room, 0x9ee6ff, -6.68, y, 2.52, 0.51, 0.09);
 for (const i of [-1, 1])
   box(
     room,
     i === 1 ? rose : paper,
-    -6.44 + i * 0.21,
+    -6.68 + i * 0.21,
     1.49,
     3.21,
     0.15,
@@ -303,8 +287,8 @@ for (const i of [-1, 1])
     0.22,
   );
 for (const [x, z, s] of [
-  [-6.28, 4.6, 1.8],
-  [-6.28, -4.36, 1.95],
+  [-6.67, 4.8, 1.8],
+  [-6.62, -4.55, 1.95],
   [6.54, 4.43, 1.66],
   [6.79, -2.84, 1.13],
 ]) {
@@ -316,17 +300,80 @@ function soft(p, c, x, y, z, w, h, d, r = 0.12) {
   return mesh(p, new RoundedBoxGeometry(w, h, d, 1, r), c, x, y, z, 1, 1, 1);
 }
 const seats = [
-  [-3.2, -1.93],
-  [2.68, -1.93],
-  [-3.2, 2.89],
-  [2.68, 2.89],
+  [-3.62, -2.37],
+  [3.48, -2.37],
+  [-3.62, 3.44],
+  [3.48, 3.44],
 ];
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
-function desk(x, z, i) {
-  const p = group(room, x, 0, z),
-    c = colors[i];
+const terminals = [];
+function terminal(pc, i) {
+  // Tiny fictional console. Nothing on the screen is executed or read from a shell.
+  const screen = document.createElement("canvas");
+  screen.width = 76;
+  screen.height = 54;
+  const ctx = screen.getContext("2d"),
+    map = new T.CanvasTexture(screen);
+  map.colorSpace = T.SRGBColorSpace;
+  map.magFilter = map.minFilter = T.NearestFilter;
+  map.generateMipmaps = false;
+  const bg = ["#233753", "#372758", "#1e4156", "#163d43"][i % 4];
+  const panel = new T.MeshBasicMaterial({ map });
+  const display = mesh(
+    pc,
+    new T.PlaneGeometry(1.025, 0.72),
+    panel,
+    0,
+    0.78,
+    0.615,
+    1,
+    1,
+    1,
+  );
+  display.castShadow = false;
+  const commands = [
+    "npm build",
+    "draw sky",
+    "git diff",
+    "npm test",
+    "fmt src",
+    "run lint",
+  ];
+  let last;
+  terminals[i] = (typing, t) => {
+    const frame = typing ? Math.floor(t * 6) + i * 27 : -1;
+    if (last === frame) return;
+    last = frame;
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 76, 54);
+    ctx.font = "bold 10px monospace";
+    const line = (y, s, color = "#86ffe2") => {
+      ctx.fillStyle = color;
+      ctx.fillText(s, 4, y);
+    };
+    line(11, "> pipshift", "#fff4a2");
+    if (typing) {
+      const cmd = commands[Math.floor(frame / 30) % commands.length],
+        step = frame % 30;
+      line(23, "$ " + cmd.slice(0, step) + (step < cmd.length ? "_" : ""));
+      if (step > cmd.length) {
+        line(35, step >= 25 ? "OK!" : "running...", "#fff");
+        ctx.fillRect(4, 40, Math.min(66, (step - cmd.length) * 4), 6);
+      }
+    } else {
+      line(26, "ready");
+      line(40, "$ _", "#fff");
+    }
+    map.needsUpdate = true;
+  };
+}
+
+function desk(x, z, i, owner = room) {
+  const p = group(owner, x, 0, z),
+    c = colors[i % 4];
+  p.scale.x = 0.95;
   shadow(p, 0, 0, 2.72, 1.63);
-  const wallColor = [0x76c8bf, 0xa49cde, 0xf4a0a4, 0x7fbbea][i];
+  const wallColor = [0x76c8bf, 0xa49cde, 0xf4a0a4, 0x7fbbea][i % 4];
   for (const [u, v, w, d] of [
     [0, -1.45, 4.64, 0.17],
     [-2.26, -0.03, 0.17, 2.98],
@@ -364,7 +411,7 @@ function desk(x, z, i) {
   soft(pc, ink, 0, 0.78, 0.54, 1.17, 0.86, 0.085, 0.06);
   soft(
     pc,
-    lit([0x5398af, 0x7764a1, 0x538da0, 0x478e86][i]),
+    lit([0x5398af, 0x7764a1, 0x538da0, 0x478e86][i % 4]),
     0,
     0.78,
     0.59,
@@ -373,17 +420,7 @@ function desk(x, z, i) {
     0.034,
     0.04,
   );
-  for (let j = 0; j < 5; j++)
-    box(
-      pc,
-      lit(j % 2 ? 0xffeca4 : 0xaaffec),
-      -0.25 + rand() * 0.12,
-      0.55 + j * 0.115,
-      0.615,
-      0.24 + rand() * 0.32,
-      0.047,
-      0.01,
-    );
+  terminal(pc, i);
   box(pc, leaf, 0.46, 0.23, 0.55, 0.09, 0.045, 0.03);
   for (let j = 0; j < 5; j++)
     box(pc, 0x967881, -0.627, 0.76, -0.39 + j * 0.105, 0.01, 0.38, 0.046);
@@ -414,112 +451,352 @@ function desk(x, z, i) {
   soft(chair, c, 0, 0.78, 0, 1.37, 0.31, 1.18);
   soft(chair, c, 0.55, 1.37, -0.23, 0.32, 1.29, 1.2, 0.15).rotation.y = 0.48;
 }
+import palettes from "./harnesses.json";
 function pet(i) {
   const [x, z] = seats[i],
     p = group(scene, x + 0.75, 0, z + 0.41),
     body = group(p),
-    head = group(body, 0, 1.99, 0);
-  const fur = [0xffa045, 0xfff7e9, 0xbb7956, 0x8ddd6a][i],
-    shirt = [0x45bbbd, 0xed88b0, 0xf8bf46, 0x6c9cea][i];
-  shadow(p, 0, 0, 0.86, 0.72);
-  soft(body, shirt, 0, 1.22, 0, 1.05, 0.92, 0.88, 0.31);
-  soft(body, paper, 0, 1.3, 0.41, 0.48, 0.44, 0.08);
-  soft(head, fur, 0, 0, 0, 1.61, 1.31, 1.31, 0.4);
-  const hands = [],
+    head = group(body, 0, 2.06, 0);
+  // The housing is 80% of the original character head dimensions.
+  head.scale.setScalar(0.8);
+  const shell = mat(0xffffff).clone(),
+    light = new T.MeshBasicMaterial({ color: 0xffffff });
+  const eyes = [],
+    hands = [],
     feet = [],
-    eyes = [];
+    styles = {};
+  shadow(p, 0, 0, 0.78, 0.68);
+  soft(body, shell, 0, 1.23, 0, 1.02, 0.87, 0.86, 0.2);
+  box(body, ink, 0, 1.25, 0.435, 0.48, 0.29, 0.05);
+  box(body, light, 0, 1.26, 0.467, 0.28, 0.065, 0.02);
+  soft(head, shell, 0, 0, 0, 1.61, 1.31, 1.31, 0.23);
+  for (let j = -1; j <= 1; j++)
+    box(head, ink, 0.18 * j, 0, -0.655, 0.085, 0.32, 0.039);
+  soft(head, 0x26223c, 0, -0.06, 0.62, 1.42, 0.93, 0.23, 0.15);
+  const mouth = group(head, 0, -0.25, 0.755);
+  box(mouth, light, 0, 0, 0, 0.2, 0.055, 0.02);
   for (const k of [-1, 1]) {
-    if (i === 0) {
-      const e = mesh(
-        head,
-        new T.ConeGeometry(0.39, 0.69, 4),
-        fur,
-        k * 0.52,
-        0.65,
-        0,
-        1,
-        1,
-        1,
-      );
-      e.rotation.z = -k * 0.29;
-      e.rotation.y = 0.78;
-      mesh(
-        head,
-        new T.ConeGeometry(0.2, 0.37, 4),
-        rose,
-        k * 0.535,
-        0.68,
-        0.21,
-        1,
-        1,
-        1,
-      ).rotation.z = -k * 0.29;
-    } else if (i === 1) {
-      const e = group(head, k * 0.354, 0.62, 0);
-      e.rotation.z = -k * 0.19;
-      soft(e, fur, 0, 0.31, 0, 0.42, 1.12, 0.44, 0.2);
-      soft(e, 0xffacba, 0, 0.35, 0.194, 0.22, 0.76, 0.075, 0.09);
-    } else {
-      orb(head, fur, k * 0.51, 0.52, 0, 0.366, 0.37, 0.31);
-      if (i === 2)
-        orb(head, 0x713f42, k * 0.51, 0.54, 0.19, 0.217, 0.217, 0.14);
-    }
-    const eye = group(
-      head,
-      k * 0.367,
-      i === 3 ? 0.42 : 0.075,
-      i === 3 ? 0.518 : 0.656,
-    );
-    if (i === 3) orb(eye, paper, k * 0.052, 0, -0.105, 0.243, 0.26, 0.19);
-    const ez = i === 3 ? 0.09 : 0;
-    orb(eye, ink, 0, 0, ez, 0.092, 0.145, 0.045);
-    orb(eye, lit(0xffffff), -0.025, 0.061, ez + 0.04, 0.029, 0.034);
+    box(head, shell, 0.83 * k, 0, 0, 0.21, 0.56, 0.62);
+    box(head, light, 0.95 * k, 0, 0, 0.055, 0.28, 0.34);
+    const eye = group(head, k * 0.33, 0.022, 0.758);
+    box(eye, light, 0, 0, 0, 0.155, 0.3, 0.04);
+    box(head, 0xff8491, k * 0.49, -0.18, 0.748, 0.145, 0.058, 0.02);
     eyes.push(eye);
-    orb(head, 0xff828c, k * 0.52, -0.115, 0.613, 0.133, 0.071, 0.05);
-    hands.push(orb(body, fur, k * 0.47, 1.23, 0.49, 0.208, 0.21, 0.206));
-    feet.push(soft(p, fur, k * 0.267, 0.69, 0.31, 0.43, 0.39, 0.51, 0.18));
+    hands.push(soft(body, shell, k * 0.47, 1.23, 0.49, 0.38, 0.38, 0.38, 0.1));
+    feet.push(soft(p, shell, k * 0.267, 0.69, 0.31, 0.43, 0.39, 0.51, 0.12));
   }
-  if (i === 0)
-    for (let j = -1; j <= 1; j++)
-      soft(
-        head,
-        0xd66736,
-        j * 0.206,
-        0.514,
-        0.54,
-        0.113,
-        j === 0 ? 0.35 : 0.24,
-        0.12,
-        0.05,
-      );
-  if (i === 2 || i === 0) {
-    orb(head, 0xffe7c2, 0, -0.15, 0.639, 0.293, 0.206, 0.089);
-    orb(head, ink, 0, -0.06, 0.73, 0.087, 0.058, 0.046);
+  for (const style of new Set(Object.values(palettes).map((s) => s[2]))) {
+    const g = (styles[style] = group(head, 0, 0.65, 0));
+    if (style === "fin") {
+      mesh(
+        g,
+        new T.ConeGeometry(0.35, 0.63, 4),
+        shell,
+        0,
+        0.2,
+        0,
+        0.72,
+        1,
+        1,
+      ).rotation.x = -0.3;
+      for (const k of [-1, 1])
+        orb(g, paper, k * 0.53, -0.165, 0.495, 0.21, 0.105, 0.16);
+    } else if (style === "ears") {
+      for (const k of [-1, 1])
+        box(g, shell, k * 0.48, 0.12, 0, 0.27, 0.42, 0.34).rotation.z =
+          -0.32 * k;
+    } else if (style === "square") {
+      box(g, ink, 0, 0.18, 0, 0.65, 0.51, 0.24);
+      box(g, paper, 0, 0.18, 0.13, 0.34, 0.26, 0.03);
+    } else if (style === "pi") {
+      box(g, ink, 0, 0.39, 0, 0.89, 0.17, 0.18);
+      for (const k of [-1, 1])
+        box(g, ink, k * 0.205, 0.16, 0, 0.14, 0.41, 0.18);
+    } else if (style === "terminal") {
+      for (const k of [-1, 1])
+        box(g, paper, -0.12, 0.22 + k * 0.09, 0, 0.32, 0.105, 0.13).rotation.z =
+          -k * 0.65;
+      box(g, paper, 0.25, 0.07, 0, 0.31, 0.1, 0.14);
+    } else if (style === "goggles") {
+      for (const k of [-1, 1])
+        soft(g, ink, k * 0.29, 0.16, 0, 0.51, 0.42, 0.29, 0.1);
+    } else if (style === "star") {
+      box(g, light, 0, 0.22, 0, 0.21, 0.68, 0.18);
+      box(g, light, 0, 0.22, 0, 0.63, 0.19, 0.18);
+    } else {
+      for (let j = 0; j < 5; j++)
+        box(g, shell, 0, 0.22, 0, 0.72, 0.12, 0.16).rotation.z = j * 0.628;
+    }
   }
-  const mouth = group(head, 0, -0.178, i === 2 || i === 0 ? 0.735 : 0.67);
-  for (const k of [-1, 1])
-    box(mouth, ink, 0.062 * k, 0, 0, 0.151, 0.046, 0.038).rotation.z = k * 0.38;
-  if (i === 3) {
-    cyl(head, 0xffd857, 0, 0.67, 0, 0.37, 0.082);
-    cyl(head, 0xffbb34, 0, 0.767, 0, 0.231, 0.175);
+  const cup = group(body, 0.32, 1.55, 0.64),
+    cookie = group(body, 0.32, 1.55, 0.64);
+  cyl(cup, 0x77caff, 0, 0, 0, 0.17, 0.38);
+  cyl(cookie, 0xeaa951, 0, 0, 0, 0.23, 0.11).rotation.x = Math.PI / 2;
+  for (const x of [-0.09, 0.09])
+    box(cookie, ink, x, x, 0.06, 0.058, 0.058, 0.025);
+  cup.visible = cookie.visible = false;
+  let last;
+  function dress(agent) {
+    const name = agent.harness || agent.name;
+    if (name === last) return;
+    last = name;
+    const [base, glow, style] = Object.hasOwn(palettes, name)
+      ? palettes[name]
+      : ["#8dded7", "#fef0bc", "terminal"];
+    shell.color.set(base);
+    light.color.set(glow);
+    for (const key in styles) styles[key].visible = key === style;
   }
-  if (i === 1)
-    for (const k of [-1, 1])
-      soft(
-        head,
-        rose,
-        0.49 + k * 0.124,
-        0.705,
-        0.289,
-        0.26,
-        0.23,
-        0.15,
-        0.06,
-      ).rotation.z = k * 0.26;
-  return { p, body, head, eyes, hands, feet, mouth, home: p.position.clone() };
+  return {
+    cup,
+    cookie,
+    p,
+    body,
+    head,
+    eyes,
+    hands,
+    feet,
+    mouth,
+    dress,
+    home: p.position.clone(),
+  };
 }
 seats.forEach(([x, z], i) => desk(x, z, i));
 const pets = seats.map((_, i) => pet(i));
+const minis = [];
+const annex = [],
+  departures = [];
+let extraRows = 0;
+function fitOffice(count) {
+  const required = Math.ceil(Math.max(0, count - 4) / 2);
+  if (required === extraRows) return;
+  if (required < extraRows && departures.some((d) => d.active)) return;
+  while (annex.length < required) {
+    const z = 9 + annex.length * 5.9;
+    const row = group(scene);
+    annex.push(row);
+    box(row, 0x874b6d, 0, -0.56, z - 0.2, 15.25, 0.28, 5.9);
+    box(row, 0xdf7991, 0, -0.34, z - 0.2, 15.48, 0.38, 5.9);
+    box(row, 0xffb5ab, 0, -0.14, z - 0.2, 15.55, 0.19, 5.9);
+    for (let j = 0; j < 9; j++)
+      box(
+        row,
+        j % 2 ? 0xffcc98 : 0xf7c28f,
+        0,
+        -0.045,
+        z - 2.82 + j * 0.6555,
+        15.3,
+        0.09,
+        0.646,
+      );
+    for (const x of [-3.62, 3.48]) {
+      const i = seats.length;
+      seats.push([x, z]);
+      desk(x, z, i, row);
+      const worker = pet(i);
+      worker.p.traverse((o) => (o.castShadow = false));
+      pets.push(worker);
+    }
+    plant(row, -6.64, 0, z + 1, 1.23);
+    plant(row, 6.64, 0, z - 1, 1.04);
+  }
+  annex.forEach((row, i) => (row.visible = i < required));
+  extraRows = required;
+  gl.shadowMap.needsUpdate = true;
+  resize();
+}
+export function leave(indices) {
+  for (const index of indices) {
+    const original = index.mini
+      ? minis.find((m) => m.index === index.i)
+      : pets[index.i];
+    if (!original?.p.visible) continue;
+    let d = departures.find((d) => !d.active);
+    if (!d) {
+      d = pet(0);
+      departures.push(d);
+    }
+    d.active = true;
+    d.dress(index.agent);
+    d.p.visible = true;
+    d.p.scale.copy(original.p.scale);
+    d.p.position.copy(original.p.position);
+    d.body.position.y = -0.58;
+    const lane = original.home.z + 1.7;
+    const z = index.mini ? original.p.position.z + 0.5 : lane;
+    // Leave via the nearest open end of the row.
+    d.route = [new T.Vector3(d.p.position.x, 0, z), new T.Vector3(7.7, 0, z)];
+  }
+}
+function exits(t, dt, reduce) {
+  for (const d of departures) {
+    if (!d.active) continue;
+    const target = d.route[0];
+    if (reduce || !target) {
+      d.active = false;
+      d.p.visible = false;
+      continue;
+    }
+    const dir = target.clone().sub(d.p.position);
+    const length = dir.length();
+    d.p.rotation.y = Math.atan2(dir.x, dir.z);
+    d.p.position.addScaledVector(dir.normalize(), Math.min(length, dt * 4.6));
+    d.body.position.y = -0.57 + 0.12 * Math.abs(Math.sin(t * 14));
+    d.feet.forEach((f, i) => {
+      f.position.y = 0.2;
+      f.position.z = 0.26 * Math.sin(t * 14 + i * Math.PI);
+    });
+    if (length < 0.04) d.route.shift();
+  }
+}
+let nextBreak = 34,
+  breakNumber = 0,
+  outing = null;
+function breaks(agents, groups, t) {
+  if (outing) {
+    const i = outing.i;
+    if (
+      !agents[i] ||
+      agents[i].talkingTo != null ||
+      agents[i].meeting ||
+      agents[i].question ||
+      groups[i].length > 1 ||
+      t > outing.until ||
+      agents[i].state !== "working"
+    )
+      outing = null;
+  }
+  if (!outing && t >= nextBreak) {
+    nextBreak = t + 18;
+    const eligible = agents
+      .map((a, i) => i)
+      .filter(
+        (i) =>
+          agents[i].state === "working" &&
+          agents[i].talkingTo == null &&
+          !agents[i].meeting &&
+          groups[i].length === 1 &&
+          !visits.has(i),
+      );
+    if (!eligible.length) {
+      nextBreak = t + 5;
+      return;
+    }
+    const i = eligible[breakNumber % eligible.length],
+      snack = breakNumber++ % 2 === 1;
+    const home = pets[i].home.clone(),
+      lane = home.z + 1.68;
+    const path = [
+      home,
+      new T.Vector3(home.x, 0, lane),
+      new T.Vector3(0.08, 0, lane),
+    ];
+    if (snack)
+      path.push(new T.Vector3(0.08, 0, -3.85), new T.Vector3(2.57, 0, -4.11));
+    else
+      path.push(
+        new T.Vector3(0.08, 0, 0.28),
+        new T.Vector3(-6.53, 0, 0.28),
+        new T.Vector3(-6.53, 0, 1.46),
+      );
+    let distance = 0;
+    for (let j = 1; j < path.length; j++)
+      distance += path[j].distanceTo(path[j - 1]);
+    outing = { i, path, snack, until: t + distance / 4.1 + 4 };
+  }
+}
+
+// A manager keeps a small, animated crew by the cubicle even while visiting a peer.
+function drawMinis(agents, t, reduce) {
+  let used = 0;
+  for (let i = 0; i < agents.length; i++) {
+    const manager = agents[i];
+    if (manager.parentId != null) break;
+    const crew = agents.filter((a) => a.parentId === manager.id);
+    crew.forEach((a, j) => {
+      if (!minis[used]) {
+        const m = pet([3, 1, 2, 0][used % 4]);
+        m.p.scale.setScalar(0.52);
+        m.p.traverse((o) => (o.castShadow = false));
+        minis.push(m);
+      }
+      const m = minis[used++];
+      m.index = agents.indexOf(a);
+      m.dress(a);
+      const home = pets[i].home;
+      const [x, z] = [
+        [1.45, 0.4],
+        [1.46, 1.52],
+        [-0.22, 1.55],
+      ][j] || [
+        1.2 - ((j - 3) % 6) * 0.82,
+        2.25 + 0.84 * Math.floor((j - 3) / 6),
+      ];
+      const s = reduce ? 0 : t + used * 1.2;
+      m.p.visible = true;
+      m.p.position.set(home.x + x, 0, home.z + z);
+      const members = [manager, ...crew];
+      const peers = members.filter(
+        (b) =>
+          b !== a &&
+          (a.talkingTo === b.id ||
+            b.talkingTo === a.id ||
+            (a.meeting && a.meeting === b.meeting)),
+      );
+      const dest = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
+      m.p.rotation.y =
+        peers.length || a.state === "working"
+          ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
+          : 0.52;
+      m.body.position.y =
+        -0.58 + (a.state === "done" ? 0 : 0.08 * Math.sin(s * 5));
+      m.head.rotation.z = 0.14 * Math.sin(s * 2);
+      m.feet.forEach((f) => (f.position.y = 0.2));
+      m.hands.forEach(
+        (h, k) =>
+          (h.position.y =
+            1.3 +
+            (a.state === "working" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.12)),
+      );
+      m.eyes.forEach(
+        (e) =>
+          (e.scale.y =
+            a.state === "idle" || a.state === "done" || s % 3.8 > 3.66
+              ? 0.1
+              : 1),
+      );
+    });
+  }
+  for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
+  // Mini conversations use their actual positions in the aisle.
+  const family = new Map();
+  const included = agents.map((a, i) =>
+    a.parentId == null ? pets[i] : minis.find((m) => m.index === i),
+  );
+  for (const [i, a] of agents.entries()) {
+    const meeting = agents
+      .map((b, j) => j)
+      .filter((j) => {
+        const b = agents[j];
+        return (
+          i !== j &&
+          (a.parentId != null || b.parentId != null) &&
+          (a.talkingTo === b.id ||
+            b.talkingTo === a.id ||
+            (a.meeting && a.meeting === b.meeting))
+        );
+      });
+    if (!meeting.length) continue;
+    const point = meeting
+      .reduce((v, j) => v.add(included[j].p.position), new T.Vector3())
+      .multiplyScalar(1 / meeting.length);
+    if (a.parentId != null) {
+      point.sub(included[i].p.position);
+      included[i].p.rotation.y = Math.atan2(point.x, point.z);
+    } else family.set(i, point);
+  }
+  return family;
+}
 // Only the stationary room casts into the baked shadow map.
 for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
 // Batch repeated geometry so the little details cost very few draw calls.
@@ -553,15 +830,23 @@ let zoom = 1,
   w,
   h;
 export function resize(factor = 1, x = 0, y = 0) {
-  zoom = factor === 0 ? 1 : Math.min(2.7, Math.max(0.78, zoom * factor));
+  zoom =
+    factor === 0 ? 1 : Math.min(2.7 + extraRows, Math.max(0.78, zoom * factor));
   w = innerWidth;
   h = innerHeight;
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
-  const scale = Math.max(19.95 / w, 14.65 / (h - (w < 650 ? 144 : 128))) / zoom;
-  camera.position.set(12, 12.3, 16);
-  camera.lookAt(0, 0, 0);
+  const scale =
+    Math.max(
+      (19.95 + extraRows * 3.54) / w,
+      (14.65 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
+    ) / zoom;
+  const mid = extraRows * 2.95,
+    dist = 1 + extraRows * 0.4;
+  camera.far = 100 * dist;
+  camera.position.set(12 * dist, 12.3 * dist, mid + 16 * dist);
+  camera.lookAt(0, 0, mid);
   const u = -dx * scale,
     v = 1.15 + dy * scale;
   Object.assign(camera, {
@@ -571,7 +856,7 @@ export function resize(factor = 1, x = 0, y = 0) {
     top: v + (h * scale) / 2,
   });
   camera.updateProjectionMatrix();
-  const r = Math.min(1.2, 980 / w, 850 / h);
+  const r = Math.min(0.93, 715 / w, 610 / h);
   if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r))
     gl.setSize(Math.round(w * r), Math.round(h * r), false);
 }
@@ -580,7 +865,14 @@ window.addEventListener("resize", () => resize());
 const ray = new T.Raycaster();
 export function hit(x, y) {
   ray.setFromCamera(new T.Vector2((2 * x) / w - 1, 1 - (2 * y) / h), camera);
-  const o = ray.intersectObjects(pets.map((a) => a.p))[0]?.object;
+  const models = [...minis, ...pets].filter((a) => a.p.visible);
+  const o = ray.intersectObjects(models.map((a) => a.p)).find((hit) => {
+    for (let obj = hit.object; obj; obj = obj.parent)
+      if (!obj.visible) return false;
+    return true;
+  })?.object;
+  const mini = minis.find((m) => o && m.p.getObjectById(o.id));
+  if (mini) return mini.index;
   return pets.findIndex((a) => o && a.p.getObjectById(o.id));
 }
 function position(el, p, y) {
@@ -594,12 +886,14 @@ function position(el, p, y) {
 const visits = new Map();
 export function reset() {
   visits.clear();
+  outing = null;
+  nextBreak = 34;
   pets.forEach((a) => a.p.position.copy(a.home));
 }
 function travel(a, b) {
-  const lane = a.home.z + 1.9;
+  const lane = a.home.z + 1.75;
   const end = b.home.clone();
-  end.z += 1.87;
+  end.z += 1.7;
   end.x -= 0.88;
   const path = [
     a.home.clone(),
@@ -612,81 +906,169 @@ function travel(a, b) {
 
   return path;
 }
-export function draw(agents, t, dt, labels, reduce) {
-  const talking = new Map();
-  for (const [i, agent] of agents.entries()) {
-    const target = agents.findIndex((b) => b.id === agent.talkingTo);
-    if (
-      target >= 0 &&
-      target !== i &&
-      !visits.has(i) &&
-      !visits.has(target) &&
-      ![...visits.values()].some((v) => v.target === i || v.target === target)
-    ) {
-      visits.set(i, { target, path: travel(pets[i], pets[target]), step: 1 });
+// Collect conversation links into groups, including many people addressing one peer.
+function meetings(agents) {
+  const groups = agents.map((a, i) => new Set([i]));
+  for (const [i, a] of agents.entries()) {
+    for (const [j, b] of agents.entries()) {
+      if (a.talkingTo !== b.id && !(a.meeting && a.meeting === b.meeting))
+        continue;
+      const members = new Set([...groups[i], ...groups[j]]);
+      for (const k of members) groups[k] = members;
     }
   }
-  for (const [i, v] of visits) {
-    const a = pets[i],
-      b = pets[v.target];
-    if (!agents[i] || !agents[v.target]) {
-      visits.delete(i);
-      a.p.position.copy(a.home);
-      continue;
+  return groups.map((set) => Array.from(set).sort((a, b) => a - b));
+}
+function face(model, target, dt, reduce) {
+  const d = target - model.rotation.y;
+  model.rotation.y +=
+    Math.atan2(Math.sin(d), Math.cos(d)) *
+    (reduce ? 1 : 1 - Math.exp(-10 * dt));
+}
+function tablePath(i, group) {
+  const home = pets[i].home.clone(),
+    lane = home.z + 1.64;
+  const angle = (2 * Math.PI * group.indexOf(i)) / group.length;
+  const dest = new T.Vector3(
+    1.69 * Math.sin(angle),
+    0,
+    0.36 - 1.39 * Math.cos(angle),
+  );
+  return [
+    home,
+    new T.Vector3(home.x, 0, lane),
+    new T.Vector3(dest.x, 0, lane),
+    dest,
+  ];
+}
+export function draw(all, t, dt, labels, reduce) {
+  fitOffice(all.filter((a) => a.parentId == null).length);
+  exits(t, dt, reduce);
+  const family = drawMinis(all, t, reduce);
+  terminals.forEach((fn, i) => {
+    if (!all[i] || all[i].parentId != null) fn(false, 0);
+  });
+  const agents = all.filter((a) => a.parentId == null);
+  const groups = meetings(agents),
+    talking = family;
+  breaks(agents, groups, t);
+  for (const [i, group] of groups.entries()) {
+    const other = group.find((j) => j !== i);
+    const gathering = group.length > 2;
+    const visitor =
+      gathering ||
+      (other != null &&
+        agents[i].talkingTo === agents[other].id &&
+        (agents[other].talkingTo !== agents[i].id || i < other)) ||
+      (other != null &&
+        agents[i].meeting &&
+        i < other &&
+        agents[other].talkingTo !== agents[i].id);
+    const resting = outing?.i === i;
+    const key = resting ? "break" : visitor ? group.join("-") : "";
+    if (resting && !visits.has(i))
+      visits.set(i, { key, path: outing.path, step: 1 });
+    if (visitor && !visits.has(i)) {
+      visits.set(i, {
+        key,
+        path: gathering ? tablePath(i, group) : travel(pets[i], pets[other]),
+        step: 1,
+      });
     }
-    if (!v.back && agents[i].talkingTo !== agents[v.target].id) {
+    const v = visits.get(i);
+    if (!v) continue;
+    if (v.key !== key && !v.back) {
       v.back = true;
       v.step--;
     }
-    const dest = v.path[v.step];
+    const p = pets[i].p,
+      dest = v.path[v.step];
     if (dest) {
-      const dir = dest.clone().sub(a.p.position),
+      const dir = dest.clone().sub(p.position),
         d = dir.length();
-      a.p.rotation.y = Math.atan2(dir.x, dir.z);
-      a.p.position.addScaledVector(
-        dir.normalize(),
-        Math.min(d, reduce ? 100 : dt * 4.1),
-      );
-      if (d < 0.04 || reduce) v.step += v.back ? -1 : 1;
+      if (d > 0.01) face(p, Math.atan2(dir.x, dir.z), dt, reduce);
+      const speed = reduce ? Infinity : dt * 4.1;
+      p.position.addScaledVector(dir.normalize(), Math.min(d, speed));
+      if (d <= speed) v.step += v.back ? -1 : 1;
     } else if (v.back) visits.delete(i);
-    else {
-      talking.set(i, v.target);
-      talking.set(v.target, i);
+  }
+  for (const [i, group] of groups.entries()) {
+    const ready =
+      group.length > 1 &&
+      group.every((k) => {
+        const v = visits.get(k);
+        return !v || (!v.back && v.step >= v.path.length);
+      });
+    const bubble = labels[i].bubble;
+    bubble.classList.toggle(
+      "quiet",
+      group.length > 2 &&
+        !agents[i].question &&
+        group[Math.floor(t / 2.5) % group.length] !== i,
+    );
+    if (ready) {
+      const center = new T.Vector3();
+      for (const k of group) center.add(pets[k].p.position);
+      talking.set(i, center.multiplyScalar(1 / group.length));
     }
   }
   pets.forEach(({ p, body, head, hands, feet, eyes, mouth }, i) => {
     const agent = agents[i];
     p.visible = !!agent;
-    if (!agent) labels[i].bubble.dataset.chat = "no";
+
     if (!agent) return;
+    pets[i].dress(agent);
+    const stop = outing?.i === i && visits.get(i)?.step >= outing.path.length;
+    pets[i].cup.visible = stop && !outing.snack;
+    pets[i].cookie.visible = stop && outing.snack;
+    const sleeping = agent.state === "idle" || agent.state === "done";
     const other = talking.get(i),
-      walk = visits.has(i) && other === undefined,
+      walk = visits.has(i) && !stop && other === undefined,
       think = agent.state === "thinking",
-      work = agent.state === "working";
+      work = agent.state === "working" && !stop;
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
+    terminals[i](work && !walk && other === undefined, reduce ? 3 : t);
     if (other !== undefined) {
-      const dir = pets[other].p.position.clone().sub(p.position);
-      p.rotation.y = Math.atan2(dir.x, dir.z);
-    } else if (!walk)
-      p.rotation.y = 0.22 + (think ? 0.28 * Math.sin(s * 1.6) : 0);
+      const dir = other.clone().sub(p.position);
+      face(p, Math.atan2(dir.x, dir.z), dt, reduce);
+    } else if (!walk) {
+      const monitor = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
+      const angle = Math.atan2(
+        monitor.x - p.position.x,
+        monitor.z - p.position.z,
+      );
+      face(
+        p,
+        work ? angle : 0.52 + (think ? 0.13 * Math.sin(s * 1.6) : 0),
+        dt,
+        reduce,
+      );
+    }
     body.position.y =
       (visits.has(i) ? -0.57 : 0) +
       (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
     head.rotation.x =
-      other !== undefined ? 0.15 * Math.sin(s * 10) : work ? 0.058 * beat : 0;
+      sleeping && !walk && other === undefined
+        ? 0.35 + 0.08 * Math.sin(s * 2)
+        : other !== undefined
+          ? 0.15 * Math.sin(s * 10)
+          : work
+            ? 0.058 * beat
+            : 0;
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
-      eyes[j].scale.y = s % 4.1 > 3.95 ? 0.08 : 1;
+      eyes[j].scale.y =
+        (sleeping && !walk && other === undefined) || s % 4.1 > 3.95 ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
         visits.has(i) ? 0.206 + Math.max(0, k * beat) * 0.15 : 0.695,
         walk ? k * beat * 0.25 : 0.3,
       );
       hands[j].position.set(
-        k * 0.44 - (work && !walk && other === undefined ? 0.31 : 0),
+        k * 0.37,
         1.28 +
           (walk
             ? 0.22 * k * beat
@@ -697,16 +1079,47 @@ export function draw(agents, t, dt, labels, reduce) {
                 : work
                   ? k * 0.124 * beat
                   : 0),
-        0.56,
+        work && !walk && other === undefined ? 0.89 : 0.56,
       );
     }
-    position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
-    position(
-      labels[i].bubble,
-      p.position,
-      (i === 1 ? 3.57 : 3.03) - (visits.has(i) ? 0.57 : 0),
+    labels[i].bubble.classList.toggle("travelling", visits.has(i));
+    labels[i].bubble.classList.toggle(
+      "sleep",
+      sleeping && !walk && other === undefined,
     );
+    labels[i].bubble.dataset.break =
+      outing?.i === i ? (outing.snack ? "Snack break" : "Water break") : "";
+    position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
+    position(labels[i].bubble, p.position, 3.14 - (visits.has(i) ? 0.57 : 0));
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
+  // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.
+  const balloons = labels.slice(0, agents.length).map((l) => l.bubble);
+  for (const b of balloons) b.style.translate = "";
+  const boxes = balloons
+    .map((b) => ({ b, r: b.getBoundingClientRect() }))
+    .filter((o) => o.r.width)
+    .sort((a, b) => b.r.bottom - a.r.bottom);
+  const placed = [];
+  for (const { b, r } of boxes) {
+    let lift = 0;
+    for (const q of placed) {
+      if (
+        r.left < q.right + 7 &&
+        r.right > q.left - 7 &&
+        r.bottom - lift > q.top - 12 &&
+        r.top - lift < q.bottom + 9
+      )
+        lift = r.bottom - q.top + 12;
+    }
+    lift = Math.max(0, Math.min(lift, r.top - 6));
+    if (lift) b.style.translate = "0 -" + Math.round(lift) + "px";
+    placed.push({
+      left: r.left,
+      right: r.right,
+      top: r.top - lift,
+      bottom: r.bottom - lift,
+    });
+  }
   gl.render(scene, camera);
 }

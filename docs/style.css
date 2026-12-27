@@ -270,18 +270,11 @@ main button {
   width: 7px;
   height: 7px;
 }
-.bubble:not(.thinking, .help, [data-chat="yes"]),
 [hidden] {
   display: none !important;
 }
-.bubble[data-chat="yes"]:before {
-  content: "•••";
-  font-size: 16px;
-}
 .bubble[data-chat="yes"] {
   background: #fff4a8;
-  font-size: 0;
-  padding: 0;
 }
 @keyframes float {
   15% {
@@ -509,4 +502,314 @@ h1 {
 }
 .bubble:hover {
   animation-play-state: paused;
+}
+#empty {
+  position: fixed;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--paper);
+  padding: 8px 16px;
+  border: var(--edge);
+  border-radius: 14px;
+  white-space: nowrap;
+}
+main button.bubble {
+  font:
+    15px/1.22 Round,
+    sans-serif;
+  letter-spacing: 0;
+  padding: 8px 12px;
+  height: auto;
+  max-width: clamp(116px, 15vw, 204px);
+  width: max-content;
+  border-radius: 13px;
+}
+.bubble span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.bubble.thinking {
+  background: #e5d6ff;
+}
+.bubble:after {
+  left: calc(50% - 6px);
+}
+.bubble.help:before {
+  content: "!";
+  background: var(--ink);
+  color: white;
+  font: bold 14px Round;
+  border-radius: 50%;
+  width: 20px;
+  flex: none;
+}
+.bubble:nth-child(8) {
+  transform: translate(-16%, -100%);
+}
+.bubble:nth-child(8):after {
+  left: 12%;
+}
+.bubble.travelling {
+  transform: translate(-88%, -100%);
+}
+.bubble.travelling:after {
+  left: 83%;
+}
+.output,
+.summary {
+  white-space: pre-wrap;
+  background: #eee6ff;
+  padding: 12px;
+  border-radius: 12px;
+}
+.output:before,
+.summary:before {
+  display: block;
+  font: 17px Pixel;
+  margin-bottom: 6px;
+  content: "Output";
+}
+.summary:before {
+  content: "Work summary";
+}
+@media (max-width: 740px), (max-height: 575px) {
+  main button.bubble {
+    font-size: 12px;
+    padding: 5px 7px;
+    max-width: min(27vw, 118px);
+    border-radius: 10px;
+  }
+  .bubble.help:before {
+    display: none;
+  }
+  .bubble:nth-child(8) {
+    transform: translate(-9%, -100%);
+  }
+  .tag span {
+    max-width: 65px;
+  }
+}
+main button.bubble.help {
+  font-size: 15px;
+}
+main button.bubble.thinking {
+  letter-spacing: 0;
+  padding-bottom: 8px;
+}
+@media (max-width: 740px), (max-height: 575px) {
+  main button.bubble.help {
+    font-size: 12px;
+  }
+  main button.bubble {
+    font-size: 11px;
+    max-width: 25vw;
+  }
+}
+/* Stepped pixel borders and solid button bevels */
+body,
+button,
+main button.bubble,
+small,
+strong,
+textarea,
+input,
+select {
+  font-family: Pixel, monospace;
+}
+body {
+  font-size: 17px;
+}
+button,
+main button,
+main button.bubble,
+nav,
+aside,
+dialog,
+#toast,
+#empty,
+#miniTip,
+textarea,
+input,
+.summary,
+.output,
+strong,
+i,
+#close,
+.bubble.help:before {
+  border-radius: 0;
+}
+nav,
+aside,
+header button,
+dialog,
+main button,
+#miniTip,
+#close,
+.primary,
+.row {
+  border: 0;
+  box-shadow:
+    -3px 0 var(--ink),
+    3px 0 var(--ink),
+    0 -3px var(--ink),
+    0 3px var(--ink),
+    0 6px #594574,
+    inset 0 -4px #8057962b;
+}
+header button:active,
+nav button:active,
+.primary:active {
+  translate: 0 3px;
+}
+nav,
+aside {
+  padding-inline: 6px;
+}
+nav button,
+aside button {
+  box-shadow: none;
+}
+strong {
+  font-size: 16px;
+}
+i {
+  border-width: 2px;
+}
+.tag {
+  opacity: 0;
+  pointer-events: none;
+  z-index: 35 !important;
+}
+.tag.reveal,
+.tag:focus-visible {
+  opacity: 1;
+}
+.bubble:after {
+  bottom: -7px;
+  width: 9px;
+  height: 9px;
+  border-width: 0 3px 3px 0;
+}
+main button.bubble {
+  font-size: 16px;
+  line-height: 1.1;
+  padding: 9px 11px 11px;
+}
+.bubble.thinking:after {
+  border-radius: 0;
+  transform: none;
+  bottom: -14px;
+}
+main button.bubble.help {
+  font-size: 16px;
+  background: #ffaac1;
+}
+main button.bubble.help:hover {
+  background: #ffc6cf;
+}
+main button.bubble.help:before {
+  font-family: Pixel;
+}
+#miniTip {
+  position: fixed;
+  z-index: 39;
+  background: var(--paper);
+  padding: 9px;
+  width: 185px;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+dialog {
+  line-height: 1.35;
+}
+svg {
+  shape-rendering: crispEdges;
+}
+@media (max-width: 740px), (max-height: 575px) {
+  main button.bubble,
+  main button.bubble.help {
+    font-size: 12px;
+    padding: 5px 6px 7px;
+    max-width: 25vw;
+  }
+  .controls {
+    gap: 12px;
+  }
+  .bubble:nth-child(6) {
+    transform: translate(-65%, -100%);
+  }
+  .bubble:nth-child(6):after {
+    left: 61%;
+  }
+}
+.bubble.quiet {
+  display: none;
+}
+#settings,
+#sound,
+#connect {
+  border-radius: 0;
+}
+@media (max-width: 430px) {
+  nav button {
+    font-size: 14px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+  nav {
+    max-width: 98vw;
+  }
+  nav svg {
+    width: 17px;
+  }
+}
+.bubble.sleep:before {
+  content: "z Z Z";
+  color: #69449c;
+  letter-spacing: 2px;
+}
+.bubble.sleep span,
+.bubble[data-break]:not([data-break=""]) span {
+  display: none;
+}
+.bubble[data-break]:not([data-break=""]):before {
+  content: attr(data-break);
+}
+main button.bubble.travelling[data-chat="yes"] {
+  transform: translate(-90%, -122%);
+}
+main button.bubble.travelling[data-chat="yes"]:after {
+  left: 82%;
+}
+.bubble.travelling {
+  z-index: 29 !important;
+}
+@media (min-width: 740px) {
+  main button.bubble {
+    max-width: clamp(155px, 17vw, 230px);
+  }
+}
+main button.bubble.sleep:hover span {
+  display: -webkit-box;
+}
+.bubble.help {
+  z-index: 33 !important;
+}
+#agents strong {
+  min-width: 22px;
+}
+@media(max-width:620px){
+  .bubble:nth-child(8):not(.travelling){transform:translate(-75%,-100%)}
+  .bubble:nth-child(8):not(.travelling):after{left:71%}
+  .bubble:nth-child(4):not(.travelling){transform:translate(-27%,-100%)}
+  .bubble:nth-child(4):not(.travelling):after{left:23%}
 }

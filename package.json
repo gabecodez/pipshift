@@ -1,6 +1,6 @@
 {
-  "name": "cubicle-club",
-  "version": "0.1.0",
+  "name": "pipshift",
+  "version": "0.2.0",
   "license": "MIT",
   "private": true,
   "scripts": {

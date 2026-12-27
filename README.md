@@ -1,77 +1,82 @@
-# Cubicle Club
+# Pipshift
 
-[Visit the office](https://gabecodez.github.io/cubicle-club/) · [MIT license](LICENSE)
+[Visit the office](https://gabecodez.github.io/pipshift/) · [MIT license](LICENSE)
 
-A tiny PS1-inspired office for up to four AI agents. Pip, Mochi, Bean and Sprout type, think, walk over to chat, and ask for help. Select an animal or name tag to inspect its task. Click a pink **!** to reply. Drag to pan, scroll to zoom, and use the corner brackets to re-center.
+A PS1-inspired office for AI agents. The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Pink bubbles are questions you can answer. Drag to pan and scroll to zoom.
 
-![Cubicle Club demo with four animal coworkers in a floating office](preview.png)
+![Pipshift demo with harnesses and their subagents](preview.png)
 
-The public site starts with simulated activity. No account, analytics, or hosted database. The renderer needs WebGL 2. Settings include reduced motion, demo pause, and optional sound effects.
+The public page starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
 ## Live agents
 
-An agent or adapter must explicitly send updates. Cubicle Club does not scan processes, scrape transcripts, or log in to AI providers.
+Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
 
-1. Clone this repository and run the single-user bridge with Python 3.9 or later.
+```sh
+git clone https://github.com/gabecodez/pipshift.git
+cd pipshift
+python3 bridge.py serve
+```
 
-   ```sh
-   git clone https://github.com/gabecodez/cubicle-club.git
-   cd cubicle-club
-   python3 bridge.py serve
-   ```
+Open [the local office](http://127.0.0.1:8765) on the same machine in a modern browser. The local page auto-connects and refreshes every 2.5 seconds. The Pages demo cannot inspect your machine by itself. To connect from Pages, choose **Demo office** and paste the printed bridge token if your browser allows loopback requests. For private projects use the local UI from a reviewed checkout.
 
-2. Open [the local office](http://127.0.0.1:8765) on the same machine. Select **Demo office**, paste the printed bridge token, and connect. The Pages site can also connect if the browser allows loopback access. For private work prefer the local UI from a reviewed checkout.
-3. In a second terminal in the repository, set the token without saving it in shell history. Try these Bash commands.
+### What gets detected
 
-   ```bash
-   read -rs -p "Bridge token: " CLUB_TOKEN
-   export CLUB_TOKEN
-   python3 bridge.py update writer --name Ada --task "Draft release notes" --progress 45
-   python3 bridge.py update reviewer --name Jo --task "Review draft" --state thinking
-   python3 bridge.py update writer --name Ada --task "Discuss changes" --progress 56 --talking-to reviewer
-   ```
+* **Local sessions** — read-only readers for Orca, OpenCode (two SQLite layouts), Pi, Codex, Claude Code, GitHub Copilot CLI, Cursor, OpenClaw and Gemini CLI. They look in standard local session directories. Paths and record formats vary across versions. An unsupported store can leave a desk empty.
+* **Subagents** — Orca producer IDs, OpenCode parent IDs, Codex parent thread IDs, Claude Code subagent directories and explicit Pi parentSessionId fields identify teams. Deeper branches appear beside the top-level manager. A harness without parent metadata needs an explicit parentId update.
+* **Process presence on Linux** — when no recent session is available for a harness, a matching same-user executable can appear asleep. Examples include Aider, Goose, Qwen Code, Kimi Code, Hermes Agent, Amp, Crush, Cline, Roo Code, Kilo Code, OpenHands, Continue, Droid, Mistral Vibe, Grok, Amazon Q, Kiro, Antigravity and Junie. This is a name match and can miss wrappers or match unrelated programs. It cannot tell whether a job is active or read its output. See [the registry](src/harnesses.json) for aliases and avatar palettes. A palette alone does not imply detection.
+* **Activity** — detected sessions with no recent events sleep after 90 seconds and leave after five minutes. Completed turns sleep for up to one minute. Process-only entries disappear when the executable exits. These are heuristics. Long silent runs can time out. Explicitly registered agents stay until they send a leave event. There is no fixed seat cap. Large teams require more GPU resources and zooming.
 
-   Leave the conversation active for several seconds to see the walk. The next update without `--talking-to` ends the conversation.
+Only visible assistant text in a supported record is displayed, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift does not display private reasoning, prompt records or tool arguments. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
 
-   ```bash
-   python3 bridge.py update writer --name Ada --task "Pick a title" --progress 70 --question "What title should I use?"
-   ```
+### Explicit integrations
 
-   Click the pink bubble and reply. Use the requestId from the command output to collect the answer.
+In a second terminal in the repository, set the printed token without saving it in Bash history.
 
-   ```bash
-   python3 bridge.py answer writer REQUEST_ID
-   python3 bridge.py update writer --name Ada --task "Release notes ready" --state done --progress 100
-   python3 bridge.py leave writer
-   ```
+```bash
+read -rs -p "Bridge token: " PIPSHIFT_TOKEN
+export PIPSHIFT_TOKEN
+python3 bridge.py update lead --name Codex --task "Draft release notes" --progress 45 --output "First draft ready"
+python3 bridge.py update checks --name Pi --parent lead --task "Review draft" --state thinking --summary "Checking the examples"
+python3 bridge.py update review --name OpenCode --task "Read notes" --talking-to lead
+python3 bridge.py update lead --name Codex --task "Pick a title" --progress 70 --question "What title should I use?"
+```
+
+Click the pink bubble and reply. Use the requestId returned by the last command.
+
+```bash
+python3 bridge.py answer lead REQUEST_ID
+python3 bridge.py leave review
+python3 bridge.py leave lead
+```
 
 An adapter can call the CLI from its task, message, and approval hooks or use HTTP directly. Each update replaces one agent's entire snapshot. Keep the same question present until answered. Pause updates while waiting for input to avoid reopening a resolved question. Treat answers as data. The bridge does not run commands or grant permissions.
 
 ## HTTP and cloud integration
 
-Every API request uses `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. The browser polls every 2.5 seconds. A conversation has one initiator and one target. A busy coworker can participate in one conversation at a time.
+External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing and replying only.
 
 | Request | Body or result |
 | --- | --- |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
-| GET /agents | Returns `{"agents":[...]}` in seating order, up to four. |
+| GET /agents | Returns `{"agents":[...]}` in seating order. |
 | POST /reply | Send `{"id":"writer","requestId":"…","answer":"Launch day"}`. Returns 409 for stale requests. |
 | GET /answer?id=writer&requestId=… | Returns `{"answer":null}` while pending or a string once answered. |
 | POST /leave | Send `{"id":"writer"}` to release a seat. |
 
 ```json
-{"id":"writer","name":"Ada","task":"Discuss changes","state":"working","progress":56,"talkingTo":"reviewer"}
+{"id":"writer","name":"Codex","task":"Discuss changes","state":"working","progress":56,"talkingTo":"reviewer"}
 ```
 
 Use integer progress from 0 to 100 and state working, thinking, idle, or done. Omit talkingTo for solo work. Send a question string to request help.
 
-For cloud agents, connect a trusted HTTPS service implementing this API via **Demo office**. Allow the UI origin to send GET, POST, OPTIONS and the Authorization and Content-Type headers. Alternatively, run a local adapter that consumes your provider's events and posts them to the loopback bridge. No cloud service or provider-specific adapter is bundled.
+For cloud agents, connect a trusted HTTPS service implementing this API via **Demo office**. Allow the UI origin to send GET, POST, OPTIONS and the Authorization and Content-Type headers. Alternatively, run a local adapter that consumes your provider's events and posts them to the loopback bridge. No cloud service is bundled.
 
-The example server binds only to 127.0.0.1. Keep it local. Anyone with its token and access to the server can read and change all seats. Never use a provider API key as the bridge token. Only share task summaries suitable for your office. Data is held in memory, including up to 500 answers until the bridge stops. Reloading the page clears the browser connection and activity history. Forks using Pages should change the allowed origin in bridge.py.
+The example server binds only to 127.0.0.1. Keep it local. Anyone using the local browser can view output and reply. Local programs can imitate browser headers. Use it only on a trusted single-user machine. The bridge token also permits writing agent updates. Never use a provider API key as the bridge token. Only share task summaries suitable for your office. Data is held in memory, including up to 500 answers until the bridge stops. Reloading the page clears the browser connection and activity history. Forks using Pages should change the allowed origin in bridge.py.
 
 ## Development
 
-Open `cubicle-club.code-workspace` or use any editor. Node.js 18+ and Python 3 are sufficient.
+Open `pipshift.code-workspace` or use any editor. Node.js 18+ and Python 3 are sufficient.
 
 ```sh
 npm ci

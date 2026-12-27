@@ -1,0 +1,168 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Vector3 } from "three";
+import {
+  OfficeTraffic,
+  columns,
+  chairX,
+  chairZ,
+  rowZ,
+  miniHome,
+  layout,
+  visitPath,
+  meetingPath,
+  kitchenPath,
+  exitPath,
+  conflicts,
+  relocate,
+} from "./src/navigation.mjs";
+
+const seats = Array.from({ length: 10 }, (_, i) => [
+  columns[i % 2],
+  rowZ(Math.floor(i / 2)),
+]);
+const homes = seats.map(([x, z]) => new Vector3(x + chairX, 0, z + chairZ));
+const crew = seats.flatMap((s) => [miniHome(s, 0), miniHome(s, 1)]);
+test("all chair, meeting, kitchen and exit routes clear the walls, counters and cubicles", () => {
+  // Use the rendered furniture footprints, independent of the path planner.
+  const blocks = [
+    [-7.75, -5.85, -7.2, 45],
+    [-7.65, -5.85, 12.45, -5.4],
+    [7.9, -2.2, 12.1, -0.89],
+    [8.84, 3, 11.2, 5.36],
+    [8.08, 3.97, 9.04, 4.93],
+    [11, 3.97, 11.96, 4.93],
+    ...seats.flatMap(([x, z]) => [
+      [x - 2.24, z - 1.56, x + 2.24, z - 1.33],
+      [x - 2.24, z - 1.53, x - 2.03, z + 1.49],
+      [x + 2.04, z - 1.5, x + 2.25, z + 0.2],
+      [x - 2.04, z - 1.1, x + 0.04, z + 1.1],
+      [x - 2.07, z - 1.31, x + 2.07, z - 0.57],
+    ]),
+  ];
+  function check(path, radius) {
+    for (let k = 1; k < path.length; k++) {
+      const a = path[k - 1],
+        b = path[k];
+      assert(a.x === b.x || a.z === b.z);
+      for (const [x1, z1, x2, z2] of blocks) {
+        const dx = Math.max(
+          0,
+          x1 - Math.max(a.x, b.x),
+          Math.min(a.x, b.x) - x2,
+        );
+        const dz = Math.max(
+          0,
+          z1 - Math.max(a.z, b.z),
+          Math.min(a.z, b.z) - z2,
+        );
+        assert(
+          Math.hypot(dx, dz) >= radius,
+          JSON.stringify({ a, b, x1, z1, x2, z2 }),
+        );
+      }
+    }
+  }
+  for (const h of homes) {
+    for (const path of [
+      exitPath(h),
+      kitchenPath(h, true),
+      kitchenPath(h, false),
+      meetingPath(h),
+      ...homes.map((b) => visitPath(h, b)),
+      ...homes.map((b) => relocate(h, b)),
+    ]) {
+      check(path, 1);
+      for (const m of crew) assert(!conflicts(path, [m], 1.56));
+    }
+  }
+  for (const m of crew) check(exitPath(m), 0.54);
+});
+
+test("overflow minis have individual bays outside traffic lanes", () => {
+  const { slots, desks } = layout([
+    { id: 1 },
+    { id: 2 },
+    ...Array.from({ length: 9 }, (_, id) => ({
+      id: id + 3,
+      parentId: (id % 2) + 1,
+    })),
+  ]);
+  assert.equal(desks, 5);
+  assert.equal(
+    new Set([...slots.values()].map((s) => JSON.stringify(s))).size,
+    9,
+  );
+});
+
+function simulation(homes, enter = false) {
+  const office = new OfficeTraffic();
+  const people = homes.map((h, i) =>
+    office.add(i, h, i >= 10 ? 0.52 : 1, enter),
+  );
+  const requests = [];
+  function run(seconds) {
+    for (let frame = 0; frame < seconds * 20; frame++) {
+      for (const [i, a] of people.entries()) {
+        if (!a.exiting || a.visible)
+          office.update(a, homes[i], requests[i], 0.05);
+        if (!a.visible) continue;
+        for (const b of people)
+          if (b !== a && b.visible)
+            assert(
+              a.position.distanceTo(b.position) >=
+                1.03 * (a.scale + b.scale) - 1e-6,
+            );
+      }
+    }
+  }
+  return { office, people, requests, run };
+}
+test("simultaneous arrivals, a meeting and departures all clear in a crowded office", () => {
+  const { office, people, requests, run } = simulation(
+    [...homes, ...crew],
+    true,
+  );
+  run(25);
+  people.forEach((a, i) =>
+    assert(a.visible && !a.leg && a.position.equals(a.home), String(i)),
+  );
+  homes.forEach(
+    (h, i) => (requests[i] = { key: "group", path: meetingPath(h) }),
+  );
+  run(16);
+  homes.forEach((h, i) =>
+    assert(people[i].position.equals(requests[i].path.at(-1)), String(i)),
+  );
+  people.forEach((a, i) => office.depart(i));
+  run(38);
+  assert.equal(office.traffic.claims.size, 0);
+});
+test("opposite flows wait safely, including a disconnect mid-walk and a replacement", () => {
+  const positions = homes.slice(0, 4);
+  const { office, people, requests, run } = simulation(positions);
+  requests[0] = { key: "chat", path: visitPath(homes[0], homes[3]) };
+  requests[2] = { key: "other", path: visitPath(homes[2], homes[1]) };
+  run(2);
+  assert(people[0].leg && !people[2].leg);
+  office.depart(0);
+  positions.push(homes[0]);
+  people.push(office.add(4, homes[0], 1, true));
+  run(25);
+  assert(!people[0].visible);
+  assert(people[4].position.equals(homes[0]) && people[4].visible);
+  assert(people[2].position.equals(requests[2].path.at(-1)));
+});
+test("roster swaps and counter trips can finish without crossing occupied chairs", () => {
+  const positions = homes.slice(0, 4);
+  const { people, requests, run } = simulation(positions);
+  positions.reverse();
+  run(34);
+  people.forEach((a, i) => assert(a.position.equals(positions[i]), String(i)));
+  requests[0] = { key: "water", path: kitchenPath(positions[0], false) };
+  run(10);
+  assert(people[0].position.equals(requests[0].path.at(-1)));
+  requests.length = 0;
+  run(10);
+  assert(people[0].position.equals(positions[0]));
+});

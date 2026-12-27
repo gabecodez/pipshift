@@ -1,0 +1,240 @@
+import { Vector3 } from "three";
+
+// World units. Each row has a chair approach, two meeting ranks and a
+// cross aisle. The center of the office stays clear between rows.
+export const pitch = 8.65;
+export const columns = [-3.67, 3.67];
+export const chairX = 1.05,
+  chairZ = 0.62;
+export const rowZ = (row) => -3.35 + row * pitch;
+const aisle = (row) => rowZ(row) + 4.96;
+export const floorEnd = aisle(1) + 2.03;
+const point = (x, z) => new Vector3(x, 0, z);
+const rowOf = (pos) => Math.floor((pos.z - rowZ(0) + 1.7) / pitch);
+export function miniHome(seat, slot) {
+  return point(seat[0] + (slot ? -0.76 : -1.95), seat[1] + 2.14);
+}
+export function exitPath(home) {
+  const row = rowOf(home),
+    z = aisle(row);
+  return [home, point(home.x, z), point(row === 0 ? 13.25 : 8.45, z)];
+}
+function cross(home, row, x) {
+  const from = rowOf(home);
+  const path = [home, point(home.x, aisle(from))];
+  if (from !== row) path.push(point(0, aisle(from)), point(0, aisle(row)));
+  path.push(point(x, aisle(row)));
+  return path;
+}
+export function kitchenPath(home, snack) {
+  const x = snack ? 10.07 : 8.57;
+  return [...cross(home, 0, x), point(x, 0.28)];
+}
+export function visitPath(home, host) {
+  return [...cross(home, rowOf(host), host.x), point(host.x, host.z + 2.18)];
+}
+// Meet in the open space in front of a pair of rows. The nearer
+// coworkers step out of their own chairs. The others take the central
+// passage to the far rank so neither row has to cross the other.
+export function meetingPath(home, lastRow = Infinity) {
+  const row = rowOf(home);
+  const x = Math.sign(home.x) * 2.23;
+  if (row % 2 === 1 || row === lastRow) {
+    const z = rowZ(row) + 3.8;
+    return [home, point(home.x, z), point(x, z)];
+  }
+  const z = rowZ(row + 1) + 5.94;
+  return [
+    home,
+    point(home.x, aisle(row)),
+    point(0, aisle(row)),
+    point(0, z),
+    point(x, z),
+  ];
+}
+
+// Exact minimum distance between two axis-aligned segments, including
+// corners, parallel walks and stationary agents (zero-length segments).
+function gap(a, b, c, d) {
+  return Math.max(
+    0,
+    Math.min(a, b) - Math.max(c, d),
+    Math.min(c, d) - Math.max(a, b),
+  );
+}
+export function conflicts(path, other, clearance) {
+  for (let i = 0; i < Math.max(1, path.length - 1); i++) {
+    const a = path[i],
+      b = path[i + 1] ?? a;
+    for (let j = 0; j < Math.max(1, other.length - 1); j++) {
+      const c = other[j],
+        d = other[j + 1] ?? c;
+      const x = gap(a.x, b.x, c.x, d.x),
+        z = gap(a.z, b.z, c.z, d.z);
+      if (x * x + z * z < clearance * clearance) return true;
+    }
+  }
+  return false;
+}
+
+// Claim the remaining walk before setting off. Waiting robots stay in
+// their bays (or outside), so opposite flows cannot meet nose to nose.
+// Releasing passed segments lets others follow or cross behind them.
+export class Traffic {
+  claims = new Map();
+  park(who, position, scale = 1) {
+    this.claims.set(who, { path: [position], radius: 1.03 * scale });
+  }
+  start(who, path, scale = 1) {
+    const radius = 1.03 * scale;
+    for (const [id, other] of this.claims)
+      if (
+        id !== who &&
+        (conflicts(path, other.path, radius + other.radius) ||
+          // An absent visitor still needs their chair for the return leg.
+          (id.visit && conflicts(path, [id.home], radius + other.radius)))
+      )
+        return false;
+    this.claims.set(who, { path: [...path], radius });
+    return true;
+  }
+  advance(who, position, step) {
+    const { path } = this.claims.get(who);
+    if (path.length === 1) return null;
+    const dir = path[1].clone().sub(position);
+    const distance = dir.length();
+    if (distance <= step) {
+      position.copy(path[1]);
+      path.shift();
+    } else position.addScaledVector(dir, step / distance);
+    path[0] = position;
+    return Math.atan2(dir.x, dir.z);
+  }
+  moving(who) {
+    return this.claims.get(who)?.path.length > 1;
+  }
+  remove(who) {
+    this.claims.delete(who);
+  }
+}
+
+// Distribute overflow crews into unused pairs of bays instead of stacking
+// more minis in the aisle. Reserve each manager's own bays first.
+export function layout(agents) {
+  const managers = agents.filter((a) => a.parentId == null);
+  const slots = new Map();
+  let desks = managers.length;
+  for (const [seat, manager] of managers.entries()) {
+    let bay = seat,
+      index = 0;
+    for (const a of agents) {
+      if (a.parentId !== manager.id) continue;
+      if (index === 2) {
+        bay = desks++;
+        index = 0;
+      }
+      slots.set(a.id, { bay, slot: index++ });
+    }
+  }
+  return { managers, slots, desks };
+}
+
+export function relocate(home, dest) {
+  return [...cross(home, rowOf(dest), dest.x), dest];
+}
+
+// Motion belongs to a session, independent of the renderer's reusable meshes.
+// Complete a reserved leg before changing direction, even on disconnect.
+export class OfficeTraffic {
+  traffic = new Traffic();
+  actors = new Map();
+
+  add(id, home, scale, enter) {
+    const actor = { home, scale, position: home.clone(), visible: false };
+    this.actors.set(id, actor);
+    if (!enter && this.traffic.start(actor, [home], scale))
+      actor.visible = true;
+    return actor;
+  }
+  depart(id) {
+    const a = this.actors.get(id);
+    this.actors.delete(id);
+    if (!a?.visible) return null;
+    a.exiting = true;
+    return a;
+  }
+  // A visit has two legs. A kitchen stop or conversation may be cancelled
+  // while still queued, without sending the agent on an unnecessary walk.
+  update(a, home, visit, dt, reduce = false) {
+    const traffic = this.traffic;
+    a.angle = null;
+    if (reduce) {
+      if (a.exiting) {
+        traffic.remove(a);
+        a.visible = false;
+        return;
+      }
+      a.leg = null;
+      a.visit = visit;
+      a.home = home;
+      a.visible = true;
+      a.position.copy(visit ? visit.path.at(-1) : home);
+      traffic.park(a, a.position, a.scale);
+      return;
+    }
+    if (!a.leg) {
+      let path, leg;
+      if (!a.visible) {
+        a.home = home;
+        path = exitPath(home).reverse();
+        leg = "in";
+      } else if (a.visit) {
+        if (!a.exiting && a.home.equals(home) && a.visit.key === visit?.key)
+          return;
+        path = [...a.visit.path].reverse();
+        leg = "return";
+      } else if (a.exiting) {
+        path = exitPath(a.home);
+        leg = "out";
+      } else if (!a.home.equals(home)) {
+        path = relocate(a.home, home);
+        leg = "move";
+      } else if (visit) {
+        path = visit.path;
+        leg = "visit";
+      } else return;
+      if (!traffic.start(a, path, a.scale)) {
+        // A roster reorder can swap two occupied chairs. Step into the
+        // unused end of the aisle to free a chair and break the cycle.
+        if (leg !== "move" || a.staged) return;
+        a.wait = (a.wait ?? 0) + dt;
+        if (a.wait < 1.5) return;
+        const z = aisle(rowOf(a.home));
+        const bay = a.scale === 1 ? point(-5.96, z) : point(6.5, z - 1.36);
+        path = relocate(a.home, bay);
+        if (!traffic.start(a, path, a.scale)) return;
+        home = bay;
+        a.staged = true;
+      } else if (leg === "move") a.staged = false;
+      a.wait = 0;
+      a.leg = leg;
+      a.visible = true;
+      a.position.copy(path[0]);
+      if (leg === "visit") a.visit = visit;
+      if (leg === "move") {
+        a.from = a.home;
+        a.home = home;
+      }
+    }
+    a.angle = traffic.advance(a, a.position, dt * (a.exiting ? 5.6 : 5.35));
+    if (!traffic.moving(a)) {
+      if (a.leg === "out") {
+        traffic.remove(a);
+        a.visible = false;
+      }
+      if (a.leg === "return") a.visit = null;
+      a.from = null;
+      a.leg = null;
+    }
+  }
+}

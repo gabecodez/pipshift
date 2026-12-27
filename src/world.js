@@ -1,3 +1,17 @@
+import {
+  OfficeTraffic,
+  layout,
+  pitch,
+  floorEnd,
+  columns,
+  rowZ,
+  chairX,
+  chairZ,
+  kitchenPath,
+  visitPath,
+  meetingPath,
+  miniHome,
+} from "./navigation.mjs";
 import { interiors, savedDesign } from "./interiors.mjs";
 import { deskPose, inProgress } from "./activity.mjs";
 import { snore } from "./sleep.mjs";
@@ -132,11 +146,13 @@ export function changeDesign(id) {
   layoutBoard();
   gl.shadowMap.needsUpdate = true;
 }
-box(room, finish.base, 0, -0.56, 0, 15.25, 0.28, 11.65);
-box(room, finish.edge, 0, -0.34, 0, 15.48, 0.38, 11.88);
-box(room, finish.lip, 0, -0.14, 0, 15.55, 0.19, 11.94);
-box(room, wood, 0, -0.05, 0, 15.3, 0.08, 11.7);
-for (let i = 0; i < 18; i++) {
+const depth = floorEnd + 5.85,
+  centerZ = (floorEnd - 5.85) / 2;
+box(room, finish.base, 0, -0.56, centerZ, 15.25, 0.28, depth - 0.05);
+box(room, finish.edge, 0, -0.34, centerZ, 15.48, 0.38, depth + 0.18);
+box(room, finish.lip, 0, -0.14, centerZ, 15.55, 0.19, depth + 0.24);
+box(room, wood, 0, -0.05, centerZ, 15.3, 0.08, depth);
+for (let i = 0; i < 26; i++) {
   let x = -7.65;
   while (x < 7.649) {
     const w = Math.min(7.65 - x, 2.5 + rand() * 2.6);
@@ -145,15 +161,15 @@ for (let i = 0; i < 18; i++) {
       [0xf7c28f, 0xffcc98, 0xf4bc88, 0xfbc490][Math.floor(rand() * 4)],
       x + w / 2,
       -0.04,
-      -5.525 + i * 0.65,
+      -5.85 + ((i + 0.5) * depth) / 26,
       w - 0.018,
       0.08,
-      0.63,
+      depth / 26 - 0.02,
     );
     x += w;
   }
 }
-interior.floor(room, 0, 11.7, 2);
+interior.floor(room, centerZ, depth, 2);
 function wall(x, z, w, turn, owner = room) {
   const p = group(owner, x, 0, z);
   p.rotation.y = turn;
@@ -178,7 +194,7 @@ function wall(x, z, w, turn, owner = room) {
   return p;
 }
 const back = wall(0, -5.68, 15.3, 0),
-  left = wall(-7.49, 0, 11.65, Math.PI / 2);
+  left = wall(-7.49, centerZ, depth, Math.PI / 2);
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
   box(a, finish.wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
@@ -203,8 +219,7 @@ function windowPane(p, x, w) {
   interior.windowTrim(a, w);
   if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
 }
-windowPane(left, -2.1, 4.13);
-windowPane(left, 2.61, 3.6);
+for (const x of [-5.45, 0, 5.45]) windowPane(left, x, 4.1);
 windowPane(back, -4.35, 4.1);
 function books(p, x, y, z, n) {
   for (let i = 0; i < n; i++) {
@@ -412,7 +427,7 @@ for (let j = 0; j < 7; j++)
     0.22,
   );
 const fruits = [];
-const nook = group(kitchen, 2.37, 0, 3.19);
+const nook = group(kitchen, 2.37, 0, 4.18);
 shadow(nook, 0, 0, 1.7);
 cyl(nook, finish.wood, 0, 0.67, 0, 0.21, 1.3);
 cyl(nook, finish.top, 0, 1.33, 0, 1.18, 0.2);
@@ -609,7 +624,7 @@ function animateItems(reduce) {
 
 for (const [x, z, s] of [
   [-6.62, -4.55, 1.6],
-  [-6.67, 4.8, 1.35],
+  [-6.67, rowZ(1) + 1, 1.35],
 ]) {
   shadow(room, x, z, 0.75);
   plant(room, x, 0, z, s);
@@ -618,17 +633,10 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 function soft(p, c, x, y, z, w, h, d, r = 0.12) {
   return mesh(p, new RoundedBoxGeometry(w, h, d, 1, r), c, x, y, z, 1, 1, 1);
 }
-const seats = [
-  [-3.62, -2.37],
-  [3.48, -2.37],
-  [-3.62, 3.44],
-  [3.48, 3.44],
-];
+const seats = [0, 1].flatMap((row) => columns.map((x) => [x, rowZ(row)]));
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
 const swivels = [];
-const chairX = 0.75,
-  chairZ = 0.41;
 function terminal(pc, i) {
   // Tiny fictional console. Nothing on the screen is executed or read from a shell.
   const screen = document.createElement("canvas");
@@ -1301,29 +1309,29 @@ function fitOffice(count) {
   if (required === extraRows) return;
   if (required < extraRows && departures.some((d) => d.active)) return;
   while (annex.length < required) {
-    const depth = 5.9;
-    const z = 9 + annex.length * depth;
-    const wallCenter = 11.65 / 2 + (annex.length + 0.5) * depth;
+    const depth = pitch;
+    const z = rowZ(annex.length + 2);
+    const wallCenter = floorEnd + (annex.length + 0.5) * depth;
     const row = group(scene);
     annex.push(row);
     const extension = wall(-7.49, wallCenter, depth, Math.PI / 2, row);
     windowPane(extension, 0, 3.8);
-    interior.floor(row, z - 0.2, depth, 1);
-    box(row, finish.base, 0, -0.56, z - 0.2, 15.25, 0.28, depth);
-    box(row, finish.edge, 0, -0.34, z - 0.2, 15.48, 0.38, depth);
-    box(row, finish.lip, 0, -0.14, z - 0.2, 15.55, 0.19, depth);
-    for (let j = 0; j < 9; j++)
+    interior.floor(row, wallCenter, depth, 1);
+    box(row, finish.base, 0, -0.56, wallCenter, 15.25, 0.28, depth);
+    box(row, finish.edge, 0, -0.34, wallCenter, 15.48, 0.38, depth);
+    box(row, finish.lip, 0, -0.14, wallCenter, 15.55, 0.19, depth);
+    for (let j = 0; j < 13; j++)
       box(
         row,
         j % 2 ? 0xffcc98 : 0xf7c28f,
         0,
         -0.045,
-        z - 2.82 + j * 0.6555,
+        wallCenter + ((j - 6) * depth) / 13,
         15.3,
         0.09,
-        0.646,
+        depth / 13 - 0.012,
       );
-    for (const x of [-3.62, 3.48]) {
+    for (const x of columns) {
       const i = seats.length;
       seats.push([x, z]);
       desk(x, z, i, row);
@@ -1338,33 +1346,28 @@ function fitOffice(count) {
   gl.shadowMap.needsUpdate = true;
   resize();
 }
-// Walk along the open aisle at the foot of each row, then turn into the chair.
+let movement = new OfficeTraffic();
 const arrivals = new Map();
 export function enter(rows) {
-  for (const a of rows) arrivals.set(a.id, {});
+  for (const a of rows) arrivals.set(a.id, true);
 }
-function arrive(worker, a, dt, reduce) {
-  const trip = arrivals.get(a.id);
-  if (!trip) return false;
-  if (reduce) {
-    arrivals.delete(a.id);
-    worker.p.position.copy(worker.home);
-    return false;
-  }
-  const { p, home } = worker;
-  if (!trip.route) {
-    const lane = home.z < 0 ? 0.3 : home.z + 1.64;
-    p.position.set(home.z < 6 ? 12.95 : 8.1, 0, lane);
-    trip.route = [new T.Vector3(home.x, 0, lane), home.clone()];
-  }
-  const dir = trip.route[0].clone().sub(p.position),
-    length = dir.length();
-  face(p, Math.atan2(dir.x, dir.z), dt, false);
-  p.position.addScaledVector(dir.normalize(), Math.min(length, dt * 4.05));
-  if (length <= dt * 4.05) trip.route.shift();
-  if (trip.route.length) return true;
-  arrivals.delete(a.id);
-  return false;
+function place(worker, actor, dt, reduce) {
+  worker.p.visible = actor.visible;
+  worker.p.position.copy(actor.position);
+  if (actor.angle != null) face(worker.p, actor.angle, dt, reduce);
+}
+// Step up onto the cushion and rotate the back out of the walking path.
+function seatLift(actor) {
+  const { position, home, from } = actor;
+  const distance = Math.min(
+    actor.staged ? Infinity : position.distanceTo(home),
+    from ? position.distanceTo(from) : Infinity,
+  );
+  // A tiny hop keeps both shoes above the edge of the seat.
+  return Math.max(
+    0,
+    Math.min(1.92, (1.76 - distance) * 2.92, 1 + distance * 3),
+  );
 }
 function cheerPose(worker, age, clap, t, mini = false) {
   const { p, body, head, hands, feet, eyes } = worker;
@@ -1437,10 +1440,8 @@ function applauseFor(a, t) {
 export function leave(indices) {
   for (const index of indices) {
     arrivals.delete(index.agent.id);
-    const original = index.mini
-      ? minis.find((m) => m.index === index.i)
-      : pets[index.i];
-    if (!original?.p.visible) continue;
+    const actor = movement.depart(index.agent.id);
+    if (!actor) continue;
     let d = departures.find((d) => !d.active);
     if (!d) {
       d = pet(0);
@@ -1449,34 +1450,25 @@ export function leave(indices) {
     d.active = true;
     d.dress(index.agent);
     d.p.visible = true;
-    d.p.scale.copy(original.p.scale);
-    d.p.position.copy(original.p.position);
-    d.body.position.y = -0.58;
-    const lane = original.home.z < 0 ? 0.3 : original.home.z + 1.64;
-    const z = index.mini ? original.p.position.z + 0.5 : lane;
-    // Leave via the nearest open end of the row.
-    d.route = [
-      new T.Vector3(d.p.position.x, 0, z),
-      new T.Vector3(z < 6 ? 12.95 : 8.1, 0, z),
-    ];
+    d.actor = actor;
+    d.p.scale.setScalar(actor.scale);
+    d.p.position.copy(actor.position);
   }
 }
 function exits(t, dt, reduce) {
   for (const d of departures) {
     if (!d.active) continue;
-    const target = d.route[0];
-    if (reduce || !target) {
-      d.active = false;
-      d.p.visible = false;
-      continue;
-    }
-    const dir = target.clone().sub(d.p.position);
-    const length = dir.length();
-    d.p.rotation.y = Math.atan2(dir.x, dir.z);
-    d.p.position.addScaledVector(dir.normalize(), Math.min(length, dt * 4.6));
-    d.body.position.y = -0.57 + 0.12 * Math.abs(Math.sin(t * 14));
+    const a = d.actor;
+    movement.update(a, a.home, null, dt, reduce);
+    place(d, a, dt, reduce);
+    d.active = a.visible;
+    if (!d.active) continue;
+    const lift = a.scale === 1 ? seatLift(a) : 0;
+    const stride = a.angle == null ? 0 : Math.sin(t * 14);
+    d.body.position.y = -0.57 * (1 - lift) + 0.12 * Math.abs(stride);
     // Look back and wave goodbye on the way through the doorway.
-    const goodbye = d.route.length === 1 && length < 4;
+    const goodbye =
+      a.leg === "out" && a.position.x > (a.home.z < 0 ? 9.4 : 4.95);
     d.head.rotation.y = goodbye ? -0.9 : 0;
     d.hands[0].position.set(
       -0.93,
@@ -1485,17 +1477,16 @@ function exits(t, dt, reduce) {
     );
     if (!goodbye) d.hands[0].position.x = -0.46;
     d.feet.forEach((f, i) => {
-      f.position.y = 0.2;
-      f.position.z = 0.26 * Math.sin(t * 14 + i * Math.PI);
+      f.position.y = 0.2 + lift * 0.5;
+      f.position.z = 0.26 * stride * (i ? 1 : -1);
     });
-    if (length < 0.04) d.route.shift();
   }
 }
 let outing = null;
 const seenBreaks = new Map();
 function breaks(agents, groups, t) {
   if (outing) {
-    const { i, id, uid, until } = outing;
+    const { i, id, uid, arrival } = outing;
     const a = agents[i];
     if (
       !a ||
@@ -1505,7 +1496,7 @@ function breaks(agents, groups, t) {
       a.meeting ||
       a.talkingTo != null ||
       groups[i].length > 1 ||
-      t >= until ||
+      (arrival != null && t >= arrival + 4) ||
       a.state === "idle" ||
       a.state === "done"
     )
@@ -1528,39 +1519,25 @@ function breaks(agents, groups, t) {
     const { id, kind } = agents[i].outing;
     seenBreaks.set(agents[i].id, id);
     const snack = kind === "snack";
-    const home = pets[i].home.clone(),
-      lane = home.z + 1.68;
-    const path = [home];
-    if (home.z < 0) path.push(new T.Vector3(home.x, 0, 0.25));
-    else
-      path.push(
-        new T.Vector3(home.x, 0, lane),
-        new T.Vector3(0.08, 0, lane),
-        new T.Vector3(0.08, 0, 0.25),
-      );
-    path.push(new T.Vector3(snack ? 10.07 : 8.57, 0, 0.25));
-    let distance = 0;
-    for (let j = 1; j < path.length; j++)
-      distance += path[j].distanceTo(path[j - 1]);
+    const path = kitchenPath(pets[i].home, snack);
     outing = {
       i,
       id,
       uid: agents[i].id,
       path,
       snack,
-      until: t + distance / 4.1 + 4,
     };
   }
 }
 
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
-function drawMinis(agents, t, reduce) {
+function drawMinis(agents, slots, t, dt, reduce) {
   let used = 0;
   for (let i = 0; i < agents.length; i++) {
     const manager = agents[i];
     if (manager.parentId != null) break;
     const crew = agents.filter((a) => a.parentId === manager.id);
-    crew.forEach((a, j) => {
+    crew.forEach((a) => {
       if (!minis[used]) {
         const m = pet([3, 1, 2, 0][used % 4]);
         m.p.scale.setScalar(0.52);
@@ -1570,18 +1547,15 @@ function drawMinis(agents, t, reduce) {
       const m = minis[used++];
       m.index = agents.indexOf(a);
       m.dress(a);
-      const home = pets[i].home;
-      const [x, z] = [
-        [1.45, 0.4],
-        [1.46, 1.52],
-        [-0.22, 1.55],
-      ][j] || [
-        1.2 - ((j - 3) % 6) * 0.82,
-        2.25 + 0.84 * Math.floor((j - 3) / 6),
-      ];
+      const { bay, slot } = slots.get(a.id);
+      const home = miniHome(seats[bay], slot);
+      const actor =
+        movement.actors.get(a.id) ??
+        movement.add(a.id, home, 0.52, arrivals.has(manager.id));
+      if (actor.visible || !arrivals.has(manager.id))
+        movement.update(actor, home, null, dt, reduce);
+      place(m, actor, dt, reduce);
       const s = reduce ? 0 : t + used * 1.2;
-      m.p.visible = !arrivals.has(manager.id);
-      m.p.position.set(home.x + x, 0, home.z + z);
       const members = [manager, ...crew];
       const peers = members.filter(
         (b) =>
@@ -1590,22 +1564,27 @@ function drawMinis(agents, t, reduce) {
             b.talkingTo === a.id ||
             (a.meeting && a.meeting === b.meeting)),
       );
-      const dest = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
-      const wave = m.p.visible ? completions.wave(a, t) : null;
+      const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
+      const wave = m.p.visible && !actor.leg ? completions.wave(a, t) : null;
       const sleeping =
         m.p.visible &&
+        !actor.leg &&
         wave == null &&
         !peers.length &&
         (a.state === "idle" || a.state === "done");
       const pose = deskPose(a, peers.length > 0 || pats.has(a.id));
-      m.p.rotation.y =
-        pose === "typing"
-          ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
-          : 0.52;
+      if (!actor.leg)
+        m.p.rotation.y =
+          pose === "typing"
+            ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
+            : 0.52;
       m.body.position.y =
         -0.58 + (sleeping ? 0.045 * Math.sin(s * 1.8) : 0.08 * Math.sin(s * 5));
       m.head.rotation.z = (pose === "thinking" ? 0.21 : 0.04) * Math.sin(s * 2);
-      m.feet.forEach((f) => (f.position.y = 0.2));
+      m.feet.forEach((f, k) => {
+        f.position.y = 0.2;
+        f.position.z = actor.leg ? 0.26 * Math.sin(s * 14 + k * Math.PI) : 0.31;
+      });
       m.head.rotation.x = pose === "thinking" ? -0.14 : 0;
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) =>
@@ -1642,7 +1621,12 @@ function drawMinis(agents, t, reduce) {
   const celebrated =
     included[agents.findIndex((a) => a.id === completions.cheer?.id)];
   for (const [i, a] of agents.entries()) {
-    if (a.state === "done") continue;
+    if (
+      a.state === "done" ||
+      !included[i].p.visible ||
+      movement.actors.get(a.id)?.leg
+    )
+      continue;
     if (a.parentId != null && !reduce && celebrated && applauseFor(a, t)) {
       const delta = celebrated.p.position.clone().sub(included[i].p.position);
       included[i].p.rotation.y = Math.atan2(delta.x, delta.z);
@@ -1718,19 +1702,19 @@ export function resize(factor = 1, x = 0, y = 0) {
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
   const scale = preview
-    ? Math.max(23.65 / w, 17.25 / h)
+    ? Math.max(28.5 / w, 18.5 / h)
     : Math.max(
-        (23.75 + extraRows * 3.54) / w,
-        (16.5 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
+        (28.5 + extraRows * pitch * 0.6) / w,
+        (18 + extraRows * pitch * 0.42) / (h - (w < 650 ? 144 : 128)),
       ) / zoom;
-  const mid = extraRows * 2.95,
+  const mid = centerZ + (extraRows * pitch) / 2,
     dist = 1 + extraRows * 0.4;
   camera.far = 100 * dist;
   const centerX = 2.38;
   camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
-    v = preview ? 1.1 : 0.75 + dy * scale;
+    v = preview ? 2.1 : 1.85 + dy * scale;
   Object.assign(camera, {
     left: u - (w * scale) / 2,
     right: u + (w * scale) / 2,
@@ -1784,23 +1768,8 @@ export function reset() {
   visits.clear();
   outing = null;
   seenBreaks.clear();
-  pets.forEach((a) => a.p.position.copy(a.home));
-}
-function travel(a, b) {
-  const lane = a.home.z + 1.75;
-  const end = b.home.clone();
-  end.z += 1.7;
-  end.x -= 0.88;
-  const path = [
-    a.home.clone(),
-    new T.Vector3(a.home.x, 0, lane),
-    new T.Vector3(0.1, 0, lane),
-    new T.Vector3(0.1, 0, end.z),
-    end,
-  ];
-  if (a.home.z === b.home.z) path.splice(2, 2);
-
-  return path;
+  movement = new OfficeTraffic();
+  for (const d of departures) d.active = d.p.visible = false;
 }
 // Collect conversation links into groups, including many people addressing one peer.
 function meetings(agents) {
@@ -1822,44 +1791,61 @@ function face(model, target, dt, reduce) {
     Math.atan2(Math.sin(d), Math.cos(d)) *
     (reduce ? 1 : 1 - Math.exp(-10 * dt));
 }
-function tablePath(i, group) {
-  const home = pets[i].home.clone(),
-    lane = home.z + 1.64;
-  const angle = (2 * Math.PI * group.indexOf(i)) / group.length;
-  const dest = new T.Vector3(
-    1.69 * Math.sin(angle),
-    0,
-    0.36 - 1.39 * Math.cos(angle),
-  );
-  return [
-    home,
-    new T.Vector3(home.x, 0, lane),
-    new T.Vector3(dest.x, 0, lane),
-    dest,
-  ];
-}
 export function draw(all, t, dt, labels, reduce) {
   kettle(reduce ? 0 : t);
   animateItems(reduce);
-  fitOffice(all.filter((a) => a.parentId == null).length);
+  const { managers: agents, slots, desks } = layout(all);
+  // Keep the floor beneath the last traveler until their row is empty.
+  let needed = desks;
+  const ids = new Set(all.map((a) => a.id));
+  for (const [id, a] of movement.actors) {
+    if (!ids.has(id) || a.scale !== (slots.has(id) ? 0.52 : 1)) {
+      movement.traffic.remove(a);
+      movement.actors.delete(id);
+      continue;
+    }
+    const z = Math.max(
+      a.position.z,
+      a.home.z,
+      a.from?.z ?? 0,
+      ...(a.visit?.path.map((p) => p.z) ?? []),
+    );
+    if (z > floorEnd)
+      needed = Math.max(needed, 4 + 2 * Math.ceil((z - floorEnd) / pitch));
+  }
+  fitOffice(needed);
   exits(t, dt, reduce);
   const arriving = new Set();
-  for (const [i, a] of all.entries()) {
-    if (a.parentId != null) continue;
-    if (arrive(pets[i], a, dt, reduce)) arriving.add(i);
-    else if (!visits.has(i)) completions.wave(a, t);
+  visits.clear();
+  for (const [i, a] of agents.entries()) {
+    const home = pets[i].home;
+    const actor =
+      movement.actors.get(a.id) ??
+      movement.add(a.id, home, 1, arrivals.has(a.id));
+    if (
+      !actor.visible ||
+      actor.leg === "in" ||
+      actor.leg === "move" ||
+      !actor.home.equals(home)
+    ) {
+      arriving.add(i);
+      arrivals.set(a.id, true);
+    } else arrivals.delete(a.id);
+    if (actor.visit) visits.set(i, actor.visit);
   }
-  const family = drawMinis(all, t, reduce);
+  for (const i of pets.keys()) {
+    const a = agents[i];
+    if (!a || arriving.has(i) || visits.has(i)) swivels[i].rotation.y = 0;
+  }
+  const talking = drawMinis(all, slots, t, dt, reduce);
   terminals.forEach((fn, i) => {
-    if (!all[i] || all[i].parentId != null) fn(false, 0);
+    if (!agents[i]) fn(false, 0);
   });
-  const agents = all.filter((a) => a.parentId == null);
   furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
-  const groups = meetings(agents),
-    talking = family;
+  const groups = meetings(agents);
   breaks(agents, groups, t);
   for (const [i, group] of groups.entries()) {
-    if (arriving.has(i)) continue;
+    const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
     const gathering = group.length > 2;
     const visitor =
@@ -1872,40 +1858,38 @@ export function draw(all, t, dt, labels, reduce) {
         i < other &&
         agents[other].talkingTo !== agents[i].id);
     const resting = outing?.i === i;
-    const key = resting ? "break" : visitor ? group.join("-") : "";
-    if (resting && !visits.has(i))
-      visits.set(i, { key, path: outing.path, step: 1 });
-    if (visitor && !visits.has(i)) {
-      visits.set(i, {
+    const home = pets[i].home;
+    const key = resting
+      ? "break"
+      : visitor
+        ? JSON.stringify(group.map((j) => [j, agents[j].id]))
+        : "";
+    let request = null;
+    if (key && !arriving.has(i)) {
+      request = {
         key,
-        path: gathering ? tablePath(i, group) : travel(pets[i], pets[other]),
-        step: 1,
-      });
+        path: resting
+          ? outing.path
+          : gathering
+            ? meetingPath(home, 1 + extraRows)
+            : visitPath(home, pets[other].home),
+      };
     }
-    const v = visits.get(i);
-    if (!v) continue;
-    if (v.key !== key && !v.back) {
-      v.back = true;
-      v.step--;
-    }
-    const p = pets[i].p,
-      dest = v.path[v.step];
-    if (dest) {
-      const dir = dest.clone().sub(p.position),
-        d = dir.length();
-      if (d > 0.01) face(p, Math.atan2(dir.x, dir.z), dt, reduce);
-      const speed = reduce ? Infinity : dt * 4.1;
-      p.position.addScaledVector(dir.normalize(), Math.min(d, speed));
-      if (d <= speed) v.step += v.back ? -1 : 1;
-    } else if (v.back) visits.delete(i);
+    movement.update(actor, home, request, dt, reduce);
+    place(pets[i], actor, dt, reduce);
+    if (actor.visit) visits.set(i, actor.visit);
+    else visits.delete(i);
+    actor.ready =
+      actor.visible &&
+      !actor.leg &&
+      (actor.visit?.key ?? "") === key &&
+      !arriving.has(i);
+    if (!actor.visit && !arriving.has(i)) completions.wave(agents[i], t);
   }
   for (const [i, group] of groups.entries()) {
     const ready =
       group.length > 1 &&
-      group.every((k) => {
-        const v = visits.get(k);
-        return !v || (!v.back && v.step >= v.path.length);
-      });
+      group.every((k) => movement.actors.get(agents[k].id).ready);
     if (ready) {
       const center = new T.Vector3();
       for (const k of group) center.add(pets[k].p.position);
@@ -1919,11 +1903,19 @@ export function draw(all, t, dt, labels, reduce) {
       : pets[applauded]?.p;
   pets.forEach(({ p, body, head, hands, feet, eyes, mouth }, i) => {
     const agent = agents[i];
-    p.visible = !!agent;
-
-    if (!agent) return;
+    if (!agent) {
+      p.visible = false;
+      return;
+    }
+    const actor = movement.actors.get(agent.id);
+    labels[i].tag.hidden = !actor.visible;
+    if (!actor.visible) {
+      labels[i].bubble.hidden = true;
+      terminals[i](false, 0);
+      return;
+    }
     pets[i].dress(agent);
-    const stop = outing?.i === i && visits.get(i)?.step >= outing.path.length;
+    const stop = outing?.i === i && actor.ready && actor.visit?.key === "break";
     if (stop) outing.arrival ??= t;
     const atStation = stop ? t - outing.arrival : 0;
     const holding = stop && (reduce || atStation > 0.45);
@@ -1938,8 +1930,7 @@ export function draw(all, t, dt, labels, reduce) {
       other === undefined &&
       wave == null &&
       (agent.state === "idle" || agent.state === "done");
-    const walk =
-        arriving.has(i) || (visits.has(i) && !stop && other === undefined),
+    const walk = actor.angle != null,
       pose = deskPose(
         agent,
         away ||
@@ -1985,9 +1976,11 @@ export function draw(all, t, dt, labels, reduce) {
         reduce,
       );
     }
+    const lift = away ? seatLift(actor) : 1;
     if (!away) swivels[i].rotation.y = p.rotation.y;
+    else if (lift > 0) swivels[i].rotation.y = 0;
     body.position.y =
-      (away ? -0.57 : 0) +
+      -0.57 * (1 - lift) +
       (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
     head.rotation.x =
@@ -2004,7 +1997,7 @@ export function draw(all, t, dt, labels, reduce) {
       eyes[j].scale.y = sleeping || s % 4.1 > 3.95 ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
-        away ? 0.206 + Math.max(0, k * beat) * 0.15 : 0.695,
+        0.206 + lift * 0.489 + (walk ? Math.max(0, k * beat) * 0.15 : 0),
         walk ? k * beat * 0.25 : 0.3,
       );
       hands[j].position.set(

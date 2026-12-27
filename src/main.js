@@ -1633,8 +1633,6 @@ function receive(next) {
     }
   });
   if (gone.length) leave(gone);
-  if (agents.some((a, i) => a.parentId == null && next[i]?.id !== a.id))
-    reset();
   enter(
     next.filter(
       (a) =>

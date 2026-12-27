@@ -658,9 +658,6 @@ footer > div {
   }
 }
 @media (max-width: 370px) {
-  nav > a[href="#setup"] {
-    display: none;
-  }
   #meet .actions {
     gap: 10px;
   }
@@ -894,5 +891,81 @@ button:focus-visible {
   }
   #harnesses {
     padding: 24px 0;
+  }
+}
+
+.nav-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.nav-download img,
+.primary-download img {
+  image-rendering: pixelated;
+}
+.nav-download img {
+  width: 20px;
+  height: 20px;
+}
+.pitch .actions {
+  align-items: flex-start;
+  margin-bottom: 0;
+}
+.download-choice {
+  display: grid;
+  text-align: center;
+  gap: 15px;
+}
+.other-platforms {
+  font: 15px var(--pix);
+  color: #6742aa;
+  padding: 4px;
+}
+#mobile {
+  scroll-margin-top: 28px;
+}
+@media (max-width: 1230px) {
+  .pitch .btn {
+    padding-inline: 10px;
+    gap: 7px;
+    font-size: 17px;
+  }
+  .primary-download img {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 600px) {
+  .nav-download {
+    gap: 4px;
+  }
+  .nav-download img {
+    width: 16px;
+    height: 16px;
+  }
+  .pitch .btn {
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+}
+@media (max-width: 410px) {
+  nav > .nav-download {
+    display: none;
+  }
+  .repo-name {
+    display: inline;
+  }
+}
+@media (max-width: 370px) {
+  .repo-name {
+    display: none;
+  }
+  .pitch .btn {
+    padding-inline: 5px;
+    gap: 5px;
+    font-size: 14px;
+  }
+  .other-platforms {
+    font-size: 13px;
   }
 }

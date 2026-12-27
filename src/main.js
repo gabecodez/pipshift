@@ -1,6 +1,7 @@
 import { inProgress } from "./activity.mjs";
 import { setOffice, look, wear, options, outfit, fabrics } from "./outfits.mjs";
-import { pat, tryOn } from "./world";
+import { designs, saveDesign } from "./interiors.mjs";
+import { pat, tryOn, changeDesign, currentDesign } from "./world";
 import { Voice } from "./voice.mjs";
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
@@ -20,6 +21,12 @@ const icons = {
     "M10 2h4v3l2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1v3h-4v-3l-2-1-3 1-2-4 2-2v-2L3 9l2-4 3 1 2-1z M9 10h6v5H9z",
   sound: "M3 9h4l5-5v16l-5-5H3z M16 10l5 5m0-5-5 5",
   on: "M3 9h4l5-5v16l-5-5H3z M16 9q3 3 0 6m3-9q6 6 0 12",
+  design: "M3 3H17V10H3ZM17 6H21V13H12V16M10 16H14V22H10Z",
+  studio: "M2 10H5V7H8V4H16V7H19V10H22V12H20V21H4V12H2ZM10 21V14H14V21",
+  tea: "M4 9H18V16H16V19H6V16H4ZM18 10H22V15H18M2 21H20M8 6V2M13 6V2",
+  arcade: "M3 5H21V14H19V17H15V20H9V17H5V14H3ZM8 9V13M16 9V13M6 11H10",
+  seaside:
+    "M2 16H22V18H19V21H5V18H2ZM12 2V13H4V11H6V8H8V5H10V2ZM16 7V13H21V11H19V9H17",
   fit: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
 };
 function icon(id) {
@@ -27,8 +34,16 @@ function icon(id) {
     '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' +
     icons[id] +
     '" fill="' +
-    ({ agents: "#9ce0cc", inbox: "#ff9cae", activity: "#c4affb" }[id] ||
-      "none") +
+    ({
+      design: "#ff9cae",
+      studio: "#ffac8b",
+      tea: "#9ade9b",
+      arcade: "#d09aff",
+      seaside: "#76d7ff",
+      agents: "#9ce0cc",
+      inbox: "#ff9cae",
+      activity: "#c4affb",
+    }[id] || "none") +
     '" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>'
   );
 }
@@ -421,10 +436,12 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3600);
 }
 function panel(title, html = "") {
+  modal.classList.remove("design-picker");
   refresh = null;
   stopVoice();
   section.innerHTML = "<h2></h2>" + html;
   $("h2").textContent = title;
+  modal.setAttribute("aria-label", title);
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
@@ -441,6 +458,7 @@ modal.onclick = (e) => {
     modal.close();
 };
 modal.onclose = () => {
+  modal.classList.remove("design-picker");
   refresh = null;
   stopVoice();
   section.replaceChildren();
@@ -1253,11 +1271,47 @@ function detail(i) {
     }
   };
 }
+function chooseDesign() {
+  panel("Office design");
+  modal.classList.add("design-picker");
+  const choices = append("div", "");
+  choices.className = "designs";
+  function highlight() {
+    for (const button of choices.children)
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.design === currentDesign()),
+      );
+  }
+  for (const [id, design] of Object.entries(designs)) {
+    const button = action(choices, design.name, () => {
+      button.focus();
+      changeDesign(id);
+      highlight();
+      $("h2").textContent = saveDesign(id)
+        ? "Office design"
+        : "Office design · This visit only";
+    });
+    button.dataset.design = id;
+    button.insertAdjacentHTML("afterbegin", icon(id));
+  }
+  highlight();
+  choices.querySelector('[aria-pressed="true"]').focus();
+}
+$("#design").onclick = chooseDesign;
 $("#settings").onclick = () => {
   panel(
     "Settings",
     '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
+  const design = action(
+    section,
+    "Office design · " + designs[currentDesign()].name,
+    chooseDesign,
+    "row",
+  );
+  design.insertAdjacentHTML("afterbegin", icon("design"));
+  $("h2").after(design);
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
     reduce = e.target.checked;
@@ -1481,7 +1535,8 @@ if (!preview && location.origin === "http://127.0.0.1:8765") {
   // Landing-page links only open panels in the simulated office.
   const pi = agents.find((a) => a.name === "Pi");
   const style = location.hash.match(/^#wardrobe-(.+)$/)?.[1];
-  if (location.hash === "#talk") chat(pi.id);
+  if (location.hash === "#design") chooseDesign();
+  else if (location.hash === "#talk") chat(pi.id);
   else if (style && Object.hasOwn(previewLooks, style))
     closet(pi, previewLooks[style]);
 }

@@ -897,7 +897,7 @@ dialog details {
 dialog summary {
   cursor: pointer;
 }
-@media (max-width: 1020px) {
+@media (max-width: 1100px) {
   aside {
     bottom: 100px;
   }
@@ -1182,5 +1182,101 @@ body:not(.preview) .bubble span {
   #connect {
     font-size: 12px;
     padding-inline: 5px;
+  }
+}
+
+/* Keep the room visible while trying designs. */
+body:has(dialog.design-picker[open]) :is(nav, aside, main, #empty) {
+  visibility: hidden;
+}
+dialog.design-picker {
+  inset: auto 0 22px;
+  margin: 0 auto;
+  width: min(600px, 95vw);
+  padding: 11px 14px 15px;
+}
+dialog.design-picker::backdrop {
+  background: transparent;
+}
+.design-picker h2 {
+  font-size: 20px;
+  margin: 0 0 10px;
+}
+.design-picker #close {
+  width: 27px;
+  height: 24px;
+  top: 7px;
+  right: 12px;
+  font-size: 20px;
+  padding: 0;
+}
+.designs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+.designs button {
+  padding: 0;
+  gap: 6px;
+  font-size: 17px;
+  position: relative;
+}
+.designs button[aria-pressed="true"] {
+  background: #a4edd0;
+  box-shadow:
+    0 4px var(--ink),
+    inset 0 -4px #61bfa8;
+}
+.designs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: var(--ink);
+  width: 12px;
+  height: 10px;
+  clip-path: polygon(
+    0 40%,
+    25% 40%,
+    25% 60%,
+    50% 60%,
+    50% 30%,
+    75% 30%,
+    75% 0,
+    100% 0,
+    100% 50%,
+    75% 50%,
+    75% 80%,
+    50% 80%,
+    50% 100%,
+    25% 100%,
+    25% 80%,
+    0 80%
+  );
+}
+@media (max-width: 590px) {
+  dialog.design-picker {
+    padding-inline: 8px;
+  }
+  .designs {
+    gap: 5px;
+  }
+  .designs button {
+    height: 60px;
+    flex-direction: column;
+    gap: 2px;
+    font-size: clamp(12px, 3.75vw, 17px);
+    white-space: nowrap;
+  }
+}
+@media (max-height: 540px) {
+  dialog.design-picker {
+    bottom: 8px;
+  }
+  .designs button {
+    height: 42px;
+  }
+  .designs svg {
+    height: 18px;
   }
 }

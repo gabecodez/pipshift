@@ -1,3 +1,4 @@
+import { interiors, savedDesign } from "./interiors.mjs";
 import { deskPose, inProgress } from "./activity.mjs";
 import { look, fabrics } from "./outfits.mjs";
 import { completions } from "./lifecycle.mjs";
@@ -120,9 +121,18 @@ function plant(p, x, y, z, s = 1, color = paper) {
   }
 }
 const room = group(scene);
-box(room, 0x874b6d, 0, -0.56, 0, 15.25, 0.28, 11.65);
-box(room, 0xdf7991, 0, -0.34, 0, 15.48, 0.38, 11.88);
-box(room, 0xffb5ab, 0, -0.14, 0, 15.55, 0.19, 11.94);
+const interior = interiors({ mat, group, box, cyl, batch });
+const finish = interior.finishes;
+export function currentDesign() {
+  return interior.current;
+}
+export function changeDesign(id) {
+  interior.select(id);
+  gl.shadowMap.needsUpdate = true;
+}
+box(room, finish.base, 0, -0.56, 0, 15.25, 0.28, 11.65);
+box(room, finish.edge, 0, -0.34, 0, 15.48, 0.38, 11.88);
+box(room, finish.lip, 0, -0.14, 0, 15.55, 0.19, 11.94);
 box(room, wood, 0, -0.05, 0, 15.3, 0.08, 11.7);
 for (let i = 0; i < 18; i++) {
   let x = -7.65;
@@ -141,25 +151,35 @@ for (let i = 0; i < 18; i++) {
     x += w;
   }
 }
+interior.floor(room, 0, 11.7, 2);
 function wall(x, z, w, turn, owner = room) {
   const p = group(owner, x, 0, z);
   p.rotation.y = turn;
-  box(p, 0xffe6b7, 0, 2.2, 0, w, 4.4, 0.28);
-  box(p, 0xef9587, 0, 0.66, 0.15, w, 1.32, 0.1);
+  box(p, finish.wall, 0, 2.2, 0, w, 4.4, 0.28);
+  box(p, finish.panel, 0, 0.66, 0.15, w, 1.32, 0.1);
   for (let i = -w / 2; i < w / 2; i += 0.49)
-    box(p, 0xd57b75, i, 0.65, 0.21, 0.023, 1.26, 0.03);
+    box(p, finish.seam, i, 0.65, 0.21, 0.023, 1.26, 0.03);
   for (const y of [0.12, 1.32, 4.36])
-    box(p, y === 1.32 ? light : 0xc76d6b, 0, y, 0, w + 0.1, 0.19, 0.51);
-  box(p, 0xffae98, 0, 4.49, 0, w + 0.14, 0.1, 0.53);
+    box(
+      p,
+      y === 1.32 ? finish.sill : finish.trim,
+      0,
+      y,
+      0,
+      w + 0.1,
+      0.19,
+      0.51,
+    );
+  box(p, finish.cap, 0, 4.49, 0, w + 0.14, 0.1, 0.53);
   for (const s of [-1, 1])
-    box(p, 0xd98178, s * (w / 2 - 0.1), 2.2, 0, 0.24, 4.4, 0.43);
+    box(p, finish.post, s * (w / 2 - 0.1), 2.2, 0, 0.24, 4.4, 0.43);
   return p;
 }
 const back = wall(0, -5.68, 15.3, 0),
   left = wall(-7.49, 0, 11.65, Math.PI / 2);
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
-  box(a, wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
+  box(a, finish.wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
   // The window opens onto the same white background as the rest of the office.
   const glass = new T.MeshBasicMaterial({
     color: 0,
@@ -171,12 +191,14 @@ function windowPane(p, x, w) {
   pane.renderOrder = 1;
   pane.castShadow = false;
   for (const t of [-1, 0, 1])
-    box(a, paper, (t * w) / 2, 0, 0.2, 0.12, 2.6, 0.14);
-  for (const t of [-1, 1]) box(a, paper, 0, t * 1.25, 0.2, w + 0.2, 0.13, 0.15);
-  box(a, paper, 0, 0.18, 0.19, w, 0.075, 0.12);
-  box(a, light, 0, -1.34, 0.22, w + 0.43, 0.14, 0.56);
+    box(a, finish.frame, (t * w) / 2, 0, 0.2, 0.12, 2.6, 0.14);
+  for (const t of [-1, 1])
+    box(a, finish.frame, 0, t * 1.25, 0.2, w + 0.2, 0.13, 0.15);
+  box(a, finish.frame, 0, 0.18, 0.19, w, 0.075, 0.12);
+  box(a, finish.sill, 0, -1.34, 0.22, w + 0.43, 0.14, 0.56);
   for (let i = 0; i < 3; i++)
-    box(a, 0xffab81, 0, 1.27 - i * 0.135, 0.31, w + 0.24, 0.093, 0.2);
+    box(a, finish.blind, 0, 1.27 - i * 0.135, 0.31, w + 0.24, 0.093, 0.2);
+  interior.windowTrim(a, w);
   if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
 }
 windowPane(left, -2.1, 4.13);
@@ -191,7 +213,7 @@ function books(p, x, y, z, n) {
   }
 }
 for (const y of [1.62, 2.8]) {
-  box(back, wood, 5.37, y, 0.49, 3.27, 0.14, 0.7);
+  box(back, finish.wood, 5.37, y, 0.49, 3.27, 0.14, 0.7);
   books(back, y === 2.8 ? 4.1 : 5.55, y + 0.08, 0.52, 6);
   if (y === 2.8)
     plant(
@@ -204,7 +226,7 @@ for (const y of [1.62, 2.8]) {
     );
 }
 const board = group(back, 1.82, 2.69, 0.22);
-box(board, wood, 0, 0, 0, 2.95, 1.88, 0.16);
+box(board, finish.wood, 0, 0, 0, 2.95, 1.88, 0.16);
 box(board, 0xe7a46c, 0, 0, 0.09, 2.76, 1.68, 0.05);
 for (let i = 0; i < 6; i++) {
   const a = group(
@@ -228,6 +250,7 @@ for (let i = 0; i < 6; i++) {
     );
   orb(a, 0xc34f58, 0, 0.24, 0.03, 0.055, 0.055);
 }
+interior.artwork(board);
 const clock = group(back, -1, 3.06, 0.23);
 for (let i = 0; i < 2; i++)
   cyl(
@@ -271,19 +294,18 @@ function mug(p, x, y, z, c) {
 // central aisle, leaving the route to both pickup points clear of furniture.
 const kitchen = group(room, 7.65, 0, 0);
 const aqua = 0x55b9aa,
-  tile = 0xffedce,
   chrome = 0xa1b9c9;
 for (const [y, width, depth, color] of [
-  [-0.56, 4.8, 11.65, 0x874b6d],
-  [-0.34, 4.93, 11.88, 0xdf7991],
-  [-0.14, 4.98, 11.94, 0xffb5ab],
+  [-0.56, 4.8, 11.65, finish.base],
+  [-0.34, 4.93, 11.88, finish.edge],
+  [-0.14, 4.98, 11.94, finish.lip],
 ])
   box(kitchen, color, width / 2, y, 0, width, 0.26, depth);
 for (let col = 0; col < 6; col++)
   for (let row = 0; row < 14; row++)
     box(
       kitchen,
-      (col + row) % 2 ? tile : 0xa5e4d5,
+      (col + row) % 2 ? finish.tile : finish.check,
       col * 0.8 + 0.4,
       -0.05,
       (row - 6.5) * 0.835,
@@ -295,7 +317,7 @@ const pantry = wall(10.05, -5.68, 4.8, 0);
 for (let j = 0; j < 4; j++) {
   const x = 0.54 + j * 1.08;
   box(kitchen, aqua, x, 0.64, -4.63, 1.05, 1.25, 1.36);
-  box(kitchen, mint, x, 0.65, -3.94, 0.95, 1.08, 0.07);
+  box(kitchen, finish.cabinet, x, 0.65, -3.94, 0.95, 1.08, 0.07);
   box(kitchen, ink, x, 0.99, -3.86, 0.36, 0.07, 0.07);
 }
 box(kitchen, paper, 2.16, 1.32, -4.59, 4.5, 0.17, 1.58);
@@ -306,7 +328,7 @@ cyl(kitchen, chrome, 1.74, 1.82, -5, 0.06, 0.8);
 box(kitchen, chrome, 1.74, 2.21, -4.81, 0.13, 0.13, 0.47);
 for (let i = 0; i < 3; i++)
   cyl(kitchen, paper, 2.73, 1.45 + i * 0.08, -4.54, 0.37, 0.065);
-box(pantry, wood, -0.97, 2.8, 0.5, 2.45, 0.14, 0.72);
+box(pantry, finish.wood, -0.97, 2.8, 0.5, 2.45, 0.14, 0.72);
 for (let i = 0; i < 3; i++)
   mug(pantry, -1.86 + i * 0.72, 2.88, 0.51, [rose, paper, blue][i]);
 // Strawberry fridge, freezer seam, handles and little magnetic notes.
@@ -316,7 +338,7 @@ for (const [y, h] of [
   [1.18, 2.19],
   [2.93, 1.16],
 ]) {
-  box(fridge, 0xffa5a7, 0, y, 0.88, 1.43, h, 0.23);
+  box(fridge, finish.accent, 0, y, 0.88, 1.43, h, 0.23);
   box(fridge, paper, -0.5, y, 1.05, 0.1, 0.65, 0.12);
 }
 box(fridge, paper, 0.13, 1.79, 1, 0.61, 0.68, 0.05).rotation.z = 0.16;
@@ -325,10 +347,10 @@ for (const k of [-1, 1])
   box(fridge, ink, k * 0.21, 2.98, 1.01, 0.09, 0.16, 0.06);
 box(fridge, ink, 0, 2.84, 1.01, 0.16, 0.055, 0.05);
 // Pickup counter. Handheld props are animated separately on the worker.
-box(kitchen, wood, 2.38, 0.57, -1.55, 4.15, 1.14, 1.2);
-box(kitchen, light, 2.38, 1.18, -1.55, 4.32, 0.16, 1.32);
+box(kitchen, finish.wood, 2.38, 0.57, -1.55, 4.15, 1.14, 1.2);
+box(kitchen, finish.top, 2.38, 1.18, -1.55, 4.32, 0.16, 1.32);
 for (let i = 0; i < 10; i++)
-  box(kitchen, 0xffbe87, 0.48 + i * 0.42, 0.56, -0.94, 0.34, 1.05, 0.05);
+  box(kitchen, finish.counter, 0.48 + i * 0.42, 0.56, -0.94, 0.34, 1.05, 0.05);
 const cooler = group(kitchen, 0.92, 1.27, -1.54);
 box(cooler, paper, 0, 0.58, 0, 1, 1.16, 0.92);
 box(cooler, blue, 0, 0.56, 0.47, 0.78, 0.61, 0.07);
@@ -375,12 +397,12 @@ for (let j = 0; j < 7; j++)
   );
 const nook = group(kitchen, 2.37, 0, 3.19);
 shadow(nook, 0, 0, 1.7);
-cyl(nook, wood, 0, 0.67, 0, 0.21, 1.3);
-cyl(nook, light, 0, 1.33, 0, 1.18, 0.2);
+cyl(nook, finish.wood, 0, 0.67, 0, 0.21, 1.3);
+cyl(nook, finish.top, 0, 1.33, 0, 1.18, 0.2);
 cyl(nook, paper, 0, 1.45, 0, 0.48, 0.09);
 for (const k of [-1, 1]) {
   const x = k * 1.46;
-  cyl(nook, wood, x, 0.41, 0.27, 0.16, 0.82);
+  cyl(nook, finish.wood, x, 0.41, 0.27, 0.16, 0.82);
   cyl(nook, rose, x, 0.88, 0.27, 0.48, 0.23);
   mug(nook, k * 0.76, 1.43, 0.1, k === 1 ? mint : blue);
   orb(nook, k === 1 ? 0xff7d63 : gold, 0.17 * k, 1.68, 0, 0.2, 0.2);
@@ -564,7 +586,7 @@ function desk(x, z, i, owner = room) {
     [2.26, -0.65, 0.17, 1.63],
   ]) {
     box(p, wallColor, u, 0.98, v, w, 1.95, d);
-    box(p, paper, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
+    box(p, finish.frame, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
     box(p, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
   }
   for (let j = 0; j < 3; j++)
@@ -578,12 +600,12 @@ function desk(x, z, i, owner = room) {
       0.32,
       0.04,
     ).rotation.z = j * 0.14 - 0.13;
-  box(p, wood, -1.04, 0.57, 0.02, 1.97, 1.09, 1.64);
+  box(p, finish.wood, -1.04, 0.57, 0.02, 1.97, 1.09, 1.64);
   for (let j = 0; j < 2; j++) {
-    box(p, light, -1.04, 0.33 + j * 0.48, 0.86, 1.89, 0.425, 0.04);
-    box(p, wood, -1.04, 0.37 + j * 0.48, 0.9, 0.41, 0.073, 0.07);
+    box(p, finish.top, -1.04, 0.33 + j * 0.48, 0.86, 1.89, 0.425, 0.04);
+    box(p, finish.wood, -1.04, 0.37 + j * 0.48, 0.9, 0.41, 0.073, 0.07);
   }
-  box(p, light, -1.05, 1.14, 0, 2.18, 0.19, 2.2);
+  box(p, finish.top, -1.05, 1.14, 0, 2.18, 0.19, 2.2);
   box(p, 0xffe3af, 0, 1.1, -0.94, 4.35, 0.16, 0.73);
   accessories(p, i, wallColor, cup);
   books(p, 0.42, 1.18, -1, 3);
@@ -1026,9 +1048,10 @@ function fitOffice(count) {
     annex.push(row);
     const extension = wall(-7.49, wallCenter, depth, Math.PI / 2, row);
     windowPane(extension, 0, 3.8);
-    box(row, 0x874b6d, 0, -0.56, z - 0.2, 15.25, 0.28, depth);
-    box(row, 0xdf7991, 0, -0.34, z - 0.2, 15.48, 0.38, depth);
-    box(row, 0xffb5ab, 0, -0.14, z - 0.2, 15.55, 0.19, depth);
+    interior.floor(row, z - 0.2, depth, 1);
+    box(row, finish.base, 0, -0.56, z - 0.2, 15.25, 0.28, depth);
+    box(row, finish.edge, 0, -0.34, z - 0.2, 15.48, 0.38, depth);
+    box(row, finish.lip, 0, -0.14, z - 0.2, 15.55, 0.19, depth);
     for (let j = 0; j < 9; j++)
       box(
         row,
@@ -1392,28 +1415,33 @@ function drawMinis(agents, t, reduce) {
 // Only the stationary room casts into the baked shadow map.
 for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
 // Batch repeated geometry so the little details cost very few draw calls.
-room.updateMatrixWorld(true);
-const batches = new Map();
-room.traverse((o) => {
-  if (!o.isMesh || o.material.transparent || o.userData.personal) return;
-  const key = o.geometry.uuid + o.material.uuid;
-  if (!batches.has(key)) batches.set(key, []);
-  batches.get(key).push(o);
-});
-for (const objects of batches.values()) {
-  if (objects.length < 2) continue;
-  const b = new T.InstancedMesh(
-    objects[0].geometry,
-    objects[0].material,
-    objects.length,
-  );
-  objects.forEach((o, i) => {
-    b.setMatrixAt(i, o.matrixWorld);
-    o.removeFromParent();
+function batch(root) {
+  root.updateWorldMatrix(true, true);
+  const inverse = root.matrixWorld.clone().invert();
+  const batches = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh || o.material.transparent || o.userData.personal) return;
+    const key = o.geometry.uuid + o.material.uuid;
+    if (!batches.has(key)) batches.set(key, []);
+    batches.get(key).push(o);
   });
-  b.castShadow = b.receiveShadow = true;
-  room.add(b);
+  for (const objects of batches.values()) {
+    if (objects.length < 2) continue;
+    const b = new T.InstancedMesh(
+      objects[0].geometry,
+      objects[0].material,
+      objects.length,
+    );
+    objects.forEach((o, i) => {
+      b.setMatrixAt(i, o.matrixWorld.clone().premultiply(inverse));
+      o.removeFromParent();
+    });
+    b.castShadow = b.receiveShadow = true;
+    root.add(b);
+  }
 }
+batch(room);
+if (!preview) changeDesign(savedDesign());
 gl.shadowMap.autoUpdate = false;
 gl.shadowMap.needsUpdate = true;
 let zoom = 1,

@@ -26,6 +26,31 @@ class OfficeTest(unittest.TestCase):
         self.office.leave("a")
         self.assertNotIn("desk", self.view()[-1])
 
+    def test_outfit_and_desk_changes_are_independent_and_atomic(self):
+        self.assertEqual(self.act("outfit", outfit="hoodie", color="sky", hat="Kitty ears"), 200)
+        self.assertEqual(self.act("outfit", accessory="Bow tie"), 200)
+        self.assertEqual(self.act("desk", item="cat", color="mint"), 200)
+        with self.assertRaises(ValueError):
+            self.act("outfit", hat="Crown", color="invalid")
+        with self.assertRaises(ValueError):
+            self.act("outfit")
+        self.team.reverse()
+        agent = self.view()[-1]
+        self.assertEqual(agent["look"], dict(outfit="Hoodie", color="Sky", hat="Kitty ears", accessory="Bow tie"))
+        self.assertEqual(agent["desk"], dict(item="cat", color="mint"))
+        self.assertEqual(agent["state"], "working")
+        self.assertEqual(agent["progress"], 45)
+        self.assertNotIn("look", self.view()[0])
+        self.office.leave("a")
+        self.assertEqual(self.view(), self.team)
+
+    def test_mini_has_outfit_and_shares_manager_desk(self):
+        self.team[1]["parentId"] = "a"
+        self.assertEqual(self.act("outfit", "b", hat="Beanie"), 200)
+        self.assertEqual(self.act("desk", "b", item="planet"), 409)
+        self.assertEqual(self.view()[1]["look"], {"hat": "Beanie"})
+        self.assertNotIn("look", self.view()[0])
+
     def test_break_is_temporary(self):
         with patch("office.time.monotonic", return_value=100):
             self.assertEqual(200, self.act("snack"))

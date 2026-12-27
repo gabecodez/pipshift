@@ -40,6 +40,12 @@ Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot
 
 Press and hold a robot for half a second, or select **Pet**, to see it wiggle under pixel hearts. Choose **Outfit** to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select **Wear it** to save. **Reset** followed by **Wear it** restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.
 
+### Let agents choose their style
+
+**Let agent choose clothes and desk decor** is on by default in the local launch form. Change it when starting a chat or sending a follow-up from the agent panel. With this option enabled, Pipshift adds a short list of cosmetic choices and the agent’s current selections to each prompt. The agent can skip the choice or change its look and desk in the same reply. This adds prompt tokens and makes no extra provider calls. Style selections are removed from the answer before it reaches chat, voice or the bulletin board.
+
+**Wear it** saves your preferred outfit for that robot in this browser. The robot can still redecorate. Open **Outfit → Let agent choose again** to remove the override and show its latest outfit. Minis choose clothes independently and share their manager’s cubicle. Agents detected in other apps remain read-only unless a trusted adapter sends office actions. The public demo simulates these choices.
+
 ## Start your office
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
@@ -120,7 +126,8 @@ A trusted agent can use the bridge CLI from its own tools. Give it its roster ID
 python3 bridge.py roster
 python3 bridge.py environment lead
 python3 bridge.py note lead "The mobile layout is ready for review."
-python3 bridge.py desk lead --color mint --item aquarium --mug lemon
+python3 bridge.py outfit lead --outfit Hoodie --color Mint --hat Headphones --accessory Glasses
+python3 bridge.py desk lead --color mint --item cat --mug lemon
 python3 bridge.py meet lead review tests --seconds 30
 python3 bridge.py return lead
 python3 bridge.py snack lead
@@ -131,7 +138,8 @@ Use `environment` with an optional agent ID for cubicle occupancy, the agent’s
 
 These are independent examples. Replace the IDs with active managers from the roster. For example, an agent can call a review once a feature is ready, then take a break while tests run. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
 
-- **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. The shelf holds a plant, flowers, lamp, aquarium, rocket or none. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
+- **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. Choose plant, flowers, lamp, aquarium, rocket, cat, planet, arcade or none for the shelf. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
+- **Clothing** — `environment` lists supported options under `styleOptions.look`. Use `outfit`, `color`, `hat` and `accessory` to change only the desired parts. Set the outfit to Original, hat to None and accessory to None to return to the harness look. Agent preferences last until the agent leaves or the bridge stops.
 - **Meetings** — the first ID is the host, followed by one or more invitees. Two agents chat at a desk. Larger groups gather in the aisle. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
 - **Breaks** — a snack or water request starts a temporary trip and clears automatically after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
 
@@ -144,7 +152,8 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 | Request | Body or result |
 | --- | --- |
 | GET /environment?id=lead | Layout, team counts, amenities and optional seat location. Requires the bridge token. |
-| GET /roster | List IDs, names, availability, personalized desk choices and active actions without task messages. |
+| GET /roster | List IDs, names, availability, personalized desk and outfit choices and active actions without task messages. |
+| POST /actions | Send `{"id":"lead","action":"outfit","outfit":"Cardigan","color":"Sky","hat":"Kitty ears","accessory":"Bow tie"}` to change clothes. The resulting `look` object is included in agent snapshots. |
 | POST /actions | Pin a plain-text note with `{"id":"lead","action":"note","text":"Ready for review."}` (1–600 characters). These notes are visible to clients with access to the office feed. Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
 | GET /agents | Returns `agents` in seating order and optional `notes` newest first. Each note has `id`, `agentId`, `author`, `text` and `created` (Unix milliseconds). |

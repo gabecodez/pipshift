@@ -6,7 +6,17 @@ export const colors = {
   lemon: 0xffcd55,
   peach: 0xffab76,
 };
-const decor = ["plant", "lamp", "flowers", "rocket", "aquarium", "none"];
+const decor = [
+  "plant",
+  "lamp",
+  "flowers",
+  "rocket",
+  "aquarium",
+  "cat",
+  "planet",
+  "arcade",
+  "none",
+];
 const names = Object.keys(colors);
 export function styleFor(a) {
   if (!a) return { color: "mint", mug: "sky", item: "none" };
@@ -26,17 +36,42 @@ export function styleFor(a) {
   };
 }
 
+// The simulated team can change one part of its look between tasks.
+const combinations = [
+  { outfit: "Hoodie", color: "Sky", hat: "Headphones", accessory: "None" },
+  { outfit: "Cardigan", color: "Grape", hat: "Ribbon", accessory: "None" },
+  { outfit: "Overalls", color: "Mint", hat: "Kitty ears", accessory: "None" },
+  { outfit: "Sailor", color: "Ink", hat: "None", accessory: "Bow tie" },
+  { outfit: "Hoodie", color: "Honey", hat: "Beanie", accessory: "Scarf" },
+  { outfit: "Cardigan", color: "Berry", hat: "None", accessory: "Glasses" },
+];
+export function demoStyle(a, random = Math.random) {
+  const pick = (choices) => choices[Math.floor(random() * choices.length)];
+  a.look = pick(combinations.filter((c) => c !== a.look));
+  if (a.parentId == null) {
+    a.desk = {
+      color: pick(names),
+      mug: pick(names),
+      item: pick(decor.filter((d) => d !== "none" && d !== a.desk?.item)),
+    };
+  }
+}
+
 // Demo decisions are local to each worker. Live integrations supply their own actions.
 export function demoMind(agents, log, random = Math.random) {
   const workers = agents.filter((a) => a.parentId == null);
   const preferences = [
-    ["mint", "coral", "aquarium"],
+    ["mint", "coral", "arcade"],
     ["lilac", "lemon", "flowers"],
-    ["coral", "lilac", "lamp"],
-    ["sky", "mint", "rocket"],
+    ["coral", "lilac", "cat"],
+    ["sky", "mint", "planet"],
   ];
+  agents.forEach((a, i) => {
+    a.look = combinations[i % combinations.length];
+  });
+  let nextStyle = 12;
   const plans = workers.map((agent, i) => {
-    const [color, mug, item] = preferences[i];
+    const [color, mug, item] = preferences[i % preferences.length];
     agent.desk = { color, mug, item };
     return {
       agent,
@@ -93,6 +128,30 @@ export function demoMind(agents, log, random = Math.random) {
           a.output = line;
           log(a.name + " · " + line);
         }
+      }
+    }
+    if (t >= nextStyle) {
+      const ready = agents.filter(
+        (a) => !a.managed && available(a) && !gathering?.members.includes(a),
+      );
+      if (ready.length) {
+        const a = ready[Math.floor(random() * ready.length)];
+        const pick = (choices) =>
+          choices[Math.floor(random() * choices.length)];
+        if (a.parentId != null || random() < 0.5) {
+          a.look = pick(combinations.filter((c) => c !== a.look));
+          log(a.name + " picked a new outfit.");
+        } else {
+          a.desk = {
+            ...a.desk,
+            item: pick(decor.filter((d) => d !== a.desk.item && d !== "none")),
+            mug: pick(names),
+          };
+          log(
+            a.name + " changed their desk decoration to " + a.desk.item + ".",
+          );
+        }
+        nextStyle = t + 35 + Math.floor(45 * random());
       }
     }
     for (const plan of plans) {

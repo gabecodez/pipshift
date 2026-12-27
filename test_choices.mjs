@@ -34,3 +34,26 @@ test("demo policies choose social activities and avoid pending requests", () => 
   }
   assert.deepEqual(events, new Set(["chat", "meeting", "snack", "water"]));
 });
+
+test("demo workers choose valid outfits and change decorations between tasks", () => {
+  const team = [0, 1, 2, 3].map((id) => ({
+    id,
+    name: "Worker" + id,
+    progress: 0,
+    state: id === 1 ? "help" : "working",
+  }));
+  team.push({ id: 4, name: "Mini", parentId: 0, state: "working" });
+  const tick = demoMind(
+    team,
+    () => {},
+    () => 0.65,
+  );
+  assert.equal(team[2].desk.item, "cat");
+  assert.equal(team[0].look.hat, "Headphones");
+  assert(team[4].look);
+  assert(!team[4].desk);
+  const desk = team[3].desk;
+  tick(12);
+  assert.notEqual(team[3].desk.item, desk.item);
+  assert.equal(team[3].progress, 0);
+});

@@ -741,6 +741,59 @@ function accessories(p, i, panels, cup) {
       orb(o, ink, 0.08, 0.85, 0.22, 0.155, 0.16, 0.09);
       orb(o, blue, 0.09, 0.86, 0.26, 0.11, 0.11, 0.08);
     }
+    if (name === "cat") {
+      // A tiny calico with tucked paws and a raised tail.
+      o.rotation.y = 0.32;
+      soft(o, paper, 0, 0.32, 0, 0.78, 0.64, 0.62, 0.13);
+      soft(o, paper, 0, 0.83, 0.06, 0.91, 0.65, 0.69, 0.12);
+      for (const side of [-1, 1]) {
+        box(
+          o,
+          side === -1 ? gold : ink,
+          side * 0.29,
+          1.19,
+          0.08,
+          0.25,
+          0.28,
+          0.32,
+        );
+        box(o, rose, side * 0.29, 1.21, 0.25, 0.13, 0.13, 0.04);
+        box(o, ink, side * 0.21, 0.85, 0.41, 0.08, 0.14, 0.03);
+        box(o, rose, side * 0.33, 0.74, 0.41, 0.12, 0.06, 0.03);
+        soft(o, paper, side * 0.24, 0.11, 0.31, 0.22, 0.21, 0.22, 0.05);
+      }
+      box(o, soil, 0, 0.75, 0.42, 0.09, 0.06, 0.03);
+      box(o, cup, 0, 0.5, 0, 0.81, 0.12, 0.65);
+      box(o, gold, 0, 0.44, 0.36, 0.14, 0.14, 0.06);
+      box(o, gold, 0.45, 0.34, -0.1, 0.14, 0.51, 0.14).rotation.z = -0.25;
+      box(o, ink, 0.51, 0.62, -0.1, 0.14, 0.16, 0.14);
+    }
+    if (name === "planet") {
+      cyl(o, cup, 0, 0.07, 0, 0.35, 0.14);
+      cyl(o, gold, 0, 0.4, 0, 0.05, 0.66);
+      const planet = group(o, 0, 0.92, 0);
+      planet.rotation.z = 0.42;
+      orb(planet, 0x9673ed, 0, 0, 0, 0.44, 0.42);
+      cyl(planet, 0xf9c78d, 0, 0, 0, 0.66, 0.066);
+      cyl(planet, 0xff94c6, 0, 0.17, 0, 0.41, 0.08);
+      orb(planet, paper, -0.19, 0.27, 0.25, 0.07, 0.07);
+    }
+    if (name === "arcade") {
+      o.rotation.y = 0.36;
+      box(o, ink, 0, 0.68, 0, 0.86, 1.36, 0.55);
+      box(o, cup, 0, 1.29, 0.09, 0.96, 0.22, 0.79);
+      box(o, gold, 0, 1.29, 0.5, 0.58, 0.077, 0.04);
+      box(o, 0x282245, 0, 0.88, 0.28, 0.71, 0.46, 0.05);
+      box(o, mint, 0, 0.89, 0.32, 0.37, 0.17, 0.03);
+      for (const side of [-1, 1]) {
+        box(o, mint, side * 0.2, 0.77, 0.32, 0.09, 0.1, 0.03);
+        box(o, ink, side * 0.09, 0.9, 0.34, 0.056, 0.06, 0.02);
+      }
+      box(o, cup, 0, 0.5, 0.19, 0.96, 0.18, 0.93);
+      cyl(o, paper, -0.24, 0.68, 0.5, 0.035, 0.18);
+      orb(o, rose, -0.24, 0.78, 0.5, 0.094, 0.094);
+      for (const x of [0.12, 0.3]) cyl(o, gold, x, 0.62, 0.51, 0.065, 0.07);
+    }
     if (name === "aquarium") {
       box(o, 0x68cfde, 0, 0.56, 0, 1.11, 0.95, 0.62);
       for (const y of [0.07, 1.02]) box(o, ink, 0, y, 0, 1.2, 0.13, 0.7);
@@ -756,11 +809,19 @@ function accessories(p, i, panels, cup) {
     });
     return o;
   }
-  let previous;
-  furnishings[i] = (agent) => {
+  let previous, owner, changed;
+  furnishings[i] = (agent, t, reduce) => {
     const { item, mug, color } = styleFor(agent);
     panels.color.set(deskColors[color]);
     cup.color.set(deskColors[mug]);
+    if (agent && owner === agent.id && item !== previous) changed = t;
+    if (owner !== agent?.id || reduce) changed = undefined;
+    owner = agent?.id;
+    if (changed != null) {
+      const f = Math.min(1, (t - changed) / 0.48);
+      g.scale.setScalar(1 - 0.55 * (1 - f) * Math.cos(f * Math.PI * 2));
+      if (f === 1) changed = undefined;
+    } else g.scale.setScalar(1);
     if (item === previous) return;
     if (models[previous]) models[previous].visible = false;
     if (item !== "none") {
@@ -1792,7 +1853,7 @@ export function draw(all, t, dt, labels, reduce) {
     if (!all[i] || all[i].parentId != null) fn(false, 0);
   });
   const agents = all.filter((a) => a.parentId == null);
-  furnishings.forEach((apply, i) => apply(agents[i]));
+  furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
   const groups = meetings(agents),
     talking = family;
   breaks(agents, groups, t);

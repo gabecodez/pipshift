@@ -2,7 +2,7 @@
 import argparse
 from discovery import discover
 from runner import Studio
-from office import Office, COLORS, ITEMS, BOARD_SIZE, environment
+from office import Office, DESK, LOOK, BOARD_SIZE, environment
 import json
 import os
 from pathlib import Path
@@ -42,7 +42,7 @@ def handle(method, path, data, rows=None):
     if method == "GET" and path in ("/agents", "/roster"):
         team = office.view(rows)
         if path == "/roster":
-            fields = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk")
+            fields = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk", "look")
             team = [{k: a[k] for k in fields if k in a} for a in team]
             return 200, {"agents": team}
         return 200, {"agents": team, "notes": office.notes.copy()}
@@ -119,6 +119,7 @@ def handle(method, path, data, rows=None):
         agents.pop(uid, None)
         for child in list(agents):
             if agents[child].get("parentId")==uid:
+                office.leave(child)
                 del agents[child]
         return 200, {"ok": True}
     return 404, {}
@@ -256,11 +257,12 @@ def main():
     note = commands.add_parser("note", help="Pin a short message to the office bulletin board")
     note.add_argument("id")
     note.add_argument("text")
-    desk = commands.add_parser("desk")
-    desk.add_argument("id")
-    desk.add_argument("--color", choices=COLORS)
-    desk.add_argument("--mug", choices=COLORS)
-    desk.add_argument("--item", choices=ITEMS)
+    for name, catalog in (("outfit", LOOK), ("desk", DESK)):
+        command = commands.add_parser(name)
+        command.add_argument("id")
+        for key, choices in catalog.items():
+            command.add_argument("--" + key, metavar="{" + ",".join(choices) + "}",
+                                 default=argparse.SUPPRESS)
     meet = commands.add_parser("meet")
     meet.add_argument("id")
     meet.add_argument("invite", nargs="+")
@@ -286,7 +288,7 @@ def main():
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
     path = "agents" if cmd == "update" else cmd
-    if cmd in ("desk", "note", "meet", "snack", "water", "return"):
+    if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "return"):
         path = "actions"
         data["action"] = cmd
     payload = None if cmd=="roster" else json.dumps(data).encode()

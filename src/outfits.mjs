@@ -31,21 +31,39 @@ export function setOffice(name) {
 function key(a) {
   return "pipshift.look." + JSON.stringify([scope, a.id, a.harness || a.name]);
 }
-export function look(a) {
-  if (!cache.has(a.id)) {
-    let data;
+// A saved user selection takes precedence. Keep the agent's latest choice
+// available underneath it, including changes received while the outfit is fixed.
+function preference(a) {
+  let entry = cache.get(a.id);
+  const identity = a.harness || a.name;
+  if (!entry || entry.identity !== identity) {
+    let saved;
     try {
-      data = JSON.parse(localStorage.getItem(key(a)));
+      saved = JSON.parse(localStorage.getItem(key(a)));
     } catch {}
-    cache.set(a.id, outfit(data));
+    entry = { identity, manual: saved ? outfit(saved) : null };
+    cache.set(a.id, entry);
   }
-  return cache.get(a.id);
+  return entry;
+}
+export function followsAgent(a) {
+  return !preference(a).manual;
+}
+export function look(a) {
+  const entry = preference(a);
+  if (entry.manual) return entry.manual;
+  if (!entry.auto || entry.source !== a.look) {
+    entry.source = a.look;
+    entry.auto = outfit(a.look);
+  }
+  return entry.auto;
 }
 export function wear(a, selection) {
-  const data = outfit(selection);
-  cache.set(a.id, data);
+  const data = selection === null ? null : outfit(selection);
+  preference(a).manual = data;
   try {
-    localStorage.setItem(key(a), JSON.stringify(data));
+    if (data) localStorage.setItem(key(a), JSON.stringify(data));
+    else localStorage.removeItem(key(a));
     return true;
   } catch {
     return false;

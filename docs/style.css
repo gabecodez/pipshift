@@ -973,6 +973,8 @@ body:not(.preview) .bubble span {
   min-width: 0;
 }
 .composer .context-choice {
+  margin: 0;
+  gap: 0;
   display: flex;
   align-items: center;
   font-size: 15px;
@@ -1391,5 +1393,21 @@ dialog.bulletin {
     grid-template-columns: minmax(0, 1fr);
     padding: 14px;
     gap: 14px;
+  }
+}
+.auto-outfit {
+  width: 100%;
+  background: #b8f1dc;
+  height: 39px;
+  margin-top: 4px;
+}
+
+.composer .context-choice input {
+  margin-block: 5px;
+}
+@media (max-height: 800px) {
+  .composer {
+    gap: 7px;
+    margin-top: 10px;
   }
 }

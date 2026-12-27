@@ -54,6 +54,38 @@ class StudioTest(TestCase):
             finally:
                 server.shutdown()
 
+    @mock.patch("runner.Thread")
+    def test_optional_self_styling_is_local_to_a_single_agent(self, thread):
+        uid = self.studio.action("create", dict(self.data, personalize=True, pin=True))[1]["id"]
+        response = 'All clear!\nPIPSHIFT_STYLE {"look":{"hat":"Headphones"},"desk":{"item":"arcade"}}'
+        with mock.patch("runner.invoke", return_value=response) as call:
+            self.studio.turn(*thread.call_args.kwargs["args"])
+            call.assert_called_once()
+            self.assertIn("PIPSHIFT_STYLE", call.call_args.args[4])
+        a, = self.studio.merge([], True)
+        self.assertEqual(a["look"], {"hat": "Headphones"})
+        self.assertEqual(a["desk"], {"item": "arcade"})
+        self.assertEqual(a["output"], "All clear!")
+        self.assertEqual(a["history"][0]["answer"], "All clear!")
+        self.assertEqual(self.studio.notes[0]["text"], "All clear!")
+        self.studio.action("prompt", dict(id=uid, prompt="Next"))
+        with mock.patch("runner.invoke", return_value='Hi\nPIPSHIFT_STYLE {"look":{"color":"Mint"}}'):
+            self.studio.turn(*thread.call_args.kwargs["args"])
+        self.assertEqual(self.studio.merge([], True)[0]["look"], {"hat": "Headphones", "color": "Mint"})
+        self.studio.action("prompt", dict(id=uid, prompt="Last", personalize=False))
+        with mock.patch("runner.invoke", return_value="OK") as call:
+            self.studio.turn(*thread.call_args.kwargs["args"])
+            self.assertEqual(call.call_args.args[4], "Last")
+        self.assertEqual(self.studio.merge([], True)[0]["desk"], {"item": "arcade"})
+
+    def test_style_footer_only_allows_catalog_properties(self):
+        text = 'Here is an example\nPIPSHIFT_STYLE {"look":{"hat":"Crown"}}\nEnd.'
+        self.assertEqual(runner.split_style(text), (text, {}))
+        for tail in ('[]', 'oops', '{"id":"other","look":{"hat":"Crown"}}',
+                     '{"desk":{"item":"planet"},"look":{"hat":"Unknown"}}',
+                     '{"look":{"hat":[]}}', '{"desk":{"progress":42}}'):
+            self.assertEqual(runner.split_style("Hi\nPIPSHIFT_STYLE " + tail)[1], {})
+
     def test_launch_control(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler) as server:
             server.studio = self.studio

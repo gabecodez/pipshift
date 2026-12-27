@@ -12,7 +12,7 @@ import time
 import uuid
 
 from discovery import snapshot
-from office import environment, pin_note, NOTE_LIMIT
+from office import environment, pin_note, NOTE_LIMIT, STYLE, style_change
 
 
 def commands():
@@ -63,6 +63,37 @@ def invoke(exe, harness, sid, directory, prompt, resume=False):
     if not output:
         raise ValueError("Empty response")
     return output[:16000]
+
+
+STYLE_TAG = "PIPSHIFT_STYLE "
+
+
+def style_prompt(agent):
+    current = {section: agent[section] for section in STYLE if section in agent}
+    return (
+        "\n\nOptional Pipshift cosmetics for your own robot. Answer the user normally. "
+        "If you want to change your outfit or decorate your desk, append one final plain line "
+        'like PIPSHIFT_STYLE {"look":{"hat":"Beanie"},"desk":{"item":"planet"}}. '
+        "Only include fields you want to change. Otherwise omit the line. "
+        "Skip it when an exact response format is required.\n"
+        f"Current choices: {json.dumps(current)}\nOptions: {json.dumps(STYLE)}"
+    )
+
+
+def split_style(output):
+    """Only a final, bounded cosmetic line can change this speaker's appearance."""
+    answer, separator, tail = output.rpartition("\n")
+    if not separator or not answer.strip() or not tail.startswith(STYLE_TAG):
+        return output, {}
+    changes = {}
+    if len(tail) <= 512:
+        try:
+            value = json.loads(tail[len(STYLE_TAG):])
+            if isinstance(value, dict) and value.keys() <= STYLE.keys():
+                changes = {key: style_change(key, fields) for key, fields in value.items()}
+        except ValueError:
+            pass
+    return (answer.rstrip(), changes) if changes else (output, {})
 
 
 class Studio:
@@ -127,11 +158,14 @@ class Studio:
         agent = session["agent"]
         agent.update(task=prompt, state="active", output="", failure="", completionId=secrets.token_hex(8))
         session["pin"] = data.get("pin") is True
+        agent["personalize"] = data.get("personalize", agent.get("personalize", False)) is True
         context = None
         if data.get("environment") is True:
             team = {a["id"]: a for a in rows}
             team[uid] = agent
             context = environment(list(team.values()), uid)
+            # Only the optional style prompt needs to include this catalog.
+            context.pop("styleOptions")
         Thread(target=self.turn, args=(session, prompt, context), daemon=True).start()
         return 202, {"id": uid, "messageId": agent["completionId"]}
 
@@ -146,6 +180,8 @@ class Studio:
             if session.get("pin"):
                 message += ("\n\nWrite your answer as a short, standalone note for the Pipshift "
                             f"bulletin board. Use plain text, at most {NOTE_LIMIT} characters.")
+            if agent.get("personalize"):
+                message += style_prompt(agent)
             output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name,
                             message, resume=bool(agent["history"]))
         except subprocess.TimeoutExpired:
@@ -155,6 +191,10 @@ class Studio:
         with self.lock:
             history = agent["history"]
             if output:
+                if agent.get("personalize"):
+                    output, changes = split_style(output)
+                    for key, fields in changes.items():
+                        agent[key] = {**agent.get(key, {}), **fields}
                 if session.get("pin"):
                     text = output if len(output) <= NOTE_LIMIT else output[:NOTE_LIMIT - 1] + "…"
                     pin_note(self.notes, agent, text)

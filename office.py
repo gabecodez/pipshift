@@ -3,7 +3,30 @@ import secrets
 import time
 
 COLORS = ("mint", "coral", "lilac", "sky", "lemon", "peach")
-ITEMS = ("plant", "lamp", "flowers", "rocket", "aquarium", "none")
+ITEMS = ("plant", "lamp", "flowers", "rocket", "aquarium", "cat", "planet", "arcade", "none")
+DESK = {"color": COLORS, "mug": COLORS, "item": ITEMS}
+LOOK = {
+    "outfit": ("Original", "Hoodie", "Overalls", "Sailor", "Cardigan"),
+    "color": ("Berry", "Sky", "Honey", "Mint", "Grape", "Ink"),
+    "hat": ("None", "Beanie", "Kitty ears", "Crown", "Headphones", "Ribbon"),
+    "accessory": ("None", "Glasses", "Bow tie", "Scarf"),
+}
+STYLE = {"look": LOOK, "desk": DESK}
+
+
+def style_change(section, data):
+    """Accept a nonempty partial selection from the office catalog."""
+    choices = STYLE[section]
+    if not isinstance(data, dict) or not data or data.keys() - choices.keys():
+        raise ValueError(section)
+    change = {}
+    for key, value in data.items():
+        match = next((item for item in choices[key] if isinstance(value, str)
+                      and item.casefold() == value.strip().casefold()), None)
+        if match is None:
+            raise ValueError(key)
+        change[key] = match
+    return change
 
 
 NOTE_LIMIT = 600
@@ -37,6 +60,7 @@ def environment(rows, uid=None):
         "yourSide": ("left" if desk % 2 else "right") if desk else None,
         "minis": len(rows) - len(seats),
         "agentsByState": states,
+        "styleOptions": {"look": LOOK} if occupant.get("parentId") else STYLE,
         "bulletinBoard": {"location": "back wall", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "right", "stations": ["water", "snack"],
                     "busy": any(a.get("outing") for a in rows)},
@@ -49,10 +73,12 @@ class Office:
     def __init__(self):
         self.notes = []
         self.desks = {}
+        self.looks = {}
         self.activities = {}
 
     def leave(self, uid):
         self.desks.pop(uid, None)
+        self.looks.pop(uid, None)
         self.finish(uid)
 
     def finish(self, uid):
@@ -73,6 +99,8 @@ class Office:
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
+            if uid in self.looks:
+                a["look"] = self.looks[uid].copy()
             if uid in self.desks:
                 a["desk"] = self.desks[uid].copy()
             act = self.activities.get(uid)
@@ -92,17 +120,14 @@ class Office:
             return 404, {"error": "Unknown agent. Check roster."}
         if kind == "note":
             return 200, {"note": pin_note(self.notes, roster[uid], data.get("text"))}
+        if kind == "outfit":
+            changes = style_change("look", {k: data[k] for k in LOOK if data.get(k) is not None})
+            self.looks.setdefault(uid, {}).update(changes)
+            return 200, {"look": self.looks[uid].copy()}
         if roster[uid].get("parentId"):
             return 409, {"error": "Use the manager ID for a shared cubicle."}
         if kind == "desk":
-            changes = {}
-            for key, choices in (("color", COLORS), ("mug", COLORS), ("item", ITEMS)):
-                if key in data and data[key] is not None:
-                    if data[key] not in choices:
-                        raise ValueError(key)
-                    changes[key] = data[key]
-            if not changes:
-                raise ValueError("empty desk update")
+            changes = style_change("desk", {k: data[k] for k in DESK if data.get(k) is not None})
             self.desks.setdefault(uid, {}).update(changes)
             return 200, {"desk": self.desks[uid].copy()}
         if kind == "return":

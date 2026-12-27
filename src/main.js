@@ -1,5 +1,13 @@
 import { inProgress } from "./activity.mjs";
-import { setOffice, look, wear, options, outfit, fabrics } from "./outfits.mjs";
+import {
+  setOffice,
+  look,
+  wear,
+  followsAgent,
+  options,
+  outfit,
+  fabrics,
+} from "./outfits.mjs";
 import { boardNotes, demoNote } from "./notes.mjs";
 import { designs, saveDesign } from "./interiors.mjs";
 import {
@@ -12,7 +20,7 @@ import {
   currentDesign,
 } from "./world";
 import { Voice } from "./voice.mjs";
-import { demoMind, styleFor } from "./choices.mjs";
+import { demoMind, demoStyle, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
 import { completions } from "./lifecycle.mjs";
 import { previewLooks, showcase } from "./showcase.mjs";
@@ -329,6 +337,7 @@ function tick() {
           " received prompt " +
           (a.history.length + 1) +
           ".";
+      if (a.personalize && (!a.look || Math.random() < 0.35)) demoStyle(a);
       if (a.pin) pinDemo(a, a.output);
       a.history.push({ prompt: a.task, answer: a.output });
       delete a.due;
@@ -408,7 +417,7 @@ function signalPreview(message) {
   );
 }
 if (preview) {
-  Object.assign(look(agents[2]), previewLooks.kitty);
+  agents[2].look = previewLooks.kitty;
   document.body.classList.add("preview");
   window.addEventListener("message", (event) => {
     if (event.source !== parent || typeof event.data?.playOffice !== "boolean")
@@ -917,7 +926,7 @@ function chat(id) {
 $("#talk").onclick = () => chat();
 
 let sampleId = 0;
-function demoTurn(id, harness, prompt, environment, pin) {
+function demoTurn(id, harness, prompt, environment, pin, personalize) {
   let a = agents.find((b) => b.id === id);
   if (!a) {
     a = {
@@ -931,6 +940,7 @@ function demoTurn(id, harness, prompt, environment, pin) {
     agents.splice(agents.filter((b) => b.parentId == null).length, 0, a);
     enter([a]);
   }
+  a.personalize = personalize ?? a.personalize ?? true;
   a.pin = pin;
   a.environment = environment;
   a.task = prompt;
@@ -972,6 +982,13 @@ function studioForm(a) {
   const context = append("input", "", share);
   context.type = "checkbox";
   share.append("Include office layout, desk and team counts");
+  const permission = append("label", "", form);
+  permission.className = "context-choice";
+  const personalize = append("input", "", permission);
+  personalize.type = "checkbox";
+  personalize.name = "personalize";
+  personalize.checked = a?.personalize ?? true;
+  permission.append("Let agent choose clothes and desk decor");
   const pin = pinChoice(form);
   if (!link) {
     const setup = append("a", "Run real agents locally ↗", note);
@@ -1061,26 +1078,23 @@ function studioForm(a) {
     toggle(a);
     try {
       if (link) {
-        await api(
-          link,
-          a ? "prompt" : "create",
-          a
-            ? {
-                id: a.id,
-                prompt,
-                environment: context.checked,
-                pin: pin.checked,
-              }
-            : {
-                harness: select.value,
-                prompt,
-                environment: context.checked,
-                pin: pin.checked,
-              },
-        );
+        await api(link, a ? "prompt" : "create", {
+          ...(a ? { id: a.id } : { harness: select.value }),
+          prompt,
+          environment: context.checked,
+          pin: pin.checked,
+          personalize: personalize.checked,
+        });
         poll(link);
       } else
-        demoTurn(a?.id, select?.value, prompt, context.checked, pin.checked);
+        demoTurn(
+          a?.id,
+          select?.value,
+          prompt,
+          context.checked,
+          pin.checked,
+          personalize.checked,
+        );
       if (form.isConnected) modal.close();
       notify(a ? "Prompt sent" : "Desk added · Select the agent to follow up");
     } catch (err) {
@@ -1179,7 +1193,10 @@ function closet(a, initialLook = look(a)) {
     button.setAttribute("aria-label", k === 1 ? "Rotate right" : "Rotate left");
     if (k === -1) stage.prepend(button);
   }
-  append("small", a.name + " · saved on this browser");
+  append(
+    "small",
+    a.name + (followsAgent(a) ? " · Agent chooses" : " · Your saved outfit"),
+  );
   const selects = {};
   for (const [key, caption] of [
     ["outfit", "Clothes"],
@@ -1232,6 +1249,22 @@ function closet(a, initialLook = look(a)) {
     },
     "primary",
   );
+  if (!followsAgent(a)) {
+    action(
+      section,
+      "Let agent choose again",
+      () => {
+        const saved = wear(a, null);
+        modal.close();
+        notify(
+          saved
+            ? "Following the agent’s outfit choices"
+            : "Following agent choices for this tab",
+        );
+      },
+      "auto-outfit",
+    );
+  }
   paint();
 }
 
@@ -1253,7 +1286,13 @@ function detail(i) {
     },
     "pet-agent",
   );
-  action(tools, "Outfit", () => closet(a), "edit-outfit");
+  action(
+    tools,
+    "Outfit",
+    () => closet(agents.find((b) => b.id === a.id) || a),
+    "edit-outfit",
+  );
+  const outfitInfo = append("small", "");
   const deskInfo = append("p", "");
   const team = append("div", "");
   const managed = a.managed && !a.closed && (!live || live.local);
@@ -1349,6 +1388,21 @@ function detail(i) {
         past.hidden = false;
       }
     }
+    const wearing = look(current);
+    outfitInfo.textContent = [
+      followsAgent(current)
+        ? current.look
+          ? "Agent’s pick"
+          : "Default outfit"
+        : "Your pick",
+      wearing.outfit === "Original"
+        ? "Original"
+        : wearing.color + " " + wearing.outfit,
+      wearing.hat,
+      wearing.accessory,
+    ]
+      .filter((part) => part !== "None")
+      .join(" · ");
     const style = styleFor(current);
     deskInfo.hidden = current.parentId != null;
     deskInfo.textContent = [

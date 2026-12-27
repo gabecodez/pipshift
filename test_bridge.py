@@ -39,6 +39,17 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual([n["text"] for n in notes], [str(i) for i in range(30, 0, -1)])
         self.assertEqual(bridge.agents["a"], self.agent)
 
+    def test_clothes_survive_updates_and_clear_when_the_manager_leaves(self):
+        self.update()
+        self.update(id="mini", parentId="a")
+        bridge.handle("POST", "/actions", dict(id="mini", action="outfit", hat="Crown"))
+        self.update(id="mini", parentId="a", progress=75)
+        for path in ("/roster", "/agents"):
+            self.assertEqual(bridge.handle("GET", path, {})[1]["agents"][1]["look"], {"hat": "Crown"})
+        bridge.handle("POST", "/leave", {"id": "a"})
+        self.update(id="mini")
+        self.assertNotIn("look", bridge.handle("GET", "/agents", {})[1]["agents"][0])
+
     def test_reply(self):
         rid = self.update(question="When?")[1]["requestId"]
         reply = dict(id="a", requestId=rid, answer="Today")

@@ -166,6 +166,7 @@ function tick() {
   const n = Math.floor(elapsed);
   if (n === offset) return;
   offset = n;
+  if (n % 28 !== 5 && n % 28 !== 15 && n % 6 && n % 55) return;
   const pip = agents[0];
   if (n % 28 === 5) {
     pip.talkingTo = 2;
@@ -211,7 +212,7 @@ function frame(ms) {
     elapsed += dt;
     if (!live) tick();
   }
-  draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
+  if (!modal.open) draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
 }
 requestAnimationFrame(frame);
 let drag = null;
@@ -304,18 +305,39 @@ function append(tag, msg, parent = section) {
 }
 function list(help) {
   panel(help ? "Inbox" : "Agents");
-  agents.forEach((a, i) => {
-    if (help && !a.question) return;
-    const row = append("button", "");
-    row.className = "row";
-    append("i", "", row).dataset.state = a.state;
-    append("span", a.name + " · " + (help ? a.question : a.state), row);
-    append("small", help ? "Reply ›" : a.progress + "%", row);
-    row.onclick = () => detail(i);
-  });
-  if (!section.querySelector(".row"))
-    append("p", help ? "All caught up!" : "Waiting for an agent to check in.");
-  refresh = () => list(help);
+  const rows = new Map();
+  const empty = append(
+    "p",
+    help ? "All caught up!" : "Waiting for an agent to check in.",
+  );
+  refresh = () => {
+    const visible = agents.filter((a) => !help || a.question);
+    empty.hidden = visible.length > 0;
+    for (const [id, row] of rows) {
+      if (!visible.some((a) => a.id === id)) {
+        row.remove();
+        rows.delete(id);
+      }
+    }
+    for (const a of visible) {
+      let row = rows.get(a.id);
+      if (!row) {
+        row = append("button", "");
+        row.className = "row";
+        row.innerHTML = "<i></i><span></span><small></small>";
+        row.onclick = () =>
+          detail(agents.findIndex((item) => item.id === a.id));
+        rows.set(a.id, row);
+      }
+      row.querySelector("i").dataset.state = a.state;
+      row.querySelector("span").textContent =
+        a.name + " · " + (help ? a.question : a.state);
+      row.querySelector("small").textContent = help
+        ? "Reply ›"
+        : a.progress + "%";
+    }
+  };
+  refresh();
 }
 $("#agents").onclick = () => list(false);
 $("#inbox").onclick = () => list(true);

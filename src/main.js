@@ -1117,6 +1117,11 @@ function studioForm(a) {
 $("#create").onclick = () => {
   panel("Start a harness");
   if (live && !live.local) {
+    if (PIPSHIFT_MOBILE) {
+      append("p", "Start new agents on your computer. To send a message here, choose an agent with a connected inbox.");
+      action(section, "View agents", () => list(false));
+      return;
+    }
     append("p", "Create agents from your local office.");
     const open = append("a", "Open local office ↗");
     open.href = "http://127.0.0.1:8765/";
@@ -1588,6 +1593,7 @@ async function poll(link) {
   sync();
 }
 setInterval(() => {
+  if (PIPSHIFT_MOBILE && document.hidden) return;
   if (live && !live.pending) poll(live);
 }, 2500);
 $("#connect").onclick = () => {
@@ -1615,6 +1621,15 @@ $("#connect").onclick = () => {
   );
   const form = $("form"),
     submit = $("form button");
+  if (PIPSHIFT_MOBILE) {
+    $("section p").textContent =
+      "Enter the HTTPS address of a trusted Pipshift bridge. Your token stays in memory until you disconnect or close the app.";
+    form.elements[0].value = "";
+    form.elements[0].placeholder = "https://office.example.com";
+    form.elements[0].autocapitalize = "none";
+    form.elements[0].spellcheck = false;
+    $("section a").href = "https://github.com/gabecodez/pipshift#mobile-preview";
+  }
   form.onsubmit = async (e) => {
     e.preventDefault();
     submit.disabled = true;
@@ -1625,8 +1640,11 @@ $("#connect").onclick = () => {
         status: "Live office",
         seq: 0,
       };
+      if (PIPSHIFT_MOBILE && !link.url.startsWith("https://"))
+        throw new Error("Use an HTTPS bridge on your network.");
       const next = await api(link, "agents");
       if (!form.isConnected || !modal.open) return;
+      if (PIPSHIFT_MOBILE) form.reset();
       modal.close();
       live = link;
       logs = [];

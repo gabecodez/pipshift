@@ -1,0 +1,8 @@
+{
+  "appId": "dev.gabecodez.pipshift",
+  "appName": "Pipshift",
+  "webDir": "www",
+  "backgroundColor": "#ffffff",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}

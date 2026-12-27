@@ -7,6 +7,7 @@ const check = process.argv.includes("--check");
 const outfile = "docs/club.js";
 const result = await build({
   entryPoints: ["src/main.js"],
+  define: { PIPSHIFT_MOBILE: "false" },
   bundle: true,
   minify: true,
   legalComments: "inline",

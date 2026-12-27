@@ -68,6 +68,14 @@ Use **Office → Demo office** to explore with a simulated crew, **Office → Lo
 
 Quitting the window that started the bridge ends its local server and clears in-memory chats and notes. Minimize that window to keep them running. For integrations that need a private bridge token, start the CLI bridge first and then open the app.
 
+### Mobile preview
+
+Android and iOS apps are in development. [Build a preview from source](mobile/README.md) to explore the office offline with a demo team. There are no store releases yet.
+
+To view live agents, tap **Demo office**, then enter the HTTPS URL of a trusted, compatible bridge and its token. The app can display sessions, answer help requests and message agents with inboxes enabled. It keeps the token in memory for that connection. Start real agents on your computer. The phone cannot scan your computer or run its command-line tools.
+
+The included Python server listens on computer loopback. A phone needs a separate, reachable HTTPS adapter implementing the [bridge API](#http-and-cloud-integration). The default desktop app alone does not provide that endpoint. Keep the loopback service private.
+
 ### Web and command line
 
 The [public web office](https://gabecodez.github.io/pipshift/office.html) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.

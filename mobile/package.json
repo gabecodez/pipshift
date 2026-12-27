@@ -1,0 +1,21 @@
+{
+  "name": "pipshift-mobile",
+  "version": "0.4.0",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "web": "node prepare.mjs web",
+    "android": "node prepare.mjs android",
+    "ios": "node prepare.mjs ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "sharp": "0.34.5"
+  }
+}

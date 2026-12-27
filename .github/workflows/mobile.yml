@@ -1,0 +1,79 @@
+name: Mobile previews
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Prepare iOS project
+        run: |
+          npm ci
+          npm ci --prefix mobile
+          npm run ios --prefix mobile
+      - name: Build simulator and unsigned device apps
+        run: |
+          set -euo pipefail
+          project=mobile/ios/App/App.xcodeproj
+          for sdk in iphonesimulator iphoneos; do
+            xcodebuild -quiet -project "$project" -scheme App -configuration Release \
+              -sdk "$sdk" -derivedDataPath "$PWD/build/ios" CODE_SIGNING_ALLOWED=NO build
+            app="build/ios/Build/Products/Release-$sdk/App.app"
+            test -s "$app/public/club.js"
+            test -s "$app/public/index.html"
+            ditto -c -k --keepParent "$app" "Pipshift-$sdk.zip"
+          done
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Pipshift-iOS-preview
+          path: Pipshift-*.zip
+          retention-days: 7
+      - name: Launch the iPhone simulator
+        run: |
+          set -euo pipefail
+          phone=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" build/ios/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl launch "$phone" dev.gabecodez.pipshift
+          sleep 18
+          xcrun simctl io "$phone" screenshot iphone.png
+      - uses: actions/upload-artifact@v6
+        with:
+          name: iPhone-preview
+          path: iphone.png
+          retention-days: 7
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build Android preview
+        run: |
+          npm ci
+          npm ci --prefix mobile
+          npm run android --prefix mobile
+          cd mobile/android
+          ./gradlew --no-daemon assembleDebug bundleRelease
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Pipshift-Android-preview
+          retention-days: 7
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/android/app/build/outputs/bundle/release/*.aab

@@ -26,6 +26,7 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
     <link rel="stylesheet" href="launch.css" />
+    <script src="preview.js" defer></script>
   </head>
   <body>
     <header>
@@ -55,16 +56,24 @@
           </div>
           <small>Simulated team · No sign-in needed for the demo</small>
         </div>
-        <a
-          class="scene"
-          href="office.html"
-          aria-label="Enter the interactive Pipshift demo"
-          ><img
+        <div class="scene">
+          <img
             src="office.png"
             width="1140"
             height="840"
             alt="A pixel office with miniature robots working, asking questions and huddling around desks."
-        /></a>
+          />
+          <a
+            href="office.html"
+            aria-label="Enter the interactive Pipshift demo"
+          ></a>
+          <button
+            type="button"
+            hidden
+            title="Pause animation"
+            aria-label="Pause animation"
+          ></button>
+        </div>
       </section>
       <div class="strip">
         <section class="features" aria-label="How it works">

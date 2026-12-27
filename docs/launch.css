@@ -127,8 +127,66 @@ b {
   height: auto;
   display: block;
 }
-.scene:hover {
-  transform: translateY(-3px);
+.scene {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+}
+.scene iframe,
+.scene a {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.scene iframe {
+  pointer-events: none;
+  opacity: 0;
+}
+.scene.playing iframe {
+  opacity: 1;
+}
+.scene.playing img {
+  visibility: hidden;
+}
+.scene button {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  background: var(--cream);
+  box-shadow:
+    2px 0,
+    -2px 0,
+    0 -2px,
+    0 4px;
+  color: var(--ink);
+}
+.scene button:hover {
+  background: var(--mint);
+}
+.scene button:before {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 13px;
+  border-inline: 4px solid;
+  margin: auto;
+}
+.scene button.paused:before {
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+  border-right: none;
+  border-left: 12px solid;
+  margin-left: 13px;
+}
+.scene :focus-visible {
+  outline: 3px dashed #7152be;
+  outline-offset: 5px;
 }
 .label {
   font: 17px var(--pix);

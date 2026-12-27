@@ -8,6 +8,8 @@
 
 ## Explore the office
 
+The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
+
 The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
 The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.

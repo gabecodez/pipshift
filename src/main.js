@@ -1,6 +1,7 @@
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
-import { draw, hit, reset, resize, leave } from "./world";
+import { showcase } from "./showcase.mjs";
+import { draw, hit, reset, resize, leave, preview } from "./world";
 const $ = (s) => document.querySelector(s),
   canvas = $("#world"),
   modal = $("dialog"),
@@ -181,6 +182,11 @@ function tick() {
   const n = Math.floor(elapsed);
   if (n === offset) return;
   offset = n;
+  if (preview) {
+    showcase(agents, n);
+    sync();
+    return;
+  }
   decide(n);
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
@@ -245,9 +251,36 @@ function tick() {
   refresh?.();
 }
 let last = 0;
+let previewReady = false;
+function signalPreview(message) {
+  parent.postMessage(
+    message,
+    location.origin === "null" ? "*" : location.origin,
+  );
+}
+if (preview) {
+  document.body.classList.add("preview");
+  window.addEventListener("message", (event) => {
+    if (event.source !== parent || typeof event.data?.playOffice !== "boolean")
+      return;
+    paused = !event.data.playOffice;
+    document.body.classList.toggle("still", paused);
+  });
+  // A viewport resize clears WebGL, even if the visitor paused the preview.
+  window.addEventListener("resize", () => {
+    if (paused) draw(agents, elapsed, 0, labels, reduce);
+  });
+  canvas.addEventListener("webglcontextlost", () =>
+    signalPreview("office-lost"),
+  );
+  canvas.addEventListener("webglcontextrestored", () => {
+    previewReady = false;
+  });
+}
 function frame(ms) {
   requestAnimationFrame(frame);
-  if (ms - last < 33) return;
+  if (preview && previewReady && paused) return;
+  if (ms - last < (preview ? 49 : 33)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
   last = ms;
   if (!paused) {
@@ -255,6 +288,10 @@ function frame(ms) {
     if (!live) tick();
   }
   if (!modal.open) draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
+  if (preview && !previewReady) {
+    previewReady = true;
+    signalPreview("office-ready");
+  }
 }
 requestAnimationFrame(frame);
 let drag = null;
@@ -909,7 +946,7 @@ $("#connect").onclick = () => {
   };
 };
 
-if (location.origin === "http://127.0.0.1:8765") {
+if (!preview && location.origin === "http://127.0.0.1:8765") {
   live = { local: true, url: location.origin, status: "Local office", seq: 0 };
   agents = [];
   logs = [];

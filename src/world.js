@@ -2,6 +2,8 @@ import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage, typeBubble } from "./bubbles.mjs";
 import * as T from "three";
 const canvas = document.querySelector("#world");
+export const preview =
+  window.parent !== window && location.search === "?preview";
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false });
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
@@ -20,7 +22,8 @@ Object.assign(sun.shadow.camera, {
   near: 0.5,
   far: 42,
 });
-sun.shadow.mapSize.set(2048, 2048);
+const shadowSize = preview ? 1024 : 2048;
+sun.shadow.mapSize.set(shadowSize, shadowSize);
 sun.shadow.normalBias = 0.018;
 sun.shadow.bias = -0.00025;
 scene.add(sun);
@@ -324,6 +327,9 @@ const seats = [
 ];
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
+const swivels = [];
+const chairX = 0.75,
+  chairZ = 0.41;
 function terminal(pc, i) {
   // Tiny fictional console. Nothing on the screen is executed or read from a shell.
   const screen = document.createElement("canvas");
@@ -540,7 +546,8 @@ function desk(x, z, i, owner = room) {
         0.097,
       );
   mug(p, -1.68, 1.25, 0.8, cup);
-  const chair = group(p, 0.84, 0, 0.39);
+  // Share the robot's pivot without inheriting the desk's horizontal scale.
+  const chair = group(owner, x + chairX, 0, z + chairZ);
   for (let j = 0; j < 5; j++) {
     const leg = group(chair);
     leg.rotation.y = j * 1.26;
@@ -548,13 +555,21 @@ function desk(x, z, i, owner = room) {
     orb(leg, ink, 0, 0.12, 0.57, 0.12, 0.12);
   }
   cyl(chair, ink, 0, 0.45, 0, 0.12, 0.57);
-  soft(chair, c, 0, 0.78, 0, 1.37, 0.31, 1.18);
-  soft(chair, c, 0.55, 1.37, -0.23, 0.32, 1.29, 1.2, 0.15).rotation.y = 0.48;
+  const swivel = group(chair);
+  swivels[i] = swivel;
+  swivel.rotation.y = 0.52;
+  soft(swivel, c, 0, 0.78, 0, 1.31, 0.31, 1.18);
+  soft(swivel, c, 0, 1.36, -0.56, 1.22, 1.27, 0.3, 0.14);
+  // The seat and back move. Only the wheeled base belongs in the baked shadow.
+  swivel.traverse((part) => {
+    part.userData.personal = true;
+    part.castShadow = false;
+  });
 }
 import palettes from "./harnesses.json";
 function pet(i) {
   const [x, z] = seats[i],
-    p = group(scene, x + 0.75, 0, z + 0.41),
+    p = group(scene, x + chairX, 0, z + chairZ),
     body = group(p),
     head = group(body, 0, 2.06, 0);
   // The housing is 80% of the original character head dimensions.
@@ -949,18 +964,19 @@ export function resize(factor = 1, x = 0, y = 0) {
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
-  const scale =
-    Math.max(
-      (19.95 + extraRows * 3.54) / w,
-      (14.65 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
-    ) / zoom;
+  const scale = preview
+    ? Math.max(20.1 / w, 14.8 / h)
+    : Math.max(
+        (19.95 + extraRows * 3.54) / w,
+        (14.65 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
+      ) / zoom;
   const mid = extraRows * 2.95,
     dist = 1 + extraRows * 0.4;
   camera.far = 100 * dist;
   camera.position.set(12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(0, 0, mid);
   const u = -dx * scale,
-    v = 1.15 + dy * scale;
+    v = preview ? 1.71 : 1.15 + dy * scale;
   Object.assign(camera, {
     left: u - (w * scale) / 2,
     right: u + (w * scale) / 2,
@@ -1157,6 +1173,7 @@ export function draw(all, t, dt, labels, reduce) {
         reduce,
       );
     }
+    if (!visits.has(i)) swivels[i].rotation.y = p.rotation.y;
     body.position.y =
       (visits.has(i) ? -0.57 : 0) +
       (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));

@@ -1,0 +1,43 @@
+// Reuse the office's walking, typing, social and break animations on the homepage.
+// Script just the demo events so even a short visit includes a conversation.
+export function showcase(agents, seconds) {
+  const [orca, open, pi, claude] = agents;
+  const t = seconds % 40;
+  for (const worker of [orca, open, pi, claude]) {
+    worker.state = "working";
+    worker.output = worker.summary = worker.question = "";
+    delete worker.talkingTo;
+    delete worker.meeting;
+    delete worker.outing;
+  }
+  if (t < 4) {
+    pi.state = "thinking";
+    pi.summary = "What ships first?";
+    open.state = "help";
+    open.question = "Sunrise or starry sky?";
+  }
+  if (t >= 1 && t < 9) {
+    orca.talkingTo = pi.id;
+    if (t >= 4 && t < 6) orca.output = "Ready to ship?";
+    if (t >= 6) pi.output = "One last test!";
+  }
+  if (t >= 5 && t < 15)
+    open.outing = { kind: "snack", id: "snack-" + Math.floor(seconds / 40) };
+  if (t >= 10 && t < 14) {
+    claude.state = "thinking";
+    claude.summary = "Try mobile too…";
+  }
+  if (t >= 15 && t < 18) claude.output = "Tests passed!";
+  if (t >= 18 && t < 27) {
+    for (const a of [orca, pi, claude]) a.meeting = "review";
+    if (t >= 21 && t < 24) pi.output = "All set?";
+    if (t >= 24) claude.output = "Let's ship!";
+  }
+  if (t >= 24 && t < 35)
+    open.outing = { kind: "water", id: "water-" + Math.floor(seconds / 40) };
+  if (t >= 30 && t < 33) orca.output = "It's live!";
+  if (t >= 32 && t < 38) {
+    claude.talkingTo = pi.id;
+    if (t >= 35) claude.output = "Nice work!";
+  }
+}

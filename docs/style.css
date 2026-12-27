@@ -929,3 +929,23 @@ dialog summary {
     display: none;
   }
 }
+
+/* The homepage frames the room tightly and links to the interactive office. */
+.preview :is(header, nav, aside, .tag, #toast, #empty) {
+  display: none;
+}
+.preview main button.bubble {
+  font-size: clamp(10px, 2.05vw, 14px);
+  max-width: 32vw;
+  min-width: 0;
+}
+.preview main button.bubble.thinking {
+  min-width: 22vw;
+}
+.preview main button.bubble.help {
+  gap: 4px;
+}
+.preview main button.bubble.help:before {
+  font-size: 11px;
+  width: 14px;
+}

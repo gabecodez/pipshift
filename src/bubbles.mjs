@@ -1,23 +1,78 @@
+const segmenter =
+  typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+
+// Only animate the two-line preview. Keep the whole message available for inspection.
+function dialogue(snapshot, text, type, now, previous) {
+  const extending = previous?.type === type && text.startsWith(previous.text);
+  const start = extending ? visibleLength(previous, now) : 0;
+  const tail = text.slice(start);
+  const glyphs = segmenter ? segmenter.segment(tail) : tail;
+  const steps = [];
+  let at = now,
+    end = start;
+  for (const part of glyphs) {
+    const glyph = part.segment ?? part;
+    end += glyph.length;
+    steps.push({ at, end });
+    if (steps.length === 64) break;
+    at += type === "thinking" ? 0.058 : 0.044;
+    if (/[.!?…。！？]/u.test(glyph)) at += 0.15;
+    else if (/[,;:，]/u.test(glyph)) at += 0.08;
+  }
+  return {
+    ...snapshot,
+    text,
+    type,
+    steps,
+    until: type === "help" ? Infinity : Math.max(now + 4, at + 2.5),
+  };
+}
+
+export function visibleLength(message, now, reduce = false) {
+  const { steps, text } = message;
+  if (reduce || now >= steps[steps.length - 1].at) return text.length;
+  let end = 0;
+  for (const step of steps) {
+    if (step.at > now) break;
+    end = step.end;
+  }
+  return end;
+}
+
+export function typeBubble(bubble, message, now, reduce) {
+  const end = visibleLength(message, now, reduce);
+  const span = bubble.firstChild;
+  if (span.firstChild.length === end) return;
+  span.firstChild.data = message.text.slice(0, end);
+  span.lastChild.textContent = message.text.slice(end);
+}
+
 // Snapshots repeat on every poll. Only newly supplied text starts a bubble.
 export function updateMessage(previous, agent, now) {
   const output = agent.output?.trim() || "";
   const summary = agent.summary?.trim() || "";
   const question = agent.question?.trim() || "";
   const snapshot = { output, summary };
-  if (question)
-    return { ...snapshot, text: question, type: "help", until: Infinity };
+  if (question) {
+    if (previous?.type === "help" && previous.text === question)
+      return { ...previous, ...snapshot };
+    return dialogue(snapshot, question, "help", now, previous);
+  }
   if (agent.state === "idle" || agent.state === "done") return snapshot;
 
   const thought = summary && summary !== previous?.summary;
   const speech = output && output !== previous?.output;
   if (thought || speech) {
     const useSummary = thought && (!speech || agent.state === "thinking");
-    return {
-      ...snapshot,
-      text: useSummary ? summary : output,
-      type: useSummary ? "thinking" : "speech",
-      until: now + 4,
-    };
+    return dialogue(
+      snapshot,
+      useSummary ? summary : output,
+      useSummary ? "thinking" : "speech",
+      now,
+      previous,
+    );
   }
   if (previous?.type === "help" || !previous?.text) return snapshot;
   const current = previous.type === "thinking" ? summary : output;

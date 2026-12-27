@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { updateMessage, showMessage } from "./src/bubbles.mjs";
+import { updateMessage, showMessage, visibleLength } from "./src/bubbles.mjs";
 
 test("a task, activity, or empty text does not create a bubble", () => {
   for (const state of ["thinking", "working", "idle", "done"]) {
@@ -55,4 +55,34 @@ test("breaks are silent and unanswered requests remain actionable", () => {
     showMessage(updateMessage(ask, { output: "Hello" }, 51), 51, false),
     false,
   );
+});
+
+test("speech types faster than thought, pauses at punctuation and respects reduced motion", () => {
+  const line = "A,B.";
+  const say = updateMessage(null, { output: line }, 1);
+  const think = updateMessage(null, { summary: line }, 1);
+  assert.equal(visibleLength(say, 1.05), 2);
+  assert.equal(visibleLength(think, 1.05), 1);
+  assert.equal(visibleLength(say, 1.14), 2);
+  assert.equal(visibleLength(say, 1.18), 3);
+  assert.equal(visibleLength(think, 1, true), line.length);
+});
+
+test("polling preserves help text timing and streaming continues after visible letters", () => {
+  const question = { question: "Ready yet?" };
+  const help = updateMessage(null, question, 0);
+  const repeat = updateMessage(help, question, 0.2);
+  assert.equal(visibleLength(repeat, 0.2), 5);
+  const first = updateMessage(null, { output: "Hello" }, 0);
+  const stream = updateMessage(first, { output: "Hello world!" }, 0.1);
+  assert(visibleLength(stream, 0.1) >= visibleLength(first, 0.1));
+  assert(visibleLength(stream, 0.1) < stream.text.length);
+});
+
+test("emoji and combining accents stay intact and long previews leave time to read", () => {
+  const msg = updateMessage(null, { summary: "👩🏽‍💻é" + "x".repeat(4000) }, 1);
+  assert.equal(msg.text.slice(0, visibleLength(msg, 1)), "👩🏽‍💻");
+  assert.equal(msg.text.slice(0, visibleLength(msg, 1.06)), "👩🏽‍💻é");
+  assert.equal(visibleLength(msg, msg.until - 2.5), msg.text.length);
+  assert(msg.until < 8);
 });

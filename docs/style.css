@@ -815,3 +815,19 @@ main button.bubble.thinking:after {
     bottom: -19px;
   }
 }
+
+/* Reserve the complete line and draw a pixel cursor over the next letter. */
+.bubble em {
+  font-style: normal;
+  visibility: hidden;
+}
+.bubble em:not(:empty)::before {
+  content: "";
+  position: absolute;
+  visibility: visible;
+  width: 0.38em;
+  height: 0.68em;
+  margin-top: 0.2em;
+  background: currentColor;
+  pointer-events: none;
+}

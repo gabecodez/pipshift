@@ -1,5 +1,5 @@
 import { colors as deskColors, styleFor } from "./choices.mjs";
-import { showMessage } from "./bubbles.mjs";
+import { showMessage, typeBubble } from "./bubbles.mjs";
 import * as T from "three";
 const canvas = document.querySelector("#world");
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false });
@@ -1215,6 +1215,7 @@ export function draw(all, t, dt, labels, reduce) {
     if (!visible && !bubble.hidden && bubble.matches(":hover")) {
       tag.classList.remove("reveal");
     }
+    if (visible) typeBubble(bubble, message, t, reduce);
     bubble.hidden = !visible;
     position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
     const tail =

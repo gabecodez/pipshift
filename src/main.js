@@ -101,7 +101,12 @@ function sync() {
       bubble.dataset.type = message.type || "";
       bubble.title = line;
       bubble.replaceChildren();
-      if (line) append("span", line, bubble);
+      if (line) {
+        // An invisible suffix reserves the final line breaks while letters appear.
+        const span = append("span", line, bubble);
+        span.setAttribute("aria-hidden", "true");
+        append("em", "", span);
+      }
     }
     bubble.setAttribute(
       "aria-label",

@@ -45,3 +45,9 @@ test("the header has two destinations beside the brand and each demo has its own
     assert.ok(section.includes(marker));
   }
 });
+
+test("the install command follows the download button outside the navbar", () => {
+  const pitch = home.split('<div class="pitch">')[1].split('<div class="scene">')[0];
+  assert.match(pitch, /primary-download[\s\S]*class="install"[\s\S]*data-copy/);
+  assert.ok(!home.split("</header>")[0].includes('class="install"'));
+});

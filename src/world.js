@@ -1,3 +1,4 @@
+import { cushion, backrest, sit } from "./chair.mjs";
 import {
   OfficeTraffic,
   layout,
@@ -926,8 +927,8 @@ function desk(x, z, i, owner = room) {
   const swivel = group(chair);
   swivels[i] = swivel;
   swivel.rotation.y = 0.52;
-  soft(swivel, c, 0, 0.78, 0, 1.31, 0.31, 1.18);
-  soft(swivel, c, 0, 1.36, -0.56, 1.22, 1.27, 0.3, 0.14);
+  for (const { y, z, width, height, depth } of [cushion, backrest])
+    soft(swivel, c, 0, y, z, width, height, depth, Math.min(0.12, depth / 2));
   // The seat and back move. Only the wheeled base belongs in the baked shadow.
   swivel.traverse((part) => {
     part.userData.personal = true;
@@ -971,7 +972,7 @@ function wardrobe(body, head, styles) {
         soft(g, fabric, k * 0.52, 1.32, 0, 0.22, 0.39, 0.7);
     }
     if (name === "Hoodie") {
-      soft(g, fabric, 0, 1.55, -0.48, 1.25, 0.57, 0.58, 0.18);
+      soft(g, fabric, 0, 1.55, -0.43, 1.25, 0.57, 0.4, 0.15);
       soft(g, paper, 0, 1.04, 0.51, 0.64, 0.21, 0.055, 0.03);
       for (const k of [-1, 1])
         box(g, paper, k * 0.14, 1.4, 0.52, 0.055, 0.3, 0.04);
@@ -1356,18 +1357,15 @@ function place(worker, actor, dt, reduce) {
   worker.p.position.copy(actor.position);
   if (actor.angle != null) face(worker.p, actor.angle, dt, reduce);
 }
-// Step up onto the cushion and rotate the back out of the walking path.
-function seatLift(actor) {
-  const { position, home, from } = actor;
-  const distance = Math.min(
-    actor.staged ? Infinity : position.distanceTo(home),
-    from ? position.distanceTo(from) : Infinity,
-  );
-  // A tiny hop keeps both shoes above the edge of the seat.
-  return Math.max(
-    0,
-    Math.min(1.92, (1.76 - distance) * 2.92, 1 + distance * 3),
-  );
+// The seat may belong to the previous roster slot during a move or exit.
+function seatWorker(worker, actor, index) {
+  sit(worker, actor);
+  if (actor.scale !== 1) return;
+  const home = actor.from ?? actor.home;
+  if (!actor.position.equals(home)) return;
+  const i =
+    pets[index]?.home === home ? index : pets.findIndex((w) => w.home === home);
+  if (i >= 0) swivels[i].rotation.y = worker.p.rotation.y;
 }
 function cheerPose(worker, age, clap, t, mini = false) {
   const { p, body, head, hands, feet, eyes } = worker;
@@ -1463,9 +1461,8 @@ function exits(t, dt, reduce) {
     place(d, a, dt, reduce);
     d.active = a.visible;
     if (!d.active) continue;
-    const lift = a.scale === 1 ? seatLift(a) : 0;
     const stride = a.angle == null ? 0 : Math.sin(t * 14);
-    d.body.position.y = -0.57 * (1 - lift) + 0.12 * Math.abs(stride);
+    d.body.position.y = -0.57 + 0.12 * Math.abs(stride);
     // Look back and wave goodbye on the way through the doorway.
     const goodbye =
       a.leg === "out" && a.position.x > (a.home.z < 0 ? 9.4 : 4.95);
@@ -1477,9 +1474,10 @@ function exits(t, dt, reduce) {
     );
     if (!goodbye) d.hands[0].position.x = -0.46;
     d.feet.forEach((f, i) => {
-      f.position.y = 0.2 + lift * 0.5;
+      f.position.y = 0.2;
       f.position.z = 0.26 * stride * (i ? 1 : -1);
     });
+    seatWorker(d, a);
   }
 }
 let outing = null;
@@ -1814,6 +1812,7 @@ export function draw(all, t, dt, labels, reduce) {
       needed = Math.max(needed, 4 + 2 * Math.ceil((z - floorEnd) / pitch));
   }
   fitOffice(needed);
+  for (const swivel of swivels) swivel.rotation.y = 0;
   exits(t, dt, reduce);
   const arriving = new Set();
   visits.clear();
@@ -1832,10 +1831,6 @@ export function draw(all, t, dt, labels, reduce) {
       arrivals.set(a.id, true);
     } else arrivals.delete(a.id);
     if (actor.visit) visits.set(i, actor.visit);
-  }
-  for (const i of pets.keys()) {
-    const a = agents[i];
-    if (!a || arriving.has(i) || visits.has(i)) swivels[i].rotation.y = 0;
   }
   const talking = drawMinis(all, slots, t, dt, reduce);
   terminals.forEach((fn, i) => {
@@ -1976,12 +1971,8 @@ export function draw(all, t, dt, labels, reduce) {
         reduce,
       );
     }
-    const lift = away ? seatLift(actor) : 1;
-    if (!away) swivels[i].rotation.y = p.rotation.y;
-    else if (lift > 0) swivels[i].rotation.y = 0;
     body.position.y =
-      -0.57 * (1 - lift) +
-      (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
+      -0.57 + (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
     head.rotation.x =
       other !== undefined
@@ -1997,7 +1988,7 @@ export function draw(all, t, dt, labels, reduce) {
       eyes[j].scale.y = sleeping || s % 4.1 > 3.95 ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
-        0.206 + lift * 0.489 + (walk ? Math.max(0, k * beat) * 0.15 : 0),
+        0.206 + (walk ? Math.max(0, k * beat) * 0.15 : 0),
         walk ? k * beat * 0.25 : 0.3,
       );
       hands[j].position.set(
@@ -2042,6 +2033,7 @@ export function draw(all, t, dt, labels, reduce) {
         (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
+    seatWorker(pets[i], actor, i);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
     snore(pets[i], sleeping, s, reduce);

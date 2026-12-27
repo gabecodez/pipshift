@@ -1,3 +1,4 @@
+import { chairDistance } from "./chair.mjs";
 import { Vector3 } from "three";
 
 // World units. Each row has a chair approach, two meeting ranks and a
@@ -203,6 +204,7 @@ export class OfficeTraffic {
         path = visit.path;
         leg = "visit";
       } else return;
+      const wasStaged = a.staged;
       if (!traffic.start(a, path, a.scale)) {
         // A roster reorder can swap two occupied chairs. Step into the
         // unused end of the aisle to free a chair and break the cycle.
@@ -222,11 +224,20 @@ export class OfficeTraffic {
       a.position.copy(path[0]);
       if (leg === "visit") a.visit = visit;
       if (leg === "move") {
-        a.from = a.home;
+        a.from = wasStaged ? null : a.home;
         a.home = home;
       }
     }
-    a.angle = traffic.advance(a, a.position, dt * (a.exiting ? 5.6 : 5.35));
+    // Keep the route reserved while the seated robot swivels to face the aisle.
+    if (a.seatYaw && chairDistance(a) === 0) {
+      const angle = Math.abs(a.seatYaw);
+      a.seatYaw =
+        angle <= 9 * dt ? 0 : a.seatYaw - Math.sign(a.seatYaw) * 9 * dt;
+      return;
+    }
+    // Slow down for the turn and hop at either end of a desk transfer.
+    const speed = chairDistance(a) < 1.85 ? 3.3 : a.exiting ? 5.6 : 5.35;
+    a.angle = traffic.advance(a, a.position, dt * speed);
     if (!traffic.moving(a)) {
       if (a.leg === "out") {
         traffic.remove(a);

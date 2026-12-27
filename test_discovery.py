@@ -33,6 +33,30 @@ class Readers(unittest.TestCase):
         item = discovery.transcript("Claude Code", self.file,self.now)[1]
         self.assertEqual("shown",item["output"])
 
+    def test_skip_only_orca_managed_processes(self):
+        for pid, exe, parent in [(10, "orca-provider-exec", 1), (11, "codex", 10),
+                                 (12, "orca-terminal-host", 1), (13, "codex", 12)]:
+            folder = self.root / str(pid)
+            folder.mkdir()
+            (folder / "exe").symlink_to("/bin/" + exe)
+            (folder / "status").write_text(f"Name:\t{exe}\nPPid:\t{parent}\n")
+        rows = list(discovery.processes(self.root, self.now))
+        self.assertTrue(discovery.orca_provider_child(self.root / "11"))
+        self.assertFalse(discovery.orca_provider_child(self.root / "13"))
+        expected = discovery.snapshot("Codex", "process-presence", self.now, "idle", "")[1]
+        self.assertEqual([item["id"] for _,item in rows], [expected["id"]])
+
+    def test_group_cli_and_helpers_without_combining_real_sessions(self):
+        for pid in ("20", "21"):
+            folder = self.root / pid
+            folder.mkdir()
+            (folder / "exe").symlink_to("/bin/opencode")
+        rows = list(discovery.processes(self.root, self.now))
+        self.assertEqual(1, len(rows))
+        self.assertTrue(rows[0][1]["presenceOnly"])
+        (self.root / "20" / "exe").unlink()
+        self.assertEqual(rows, list(discovery.processes(self.root, self.now)))
+
     def test_codex(self):
         self.write({"payload":{"originator":"codex-tui","id":"test","parent_thread_id":"parent"}},
                    {"type":"event_msg","payload":{"type":"agent_message","message":"visible"}},

@@ -272,19 +272,38 @@ def files(home, now):
             continue
 
 
+def orca_provider_child(path):
+    # Orca already supplies this worker's activity through the session journal.
+    # Check only the direct launcher so a CLI in an Orca terminal stays visible.
+    try:
+        for line in (path / "status").read_text().splitlines():
+            if line.startswith("PPid:"):
+                parent = line.split(":", 1)[1].strip()
+                return (path.parent / parent / "exe").readlink().name == "orca-provider-exec"
+    except (OSError, UnicodeError):
+        pass
+    return False
+
+
 def processes(proc, now):
     # Optional Linux fallback. Read executable names, never flags, environment or command text.
     registry=json.loads((Path(__file__).parent/"src/harnesses.json").read_text())
     aliases={exe:name for name,entry in registry.items() for exe in entry[3]}
+    reported = set()
     for path in proc.glob("[0-9]*"):
         try:
             if path.stat().st_uid != os.getuid():
                 continue
             exe=(path/"exe").readlink().name
-            if exe not in aliases:
+            if exe not in aliases or orca_provider_child(path):
                 continue
             name=aliases[exe]
-            row=snapshot(name,path.name,now,"idle","")
+            # A CLI, its server and its helpers may share an executable.
+            # Only a session record can establish distinct agents.
+            if name in reported:
+                continue
+            reported.add(name)
+            row=snapshot(name,"process-presence",now,"idle","")
             row[1].update(task="CLI running · session activity unavailable",presenceOnly=True)
             yield row
         except OSError:

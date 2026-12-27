@@ -598,6 +598,9 @@ function receive(next) {
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
   const gone = [];
   agents.forEach((a, i) => {
+    // A process placeholder becomes a detected session without walking out.
+    if (a.presenceOnly && next.some((b) => b.detected && b.harness === a.harness))
+      return;
     if (!next.some((b) => b.id === a.id)) {
       gone.push({ i, agent: a, mini: a.parentId != null });
       log(a.name + " left the office.");

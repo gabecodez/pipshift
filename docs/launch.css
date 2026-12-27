@@ -94,7 +94,27 @@ button:hover {
 }
 .repo {
   font-size: 18px;
-  padding: 8px 17px 11px;
+  padding: 8px 13px 11px;
+  gap: 9px;
+}
+.repo svg {
+  margin: 0;
+  width: 24px;
+  fill: currentColor;
+  stroke: none;
+}
+.stars:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-left: 2px solid #392e5540;
+  padding-left: 8px;
+}
+.stars svg {
+  width: 18px;
+  fill: #ffcf53;
+  stroke: currentColor;
+  stroke-width: 1;
 }
 .play {
   background: var(--mint);
@@ -210,7 +230,7 @@ h2 {
   margin: 0;
 }
 h1 {
-  font-size: clamp(41px, 5.05vw, 70px);
+  font-size: clamp(49px, 5.85vw, 83px);
   line-height: 0.98;
   letter-spacing: -0.035em;
   word-spacing: 0.045em;
@@ -375,12 +395,11 @@ footer > div {
   .pitch {
     text-align: center;
   }
-  .pitch .label,
   .actions {
     justify-content: center;
   }
   h1 {
-    font-size: clamp(37px, 10.5vw, 65px);
+    font-size: clamp(45px, 9vw, 65px);
     margin: 14px auto;
     width: 100%;
   }
@@ -612,12 +631,36 @@ footer > div {
     row-gap: 20px;
   }
 }
-@media (max-width: 580px) {
+@media (max-width: 600px) {
   .web-link {
     display: none;
   }
 }
+@media (max-width: 510px) {
+  .repo-name {
+    display: none;
+  }
+  .repo {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .stars:not([hidden]) {
+    gap: 3px;
+    padding-left: 5px;
+  }
+}
+@media (max-width: 430px) {
+  .brand {
+    font-size: 23px;
+  }
+  nav {
+    gap: 10px;
+  }
+}
 @media (max-width: 370px) {
+  nav > a[href="#setup"] {
+    display: none;
+  }
   #meet .actions {
     gap: 10px;
   }

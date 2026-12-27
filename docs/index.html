@@ -11,11 +11,11 @@
     <link rel="canonical" href="https://gabecodez.github.io/pipshift/" />
     <meta
       property="og:title"
-      content="Pipshift · A pixel office for your AI agents"
+      content="Pipshift · A harness for your harnesses"
     />
     <meta
       property="og:description"
-      content="Track coding sessions, read agent output and start chats in a browser or desktop window. Free and open source for Windows, macOS and Linux."
+      content="Track coding sessions, read agent output and start chats in a browser or desktop window. Available for Windows, macOS and Linux."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -25,8 +25,8 @@
     <meta property="og:url" content="https://gabecodez.github.io/pipshift/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="launch.css?v=4" />
-    <script src="preview.js?v=4" defer></script>
+    <link rel="stylesheet" href="launch.css?v=5" />
+    <script src="preview.js?v=5" defer></script>
   </head>
   <body>
     <header>
@@ -36,16 +36,34 @@
         >
         <a class="web-link" href="#web">Web setup</a>
         <a href="#setup">Download</a
-        ><a class="btn repo" href="https://github.com/gabecodez/pipshift"
-          >GitHub ↗</a
+        ><a
+          class="btn repo"
+          href="https://github.com/gabecodez/pipshift"
+          aria-label="Pipshift on GitHub"
         >
+          <svg class="github-mark" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill-rule="evenodd"
+              d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2z
+            M4 3h1v1h1v1h1V4h2v1h1V4h1V3h1v3h1v3h-1v1h-2v1H9v1h1v4H6v-2H4v-1H3v-1H2v-1h2v1h1v1h1v-1h1v-1H6v-1H4V9H3V6h1z"
+            />
+          </svg>
+          <span class="repo-name">GitHub</span>
+          <span class="stars" hidden>
+            <svg viewBox="0 0 13 13" aria-hidden="true">
+              <path
+                d="M6 1h1v2h1v2h4v1h-1v1h-1v1H9v2h1v2H9v-1H7v-1H6v1H4v1H3v-2h1V8H3V7H2V6H1V5h4V3h1Z"
+              />
+            </svg>
+            <span class="count"></span>
+          </span>
+        </a>
       </nav>
     </header>
     <main>
       <section class="hero">
         <div class="pitch">
-          <span class="label"><i></i> Open source · MIT</span>
-          <h1>A pixel office<br />for <em>AI agents</em></h1>
+          <h1>A harness <br />for your <br /><em>harnesses.</em></h1>
           <p>
             Follow local coding sessions and chat with OpenCode, Pi and Claude
             Code from your browser or desktop.
@@ -55,7 +73,6 @@
               ><b aria-hidden="true"></b>Try the demo</a
             ><a class="btn" href="#setup">Download</a>
           </div>
-          <small>Simulated demo · Windows, macOS, Linux</small>
         </div>
         <div class="scene">
           <img
@@ -174,8 +191,7 @@
             >
           </div>
           <small
-            >Pi’s demo replies are simulated. Voice needs a supported browser
-            and microphone permission.</small
+            >Voice needs a supported browser and microphone permission.</small
           >
         </div>
       </section>
@@ -325,7 +341,7 @@ python3 bridge.py serve --launch</code></pre>
     <footer>
       <div>
         <a href="https://github.com/gabecodez/pipshift/blob/main/LICENSE"
-          >MIT license</a
+          >License</a
         ><a href="https://github.com/gabecodez/pipshift#start-your-office"
           >Setup guide ↗</a
         ><a href="https://github.com/gabecodez/pipshift/issues">Feedback ↗</a>

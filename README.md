@@ -10,6 +10,8 @@
 
 The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
+[Meet Pi](https://gabecodez.github.io/pipshift/#meet) lets you pet Pi, browse four outfits and open the selected look in the demo wardrobe. **Talk to Pi** opens a simulated chat. The microphone stays off until you choose dictation or voice mode.
+
 The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
 When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.

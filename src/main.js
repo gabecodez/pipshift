@@ -4,7 +4,7 @@ import { Voice } from "./voice.mjs";
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
 import { completions } from "./lifecycle.mjs";
-import { showcase } from "./showcase.mjs";
+import { previewLooks, showcase } from "./showcase.mjs";
 import { draw, hit, reset, resize, leave, enter, preview } from "./world";
 const $ = (s) => document.querySelector(s),
   canvas = $("#world"),
@@ -284,6 +284,7 @@ function signalPreview(message) {
   );
 }
 if (preview) {
+  Object.assign(look(agents[2]), previewLooks.kitty);
   document.body.classList.add("preview");
   window.addEventListener("message", (event) => {
     if (event.source !== parent || typeof event.data?.playOffice !== "boolean")
@@ -989,9 +990,9 @@ $("#activity").onclick = () => {
     append("p", item.msg);
   });
 };
-function closet(a) {
+function closet(a, initialLook = look(a)) {
   panel("Wardrobe");
-  const draft = { ...look(a) };
+  const draft = { ...initialLook };
   let angle = 0.3;
   const stage = append("div", "");
   stage.className = "fitting";
@@ -1472,4 +1473,11 @@ if (!preview && location.origin === "http://127.0.0.1:8765") {
   logs = [];
   sync();
   poll(live);
+} else if (!preview) {
+  // Landing-page links only open panels in the simulated office.
+  const pi = agents.find((a) => a.name === "Pi");
+  const style = location.hash.match(/^#wardrobe-(.+)$/)?.[1];
+  if (location.hash === "#talk") chat(pi.id);
+  else if (style && Object.hasOwn(previewLooks, style))
+    closet(pi, previewLooks[style]);
 }

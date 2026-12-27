@@ -400,3 +400,214 @@ footer > div {
     padding-inline: 8px;
   }
 }
+
+/* Pi's fitting room */
+#meet {
+  width: min(90%, 1060px);
+  margin: auto;
+  padding: 84px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 52fr);
+  align-items: center;
+  gap: 8%;
+}
+#meet h2 {
+  margin-top: 12px;
+  font-size: clamp(38px, 4vw, 58px);
+}
+#meet small {
+  display: block;
+  max-width: 52ch;
+}
+#meet .btn svg {
+  width: 24px;
+  margin: 0;
+}
+#meet .label i {
+  background: #ff9cb0;
+}
+#setup {
+  border-top: 3px solid;
+}
+.toy {
+  background: var(--cream);
+  box-shadow:
+    -3px 0,
+    3px 0,
+    0 -3px,
+    0 6px,
+    10px 13px #dfd4ff;
+  font: 20px var(--pix);
+}
+.toy-title,
+.toy-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+}
+.toy-title {
+  background: #cbbafd;
+  border-bottom: 3px solid;
+  font-size: 23px;
+}
+.toy-caption {
+  border-top: 3px solid;
+  font-size: 18px;
+}
+#pet-status {
+  color: #8b375c;
+}
+.fitting {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: center;
+  padding: 12px 0;
+  background: repeating-conic-gradient(#efe9ff 0 25%, #f8f6ff 0 50%) 0 0 / 48px
+    48px;
+}
+.step {
+  padding: 0 0 6px;
+  font-size: 36px;
+  line-height: 1;
+  width: 42px;
+  height: 42px;
+  background: var(--cream);
+  box-shadow:
+    -3px 0,
+    3px 0,
+    0 -3px,
+    0 5px;
+}
+.pet,
+.pet:hover {
+  background: transparent;
+  position: relative;
+  padding: 0;
+  width: min(66%, 280px);
+  transform: none;
+}
+.pet img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  display: block;
+}
+.hearts span {
+  position: absolute;
+  left: 44%;
+  top: 4%;
+  width: 12%;
+  aspect-ratio: 1;
+  background: #ff538a;
+  clip-path: polygon(
+    0 14%,
+    14% 14%,
+    14% 0,
+    42% 0,
+    42% 14%,
+    58% 14%,
+    58% 0,
+    86% 0,
+    86% 14%,
+    100% 14%,
+    100% 56%,
+    86% 56%,
+    86% 70%,
+    72% 70%,
+    72% 84%,
+    58% 84%,
+    58% 100%,
+    42% 100%,
+    42% 84%,
+    28% 84%,
+    28% 70%,
+    14% 70%,
+    14% 56%,
+    0 56%
+  );
+  opacity: 0;
+}
+.hearts span:first-child,
+.hearts span:last-child {
+  width: 8%;
+  left: 24%;
+  top: 14%;
+  background: #ff8aaa;
+}
+.hearts span:last-child {
+  left: 68%;
+}
+.happy .hearts span {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .happy .hearts span {
+    animation: love 1.1s both;
+  }
+  .happy .hearts span:first-child {
+    animation-delay: 0.13s;
+  }
+  .happy .hearts span:last-child {
+    animation-delay: 0.26s;
+  }
+  @keyframes love {
+    from {
+      opacity: 0;
+      translate: 0 85%;
+    }
+    25%,
+    68% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      translate: 0 -46%;
+    }
+  }
+}
+@media (max-width: 790px) {
+  #meet {
+    display: flex;
+    flex-direction: column;
+    gap: 36px;
+    padding: 50px 0;
+  }
+  .intro,
+  .toy {
+    width: min(98%, 460px);
+  }
+  .toy-caption {
+    padding: 12px;
+    font-size: 16px;
+  }
+  .step {
+    width: 35px;
+    height: 36px;
+  }
+  #meet .actions {
+    flex-wrap: wrap;
+    row-gap: 20px;
+  }
+}
+@media (max-width: 580px) {
+  .meet-link {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  #meet .actions {
+    gap: 10px;
+  }
+  #meet .btn {
+    font-size: 15px;
+    gap: 6px;
+  }
+  #meet .btn svg {
+    width: 18px;
+  }
+  .toy-caption {
+    font-size: 14px;
+  }
+}

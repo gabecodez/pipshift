@@ -44,3 +44,27 @@ export function showcase(agents, seconds) {
     if (t >= 35) claude.output = "Nice work!";
   }
 }
+
+// The homepage renders these looks from Pi's wardrobe. They are only
+// suggestions until a visitor chooses "Wear it" in the interactive demo.
+export const previewLooks = {
+  kitty: {
+    outfit: "Overalls",
+    color: "Sky",
+    hat: "Kitty ears",
+    accessory: "Glasses",
+  },
+  winter: {
+    outfit: "Hoodie",
+    color: "Mint",
+    hat: "Beanie",
+    accessory: "Scarf",
+  },
+  studio: {
+    outfit: "Cardigan",
+    color: "Grape",
+    hat: "Headphones",
+    accessory: "Bow tie",
+  },
+  royal: { outfit: "Sailor", color: "Ink", hat: "Crown", accessory: "None" },
+};

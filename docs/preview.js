@@ -59,3 +59,48 @@ new IntersectionObserver(([entry]) => {
   inView = entry.isIntersecting;
   update();
 }).observe(scene);
+
+// The picker uses stills from the office's fitting room, so it also works
+// without WebGL. Only the full demo can request microphone permission.
+const outfits = [
+  ["kitty", "Blue overalls", "Pi in blue overalls, glasses and cat ears"],
+  ["winter", "Mint hoodie", "Pi in a mint hoodie, beanie and red scarf"],
+  [
+    "studio",
+    "Grape cardigan",
+    "Pi in a purple cardigan, headphones and a bow tie",
+  ],
+  ["royal", "Sailor suit", "Pi in a navy sailor suit and a gold crown"],
+];
+const pet = document.querySelector(".pet");
+const statusLine = document.querySelector("#pet-status");
+const steps = document.querySelectorAll(".step");
+let outfitIndex = 0;
+function changeOutfit(delta) {
+  outfitIndex = (outfitIndex + delta + outfits.length) % outfits.length;
+  const [key, label, description] = outfits[outfitIndex];
+  const sprite = pet.querySelector("img");
+  sprite.src = "pi-" + key + ".png";
+  sprite.alt = description;
+  document.querySelector("#look").textContent = label;
+  document.querySelector(".dress").href = "office.html#wardrobe-" + key;
+}
+steps.forEach((step, index) => {
+  step.hidden = false;
+  step.onclick = () => changeOutfit(index === 0 ? -1 : 1);
+});
+let resetPet;
+pet.disabled = false;
+statusLine.textContent = "Tap to pet";
+pet.onclick = () => {
+  clearTimeout(resetPet);
+  pet.classList.remove("happy");
+  // Restart the hearts even if a visitor taps twice in quick succession.
+  void pet.offsetWidth;
+  pet.classList.add("happy");
+  statusLine.textContent = "Pi says thanks!";
+  resetPet = setTimeout(() => {
+    pet.classList.remove("happy");
+    statusLine.textContent = "Tap to pet";
+  }, 1500);
+};

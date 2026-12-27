@@ -6,7 +6,7 @@
     <title>Pipshift · A pixel office for your AI agents</title>
     <meta
       name="description"
-      content="Create OpenCode, Pi and Claude Code agents, send follow-ups and watch your team work in a little 3D office. Free and open source."
+      content="Chat by text or voice with OpenCode, Pi and Claude Code in a 3D pixel office. Follow progress and answer questions. Free and open source."
     />
     <link rel="canonical" href="https://gabecodez.github.io/pipshift/" />
     <meta
@@ -15,7 +15,7 @@
     />
     <meta
       property="og:description"
-      content="Create agents, send prompts and watch them work. Try the interactive demo or run your own office locally."
+      content="Talk to your coding agents, dress their robots and watch them wave when a task is done. Try the demo or run Pipshift locally."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -46,8 +46,8 @@
           <span class="label"><i></i> Open source · MIT</span>
           <h1>A pixel office <br />for your <br /><em>AI agents.</em></h1>
           <p>
-            Type a message or talk to your agents by voice. Watch them get to
-            work, take a snack break and wave when they’re done.
+            Start a coding agent, give it a task by text or voice and watch it
+            get to work. When it’s done, it stands on its chair and waves.
           </p>
           <div class="actions">
             <a class="btn play" href="office.html"
@@ -84,8 +84,8 @@
             </svg>
             <h2>Create a teammate</h2>
             <p>
-              Start OpenCode, Pi or Claude Code and watch your agent walk to a
-              cubicle. Pick an outfit or press and hold to pet your robot.
+              Launch OpenCode, Pi or Claude Code with your local setup. Each new
+              agent walks in and takes a seat at its own desk.
             </p>
           </article>
           <article>
@@ -95,8 +95,8 @@
             </svg>
             <h2>See who’s busy</h2>
             <p>
-              Follow local sessions from Orca, Codex, Claude Code and more. Mini
-              agents sit beside their manager as the office grows.
+              Follow sessions from Orca, Codex and other tools. Subagents appear
+              as minis beside their manager. Click a robot to see its progress.
             </p>
           </article>
           <article>
@@ -106,12 +106,76 @@
             </svg>
             <h2>Catch a wave</h2>
             <p>
-              A wave means a task is done. Open the inbox to review results or
-              answer a question in a pink bubble.
+              The team claps when a task is done. Open your inbox to review the
+              result, or select a pink bubble to answer a question.
             </p>
           </article>
         </section>
       </div>
+      <section id="meet" aria-labelledby="meet-title">
+        <div class="toy">
+          <div class="toy-title">
+            <span>Pi’s wardrobe</span><span aria-hidden="true">✦ ✦ ✦</span>
+          </div>
+          <div class="fitting">
+            <button
+              type="button"
+              class="step"
+              aria-label="Previous outfit"
+              hidden
+            >
+              ‹
+            </button>
+            <button type="button" class="pet" aria-label="Pet Pi" disabled>
+              <img
+                src="pi-kitty.png"
+                alt="Pi in blue overalls, glasses and cat ears"
+                width="152"
+                height="152"
+              />
+              <span class="hearts" aria-hidden="true"
+                ><span></span><span></span><span></span
+              ></span>
+            </button>
+            <button type="button" class="step" aria-label="Next outfit" hidden>
+              ›
+            </button>
+          </div>
+          <div class="toy-caption">
+            <span id="look" aria-live="polite">Blue overalls</span>
+            <span id="pet-status" role="status"></span>
+          </div>
+        </div>
+        <div class="intro">
+          <span class="label"><i></i> Interactive demo</span>
+          <h2 id="meet-title">Say hello to <em>Pi.</em></h2>
+          <p>
+            Ask Pi what it’s working on. Type a message, dictate a draft or turn
+            on <strong>Voice mode</strong> to hear replies aloud and keep
+            talking.
+          </p>
+          <p>
+            Tap Pi to see pixel hearts. Use the arrows to try on outfits, then
+            open the wardrobe to mix and match clothes, colors and accessories.
+          </p>
+          <div class="actions">
+            <a class="btn play" href="office.html#talk"
+              ><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16"
+                /></svg
+              >Talk to Pi</a
+            >
+            <a class="btn dress" href="office.html#wardrobe-kitty"
+              >Open wardrobe</a
+            >
+          </div>
+          <small
+            >Pi’s demo replies are simulated. Voice needs a supported browser
+            and microphone permission.</small
+          >
+        </div>
+      </section>
       <section id="setup">
         <div>
           <span class="label">Local setup</span>
@@ -119,7 +183,8 @@
           <p>
             Use Python 3.9+ and a WebGL 2 browser. To create agents, install and
             sign in to OpenCode, Pi or Claude Code first. Your provider’s usage
-            fees may apply.
+            fees may apply. Sessions found through automatic detection are
+            read-only.
           </p>
           <a href="https://github.com/gabecodez/pipshift#start-your-office"
             >Read the setup guide ↗</a
@@ -142,7 +207,8 @@ python3 bridge.py serve --launch</code></pre>
           </div>
           <p>
             Then open <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a> and
-            select <strong>+ Create</strong>.
+            select <strong>+ Create</strong>. Use <strong>Talk</strong> to send
+            a message or start a voice conversation.
           </p>
         </div>
       </section>

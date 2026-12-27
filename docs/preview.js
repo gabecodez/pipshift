@@ -104,3 +104,24 @@ pet.onclick = () => {
     statusLine.textContent = "Tap to pet";
   }, 1500);
 };
+
+// These screenshots use only the desktop demo. Previewing a room leaves the
+// visitor's saved office design alone.
+const gallery = document.querySelector(".gallery");
+const rooms = gallery.querySelector(".designs");
+const photo = gallery.querySelector("img");
+const fullSize = gallery.querySelector("a");
+for (const choice of rooms.children) {
+  choice.onclick = () => {
+    const file = "desktop-" + choice.dataset.room + ".png";
+    photo.src = file;
+    photo.alt =
+      "Pipshift desktop demo with six agents in the " +
+      choice.textContent.trim() +
+      " office";
+    fullSize.href = file;
+    for (const room of rooms.children)
+      room.setAttribute("aria-pressed", String(room === choice));
+  };
+}
+rooms.hidden = false;

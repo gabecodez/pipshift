@@ -6,16 +6,16 @@
     <title>Pipshift · A pixel office for your AI agents</title>
     <meta
       name="description"
-      content="Chat by text or voice with OpenCode, Pi and Claude Code in a 3D pixel office. Follow progress and answer questions. Free and open source."
+      content="Monitor local AI coding sessions and chat with OpenCode, Pi and Claude Code in a pixel office. Try the web demo or download Pipshift for Windows, macOS or Linux."
     />
     <link rel="canonical" href="https://gabecodez.github.io/pipshift/" />
     <meta
       property="og:title"
-      content="Pipshift · A harness for your harnesses"
+      content="Pipshift · A pixel office for your AI agents"
     />
     <meta
       property="og:description"
-      content="Run OpenCode, Pi and Claude Code in one pixel office. Give your AI agents tasks by text or voice and watch them wave when they’re done."
+      content="Track coding sessions, read agent output and start chats in a browser or desktop window. Free and open source for Windows, macOS and Linux."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -25,8 +25,8 @@
     <meta property="og:url" content="https://gabecodez.github.io/pipshift/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="launch.css" />
-    <script src="preview.js" defer></script>
+    <link rel="stylesheet" href="launch.css?v=4" />
+    <script src="preview.js?v=4" defer></script>
   </head>
   <body>
     <header>
@@ -34,6 +34,7 @@
         <a class="brand" href="./"
           ><img src="logo.svg" width="51" height="51" alt="" />Pipshift</a
         >
+        <a class="web-link" href="#web">Web setup</a>
         <a href="#setup">Download</a
         ><a class="btn repo" href="https://github.com/gabecodez/pipshift"
           >GitHub ↗</a
@@ -44,18 +45,17 @@
       <section class="hero">
         <div class="pitch">
           <span class="label"><i></i> Open source · MIT</span>
-          <h1>A harness <br />for your <br /><em>harnesses.</em></h1>
+          <h1>A pixel office<br />for <em>AI agents</em></h1>
           <p>
-            Run OpenCode, Pi and Claude Code in one pixel office. Give an AI
-            agent a task by text or voice. When it’s done, it stands on its
-            chair and waves.
+            Follow local coding sessions and chat with OpenCode, Pi and Claude
+            Code from your browser or desktop.
           </p>
           <div class="actions">
             <a class="btn play" href="office.html"
-              ><b aria-hidden="true"></b>Try on web</a
-            ><a class="btn" href="#setup">Get desktop</a>
+              ><b aria-hidden="true"></b>Try the demo</a
+            ><a class="btn" href="#setup">Download</a>
           </div>
-          <small>Web demo · Windows, macOS &amp; Linux apps</small>
+          <small>Simulated demo · Windows, macOS, Linux</small>
         </div>
         <div class="scene">
           <img
@@ -83,10 +83,10 @@
               <path fill="#99e8ce" d="M4 6H20V9H22V19H2V9H4ZM11 6V2H13V6" />
               <path d="M7 10V14M17 10V14M10 15H14" />
             </svg>
-            <h2>Create a teammate</h2>
+            <h2>Follow a session</h2>
             <p>
-              Launch OpenCode, Pi or Claude Code with your local setup. Each new
-              agent walks in and takes a seat at its own desk.
+              Select an agent to read its latest output and see recent terminal
+              activity when available. Smaller robots represent its subagents.
             </p>
           </article>
           <article>
@@ -94,10 +94,11 @@
               <path fill="#c5afff" d="M2 3H22V17H2ZM8 21H16M12 17V21" />
               <path d="M6 7L9 10L6 13M12 13H17" />
             </svg>
-            <h2>See who’s busy</h2>
+            <h2>Start a chat</h2>
             <p>
-              Follow sessions from Orca, Codex and other tools. Subagents appear
-              as minis beside their manager. Click a robot to see its progress.
+              Choose <strong>+ Create</strong> to send a prompt through a local
+              command-line tool. You can follow up from the same desk or pin a
+              reply to the bulletin board.
             </p>
           </article>
           <article>
@@ -105,10 +106,11 @@
               <path fill="#ffacc3" d="M2 3H22V17H11L6 21V17H2Z" />
               <path d="M6 10H8M11 10H13M16 10H18" />
             </svg>
-            <h2>Catch a wave</h2>
+            <h2>Review results</h2>
             <p>
-              The team claps when a task is done. Open your inbox to review the
-              result, or select a pink bubble to answer a question.
+              A waving agent has finished a task. Open <strong>Inbox</strong>
+              to review the result. A pink bubble means an agent has a question
+              you can answer.
             </p>
           </article>
         </section>
@@ -149,17 +151,15 @@
         </div>
         <div class="intro">
           <span class="label"><i></i> Interactive demo</span>
-          <h2 id="meet-title">Say hello to <em>Pi.</em></h2>
+          <h2 id="meet-title">Try a chat with <em>Pi</em></h2>
           <p>
-            Ask Pi what it’s working on. Type a message, dictate a draft or turn
-            on <strong>Voice mode</strong> to hear replies aloud and keep
-            talking.
+            Ask Pi about its task. Type a message, dictate a draft or use
+            <strong>Voice mode</strong> to hear replies aloud.
           </p>
           <p>
-            Tap Pi to see pixel hearts. Try on outfits with the arrows or let
-            agents pick their own clothes and decorate their desks.
-            <a href="office.html#design">Choose an office</a> for the team too.
-            Look for notes on the bulletin board and try the coffee machine.
+            Tap Pi to pet it. Use the arrows to preview outfits, then open the
+            wardrobe to edit your selection. Agents can also choose their own
+            clothes and desk decorations.
           </p>
           <div class="actions">
             <a class="btn play" href="office.html#talk"
@@ -181,23 +181,24 @@
       </section>
       <section id="setup">
         <div>
-          <span class="label"><i></i> Desktop app · v0.4</span>
-          <h2>Get Pipshift</h2>
+          <span class="label"><i></i> Desktop app · v0.4.0</span>
+          <h2>Download Pipshift</h2>
           <p>
-            Keep Pipshift above your editor as you work. Unpack the app and open
-            it to see supported sessions on this machine. Python and the local
-            bridge are included. Bring your own agent CLIs.
+            Unpack the app and open Pipshift. The app includes Python and starts
+            the local bridge that connects your office to your agents. Choose
+            <strong>View → Always on top</strong> to keep the office visible
+            over your editor.
           </p>
           <div class="downloads" aria-label="Desktop downloads">
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Windows-x64.zip"
-              >Windows <small>x64</small></a
+              >Windows <small>x64 · ZIP</small></a
             >
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Linux-x64.tar.gz"
-              >Linux <small>x64</small></a
+              >Linux <small>x64 · tar.gz</small></a
             >
             <a
               class="btn"
@@ -217,14 +218,63 @@
             >
           </small>
         </div>
+        <figure class="gallery">
+          <a
+            href="desktop-arcade.png"
+            aria-label="View full-size desktop screenshot"
+          >
+            <img
+              src="desktop-arcade.png"
+              loading="lazy"
+              width="1120"
+              height="800"
+              alt="Pipshift desktop demo with six agents in the Arcade office"
+            />
+          </a>
+          <figcaption>
+            <div
+              class="designs"
+              role="group"
+              aria-label="Preview an office design"
+              hidden
+            >
+              <button type="button" data-room="studio" aria-pressed="false">
+                Studio
+              </button>
+              <button type="button" data-room="tea" aria-pressed="false">
+                Tea room
+              </button>
+              <button type="button" data-room="arcade" aria-pressed="true">
+                Arcade
+              </button>
+              <button type="button" data-room="seaside" aria-pressed="false">
+                Seaside
+              </button>
+            </div>
+            <small
+              ><a href="office.html#design"
+                >Try these designs in the web demo</a
+              ></small
+            >
+          </figcaption>
+        </figure>
+      </section>
+      <section id="web" aria-labelledby="web-title">
         <div>
-          <span class="label">Web version</span>
-          <h2>Open a browser tab</h2>
+          <span class="label"><i></i> Local setup</span>
+          <h2 id="web-title">Use a browser</h2>
           <p>
-            <a href="office.html">Try a simulated team</a> right away. For your
-            own agents, choose <strong>Office → Open in browser</strong>
-            in the desktop app or run the bridge with Python 3.9+.
+            In the desktop app, choose <strong>Office → Open in browser</strong>
+            to view the same sessions in a tab. Keep the app running while you
+            work.
           </p>
+          <p>
+            You can also run the bridge directly with Git and Python 3.9 or
+            newer. Run these commands, then open
+            <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a>.
+          </p>
+        </div>
+        <div>
           <div class="terminal">
             <div>
               <span>Terminal</span
@@ -239,23 +289,46 @@
 cd pipshift
 python3 bridge.py serve --launch</code></pre>
           </div>
+        </div>
+      </section>
+      <section id="connections" aria-labelledby="connections-title">
+        <h2 id="connections-title">Connecting your agents</h2>
+        <div>
+          <h3>Existing sessions</h3>
           <p>
-            Visit <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a>. To create
-            agents, sign in to the OpenCode, Pi or Claude Code CLI. Provider
-            fees may apply.
-            <a href="https://github.com/gabecodez/pipshift#start-your-office"
-              >Setup guide ↗</a
+            Pipshift detects recent sessions from Orca, Codex, Cursor and
+            <a href="https://github.com/gabecodez/pipshift#what-gets-detected"
+              >other supported tools</a
+            >. These sessions are read-only. Pipshift groups subagents at the
+            same desk when the session includes a parent ID.
+          </p>
+          <h3>New chats</h3>
+          <p>
+            Install and sign in to the OpenCode, Pi or Claude Code CLI before
+            starting Pipshift. Select <strong>+ Create</strong> in your local
+            office. Pipshift asks the CLI to disable tools for these chats.
+            Provider fees may apply.
+          </p>
+          <h3>Custom integrations</h3>
+          <p>
+            Use the
+            <a
+              href="https://github.com/gabecodez/pipshift#explicit-integrations"
+              >bridge API</a
             >
+            to let local or cloud agents report progress, pin notes and ask you
+            questions.
           </p>
         </div>
       </section>
     </main>
     <footer>
       <div>
-        Pipshift · MIT license<a
-          href="https://github.com/gabecodez/pipshift/issues"
-          >Feedback ↗</a
-        >
+        <a href="https://github.com/gabecodez/pipshift/blob/main/LICENSE"
+          >MIT license</a
+        ><a href="https://github.com/gabecodez/pipshift#start-your-office"
+          >Setup guide ↗</a
+        ><a href="https://github.com/gabecodez/pipshift/issues">Feedback ↗</a>
       </div>
     </footer>
   </body>

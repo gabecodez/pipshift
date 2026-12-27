@@ -26,6 +26,8 @@ nav,
 .hero,
 .features,
 #setup,
+#web,
+#connections,
 footer > div {
   width: min(90%, 1240px);
   margin: auto;
@@ -208,7 +210,7 @@ h2 {
   margin: 0;
 }
 h1 {
-  font-size: clamp(49px, 5.85vw, 83px);
+  font-size: clamp(41px, 5.05vw, 70px);
   line-height: 0.98;
   letter-spacing: -0.035em;
   word-spacing: 0.045em;
@@ -225,6 +227,7 @@ p {
   max-width: 46ch;
 }
 .pitch p {
+  text-wrap: balance;
   max-width: 38ch;
   font-size: clamp(17px, 1.45vw, 21px);
 }
@@ -241,7 +244,9 @@ footer {
   border-block: 3px solid;
 }
 .features,
-#setup {
+#setup,
+#web,
+#connections {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 5%;
@@ -265,16 +270,37 @@ h2 {
   font-size: 17px;
   margin-bottom: 0;
 }
-#setup {
-  padding: 85px 0;
+#setup,
+#web,
+#connections {
+  padding: 68px 0;
+  border-top: 3px solid;
   grid-template-columns: 40% 55%;
   align-items: center;
 }
-#setup h2 {
-  font-size: 47px;
+#connections {
+  align-items: start;
+}
+#connections p {
+  max-width: 62ch;
+  margin: 0 0 20px;
+}
+#connections p:last-child {
+  margin-bottom: 0;
+}
+#connections h3 {
+  display: block;
+  font: 23px var(--pix);
+  margin: 0 0 5px;
+}
+#setup h2,
+#web h2,
+#connections h2 {
+  font-size: clamp(32px, 3.25vw, 47px);
   margin-top: 12px;
 }
-#setup > div {
+#setup > div,
+#web > div {
   min-width: 0;
 }
 .terminal {
@@ -311,7 +337,7 @@ footer > div {
   justify-content: space-between;
   font: 17px var(--pix);
 }
-@media (max-width: 1000px) {
+@media (max-width: 1080px) {
   .btn {
     font-size: 17px;
     padding-inline: 11px;
@@ -339,7 +365,9 @@ footer > div {
   }
   .hero,
   .features,
-  #setup {
+  #setup,
+  #web,
+  #connections {
     grid-template-columns: 1fr;
     gap: 30px;
     padding: 42px 0;
@@ -352,9 +380,9 @@ footer > div {
     justify-content: center;
   }
   h1 {
-    font-size: clamp(45px, 9vw, 65px);
+    font-size: clamp(37px, 10.5vw, 65px);
     margin: 14px auto;
-    max-width: 12ch;
+    width: 100%;
   }
   .pitch p {
     margin-inline: auto;
@@ -365,8 +393,9 @@ footer > div {
   .features p {
     max-width: 48ch;
   }
-  #setup h2 {
-    font-size: 36px;
+  footer > div {
+    gap: 8px;
+    font-size: clamp(13px, 3.5vw, 17px);
   }
   .scene {
     max-width: 540px;
@@ -420,9 +449,7 @@ footer > div {
 #meet .label i {
   background: #ff9cb0;
 }
-#setup {
-  border-top: 3px solid;
-}
+
 .toy {
   background: var(--cream);
   box-shadow:
@@ -586,7 +613,7 @@ footer > div {
   }
 }
 @media (max-width: 580px) {
-  .meet-link {
+  .web-link {
     display: none;
   }
 }
@@ -631,21 +658,24 @@ footer > div {
 .downloads .btn:nth-child(4) {
   background: #d8c9ff;
 }
+#setup small a {
+  white-space: nowrap;
+}
 .downloads small {
   font:
     15px Round,
     sans-serif;
   color: var(--ink);
 }
-#setup .terminal {
+#web .terminal {
   margin: 24px 6px 24px 0;
 }
-#setup pre {
+#web pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 @media (max-width: 430px) {
-  #setup pre {
+  #web pre {
     font-size: 12px;
   }
 }
@@ -660,5 +690,64 @@ footer > div {
   .pitch .btn {
     font-size: 16px;
     gap: 8px;
+  }
+}
+
+/* Keep the full desktop window visible as visitors compare designs. */
+.gallery {
+  text-align: center;
+  min-width: 0;
+  margin: 0 9px 0 3px;
+}
+.gallery img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 3px solid var(--ink);
+  box-shadow: 7px 7px #dfd4ff;
+  cursor: zoom-in;
+}
+.gallery figcaption {
+  margin-top: 26px;
+}
+.designs:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 auto 14px;
+}
+.designs button {
+  background: var(--cream);
+  box-shadow:
+    2px 0,
+    -2px 0,
+    0 -2px,
+    0 4px;
+  white-space: nowrap;
+  padding: 9px clamp(7px, 0.9vw, 12px);
+}
+.designs button[aria-pressed="true"] {
+  color: white;
+  background: var(--ink);
+  box-shadow:
+    2px 0 var(--ink),
+    -2px 0 var(--ink),
+    0 -2px var(--ink),
+    0 4px var(--ink);
+}
+.designs button:hover {
+  background: var(--mint);
+  color: var(--ink);
+}
+a:focus-visible,
+button:focus-visible {
+  outline: 3px dashed #7152be;
+  outline-offset: 6px;
+}
+@media (max-width: 460px) {
+  .designs:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
   }
 }

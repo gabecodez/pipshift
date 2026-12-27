@@ -6,6 +6,29 @@ COLORS = ("mint", "coral", "lilac", "sky", "lemon", "peach")
 ITEMS = ("plant", "lamp", "flowers", "rocket", "aquarium", "none")
 
 
+def environment(rows, uid=None):
+    """Only share geometry and counts. Agent-controlled text stays private."""
+    seats = {a["id"]: i for i, a in enumerate(
+        (a for a in rows if not a.get("parentId")), 1)}
+    occupant = next((a for a in rows if a["id"] == uid), {})
+    desk = seats.get(occupant.get("parentId", uid))
+    total = max(4, (len(seats) + 1) // 2 * 2)
+    states = {state: sum(a["state"] == state for a in rows)
+              for state in ("working", "thinking", "help", "idle", "done")}
+    return {
+        "cubicles": {"total": total, "occupied": len(seats), "perRow": 2},
+        "yourDesk": desk,
+        "yourRow": (desk + 1) // 2 if desk else None,
+        "yourSide": ("left" if desk % 2 else "right") if desk else None,
+        "minis": len(rows) - len(seats),
+        "agentsByState": states,
+        "kitchen": {"location": "right", "stations": ["water", "snack"],
+                    "busy": any(a.get("outing") for a in rows)},
+        "meetingArea": {"location": "center aisle",
+                        "busy": any(a.get("meeting") for a in rows)},
+    }
+
+
 class Office:
     def __init__(self):
         self.desks = {}

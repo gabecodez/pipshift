@@ -27,7 +27,10 @@ export function showcase(agents, seconds) {
     claude.state = "thinking";
     claude.summary = "Try mobile too…";
   }
-  if (t >= 15 && t < 18) claude.output = "Tests passed!";
+  if (t >= 14 && t < 18) {
+    claude.state = "done";
+    claude.output = "Tests passed!";
+  }
   if (t >= 18 && t < 27) {
     for (const a of [orca, pi, claude]) a.meeting = "review";
     if (t >= 21 && t < 24) pi.output = "All set?";

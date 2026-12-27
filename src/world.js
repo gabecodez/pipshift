@@ -1,3 +1,4 @@
+import { completions } from "./lifecycle.mjs";
 import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage, typeBubble } from "./bubbles.mjs";
 import * as T from "three";
@@ -174,7 +175,7 @@ function windowPane(p, x, w) {
   box(a, light, 0, -1.34, 0.22, w + 0.43, 0.14, 0.56);
   for (let i = 0; i < 3; i++)
     box(a, 0xffab81, 0, 1.27 - i * 0.135, 0.31, w + 0.24, 0.093, 0.2);
-  plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
+  if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
 }
 windowPane(left, -2.1, 4.13);
 windowPane(left, 2.61, 3.6);
@@ -190,14 +191,15 @@ function books(p, x, y, z, n) {
 for (const y of [1.62, 2.8]) {
   box(back, wood, 5.37, y, 0.49, 3.27, 0.14, 0.7);
   books(back, y === 2.8 ? 4.1 : 5.55, y + 0.08, 0.52, 6);
-  plant(
-    back,
-    y === 2.8 ? 6.3 : 4.62,
-    y + 0.07,
-    0.52,
-    0.83,
-    y === 2.8 ? paper : gold,
-  );
+  if (y === 2.8)
+    plant(
+      back,
+      y === 2.8 ? 6.3 : 4.62,
+      y + 0.07,
+      0.52,
+      0.83,
+      y === 2.8 ? paper : gold,
+    );
 }
 const board = group(back, 1.82, 2.69, 0.22);
 box(board, wood, 0, 0, 0, 2.95, 1.88, 0.16);
@@ -248,13 +250,6 @@ for (let i = 0; i < 12; i++)
   );
 box(clock, ink, 0, 0.17, 0.2, 0.057, 0.42, 0.05);
 box(clock, ink, -0.12, 0.035, 0.2, 0.33, 0.067, 0.05).rotation.z = -0.3;
-// Coffee station and water dispenser
-box(room, wood, 4.85, 0.62, -4.73, 3.24, 1.24, 1.25);
-box(room, light, 4.85, 1.29, -4.73, 3.4, 0.16, 1.38);
-for (let i = 0; i < 3; i++) {
-  box(room, 0xefaa75, 3.81 + i * 1.04, 0.64, -4.09, 0.98, 1.05, 0.06);
-  box(room, wood, 3.81 + i * 1.04, 0.96, -4.02, 0.31, 0.065, 0.09);
-}
 function mug(p, x, y, z, c) {
   cyl(p, c, x, y + 0.17, z, 0.145, 0.34);
   cyl(p, soil, x, y + 0.345, z, 0.118, 0.006);
@@ -270,47 +265,128 @@ function mug(p, x, y, z, c) {
     1,
   );
 }
-box(room, ink, 4.09, 1.89, -4.7, 0.98, 1.04, 0.72);
-box(room, rose, 4.09, 2.2, -4.49, 1.05, 0.45, 0.87);
-box(room, paper, 4.09, 1.44, -4.39, 1, 0.12, 0.86);
-mug(room, 4.1, 1.5, -4.14, paper);
-mug(room, 5, 1.38, -4.41, mint);
-plant(room, 5.93, 1.38, -4.61, 0.91);
-// Keep the snack stop in the open aisle, clear of the desks and help bubbles.
-const tray = group(room, 6.68, 0, -0.78);
-cyl(tray, wood, 0, 0.08, 0, 0.43, 0.14);
-cyl(tray, wood, 0, 0.53, 0, 0.11, 0.91);
-cyl(tray, light, 0, 1, 0, 0.67, 0.14);
-cyl(tray, paper, 0, 1.1, 0, 0.5, 0.06);
-for (const [x, z] of [
-  [-0.2, -0.16],
-  [0.22, -0.1],
-  [0, 0.21],
-]) {
-  cyl(tray, 0xeaa951, x, 1.18, z, 0.207, 0.105);
-  for (const d of [-0.076, 0.076])
-    box(tray, ink, x + d, 1.237, z + d, 0.052, 0.02, 0.052);
+// The kitchen is an extension of the floor. Its service counter faces the
+// central aisle, leaving the route to both pickup points clear of furniture.
+const kitchen = group(room, 7.65, 0, 0);
+const aqua = 0x55b9aa,
+  tile = 0xffedce,
+  chrome = 0xa1b9c9;
+for (const [y, width, depth, color] of [
+  [-0.56, 4.8, 11.65, 0x874b6d],
+  [-0.34, 4.93, 11.88, 0xdf7991],
+  [-0.14, 4.98, 11.94, 0xffb5ab],
+])
+  box(kitchen, color, width / 2, y, 0, width, 0.26, depth);
+for (let col = 0; col < 6; col++)
+  for (let row = 0; row < 14; row++)
+    box(
+      kitchen,
+      (col + row) % 2 ? tile : 0xa5e4d5,
+      col * 0.8 + 0.4,
+      -0.05,
+      (row - 6.5) * 0.835,
+      0.795,
+      0.1,
+      0.83,
+    );
+const pantry = wall(10.05, -5.68, 4.8, 0);
+for (let j = 0; j < 4; j++) {
+  const x = 0.54 + j * 1.08;
+  box(kitchen, aqua, x, 0.64, -4.63, 1.05, 1.25, 1.36);
+  box(kitchen, mint, x, 0.65, -3.94, 0.95, 1.08, 0.07);
+  box(kitchen, ink, x, 0.99, -3.86, 0.36, 0.07, 0.07);
 }
-box(room, paper, -6.68, 0.99, 2.52, 1.12, 1.98, 1.13);
-box(room, blue, -6.68, 1.34, 3.1, 0.89, 0.64, 0.07);
-cyl(room, blue, -6.68, 2.53, 2.52, 0.47, 1);
-for (const y of [2.16, 2.85]) cyl(room, 0x9ee6ff, -6.68, y, 2.52, 0.51, 0.09);
-for (const i of [-1, 1])
+box(kitchen, paper, 2.16, 1.32, -4.59, 4.5, 0.17, 1.58);
+// Enamel sink, faucet and dishes.
+box(kitchen, chrome, 1.74, 1.42, -4.48, 1.11, 0.06, 0.85);
+box(kitchen, 0x537789, 1.74, 1.46, -4.48, 0.93, 0.03, 0.66);
+cyl(kitchen, chrome, 1.74, 1.82, -5, 0.06, 0.8);
+box(kitchen, chrome, 1.74, 2.21, -4.81, 0.13, 0.13, 0.47);
+for (let i = 0; i < 3; i++)
+  cyl(kitchen, paper, 2.73, 1.45 + i * 0.08, -4.54, 0.37, 0.065);
+box(pantry, wood, -0.97, 2.8, 0.5, 2.45, 0.14, 0.72);
+for (let i = 0; i < 3; i++)
+  mug(pantry, -1.86 + i * 0.72, 2.88, 0.51, [rose, paper, blue][i]);
+// Strawberry fridge, freezer seam, handles and little magnetic notes.
+const fridge = group(kitchen, 3.73, 0, -4.45);
+box(fridge, rose, 0, 1.78, 0, 1.48, 3.55, 1.6);
+for (const [y, h] of [
+  [1.18, 2.19],
+  [2.93, 1.16],
+]) {
+  box(fridge, 0xffa5a7, 0, y, 0.88, 1.43, h, 0.23);
+  box(fridge, paper, -0.5, y, 1.05, 0.1, 0.65, 0.12);
+}
+box(fridge, paper, 0.13, 1.79, 1, 0.61, 0.68, 0.05).rotation.z = 0.16;
+orb(fridge, gold, 0.12, 2.03, 1.05, 0.1, 0.1, 0.05);
+for (const k of [-1, 1])
+  box(fridge, ink, k * 0.21, 2.98, 1.01, 0.09, 0.16, 0.06);
+box(fridge, ink, 0, 2.84, 1.01, 0.16, 0.055, 0.05);
+// Pickup counter. Handheld props are animated separately on the worker.
+box(kitchen, wood, 2.38, 0.57, -1.55, 4.15, 1.14, 1.2);
+box(kitchen, light, 2.38, 1.18, -1.55, 4.32, 0.16, 1.32);
+for (let i = 0; i < 10; i++)
+  box(kitchen, 0xffbe87, 0.48 + i * 0.42, 0.56, -0.94, 0.34, 1.05, 0.05);
+const cooler = group(kitchen, 0.92, 1.27, -1.54);
+box(cooler, paper, 0, 0.58, 0, 1, 1.16, 0.92);
+box(cooler, blue, 0, 0.56, 0.47, 0.78, 0.61, 0.07);
+cyl(cooler, 0x78c8fb, 0, 1.69, 0, 0.43, 1.08);
+for (const y of [1.28, 2.04]) cyl(cooler, 0xb2eaff, 0, y, 0, 0.47, 0.09);
+for (const k of [-1, 1])
+  box(cooler, k === 1 ? rose : paper, k * 0.18, 0.81, 0.57, 0.17, 0.13, 0.2);
+const tray = group(kitchen, 2.42, 1.26, -1.44);
+cyl(tray, paper, 0, 0.05, 0, 0.6, 0.09);
+for (const [x, z] of [
+  [-0.25, -0.15],
+  [0.24, -0.13],
+  [0, 0.23],
+]) {
+  cyl(tray, 0xe99842, x, 0.16, z, 0.234, 0.135);
+  for (const d of [-0.08, 0.08])
+    box(tray, soil, x + d, 0.232, z + d, 0.065, 0.02, 0.065);
+}
+box(kitchen, ink, 3.8, 1.79, -1.56, 1.02, 1.05, 0.77);
+box(kitchen, rose, 3.8, 2.14, -1.46, 1.09, 0.46, 0.9);
+box(kitchen, paper, 3.8, 1.34, -1.22, 1, 0.12, 0.71);
+mug(kitchen, 3.8, 1.42, -1.04, paper);
+const steam = Array.from({ length: 3 }, () =>
+  orb(scene, 0xfff6db, 0, 0, 0, 0.075, 0.1),
+);
+function kettle(t) {
+  steam.forEach((o, i) => {
+    const f = (t * 0.7 + i / 3) % 1;
+    o.position.set(11.45 + 0.12 * Math.sin(f * 6 + i), 1.84 + f * 1.08, -0.82);
+    o.scale.setScalar(0.085 * Math.sin(f * Math.PI));
+  });
+}
+// Round breakfast table and two stools, set back from the main aisle.
+for (let j = 0; j < 7; j++)
   box(
-    room,
-    i === 1 ? rose : paper,
-    -6.68 + i * 0.21,
-    1.49,
-    3.21,
-    0.15,
-    0.16,
+    kitchen,
+    j % 2 ? 0xffab85 : 0xffdc90,
+    4.12,
+    0.04,
+    -0.33 + j * 0.22,
+    1.23,
+    0.025,
     0.22,
   );
+const nook = group(kitchen, 2.37, 0, 3.19);
+shadow(nook, 0, 0, 1.7);
+cyl(nook, wood, 0, 0.67, 0, 0.21, 1.3);
+cyl(nook, light, 0, 1.33, 0, 1.18, 0.2);
+cyl(nook, paper, 0, 1.45, 0, 0.48, 0.09);
+for (const k of [-1, 1]) {
+  const x = k * 1.46;
+  cyl(nook, wood, x, 0.41, 0.27, 0.16, 0.82);
+  cyl(nook, rose, x, 0.88, 0.27, 0.48, 0.23);
+  mug(nook, k * 0.76, 1.43, 0.1, k === 1 ? mint : blue);
+  orb(nook, k === 1 ? 0xff7d63 : gold, 0.17 * k, 1.68, 0, 0.2, 0.2);
+  box(nook, leaf, 0.16 * k, 1.89, 0, 0.13, 0.07, 0.07);
+}
 for (const [x, z, s] of [
-  [-6.67, 4.8, 1.8],
-  [-6.62, -4.55, 1.95],
-  [6.54, 4.43, 1.66],
-  [6.79, -2.84, 1.13],
+  [-6.62, -4.55, 1.6],
+  [-6.67, 4.8, 1.35],
 ]) {
   shadow(room, x, z, 0.75);
   plant(room, x, 0, z, s);
@@ -716,16 +792,112 @@ function fitOffice(count) {
       worker.p.traverse((o) => (o.castShadow = false));
       pets.push(worker);
     }
-    plant(row, -6.64, 0, z + 1, 1.23);
-    plant(row, 6.64, 0, z - 1, 1.04);
+    if (annex.length % 2 === 0) plant(row, -6.64, 0, z + 1, 1.13);
   }
   annex.forEach((row, i) => (row.visible = i < required));
   extraRows = required;
   gl.shadowMap.needsUpdate = true;
   resize();
 }
+// Walk along the open aisle at the foot of each row, then turn into the chair.
+const arrivals = new Map();
+export function enter(rows) {
+  for (const a of rows) arrivals.set(a.id, {});
+}
+function arrive(worker, a, dt, reduce) {
+  const trip = arrivals.get(a.id);
+  if (!trip) return false;
+  if (reduce) {
+    arrivals.delete(a.id);
+    worker.p.position.copy(worker.home);
+    return false;
+  }
+  const { p, home } = worker;
+  if (!trip.route) {
+    const lane = home.z < 0 ? 0.3 : home.z + 1.64;
+    p.position.set(home.z < 6 ? 12.95 : 8.1, 0, lane);
+    trip.route = [new T.Vector3(home.x, 0, lane), home.clone()];
+  }
+  const dir = trip.route[0].clone().sub(p.position),
+    length = dir.length();
+  face(p, Math.atan2(dir.x, dir.z), dt, false);
+  p.position.addScaledVector(dir.normalize(), Math.min(length, dt * 4.05));
+  if (length <= dt * 4.05) trip.route.shift();
+  if (trip.route.length) return true;
+  arrivals.delete(a.id);
+  return false;
+}
+function cheerPose(worker, age, clap, t, mini = false) {
+  const { p, body, head, hands, feet, eyes } = worker;
+  if (worker.stars) worker.stars.visible = false;
+  if (worker.clapMarks) worker.clapMarks.visible = false;
+  if (age == null && !clap) return;
+  const waving = age != null;
+  const swing = Math.sin(t * 9),
+    beat = Math.abs(Math.sin(t * 10));
+  if (waving) {
+    const rise = mini ? 0.32 : 0.39;
+    const spring = Math.sin(Math.min(age * 5, 1) * Math.PI) * 0.25;
+    const lift = rise + spring + 0.065 * Math.max(0, swing);
+    body.position.y = (mini ? -0.58 : 0) + lift;
+    feet.forEach((f) => {
+      f.position.y = (mini ? 0.2 : 0.76) + lift;
+      f.position.z = 0.11;
+    });
+    head.rotation.z = 0.12 * swing;
+    head.rotation.x = -0.09;
+    worker.mouth.scale.y = 1.8;
+    if (!worker.stars) {
+      const stars = (worker.stars = group(p));
+      for (let i = 0; i < 6; i++) {
+        const star = group(stars);
+        const c = [gold, rose, mint][i % 3];
+        box(star, c, 0, 0, 0, 0.1, 0.31, 0.06);
+        box(star, c, 0, 0, 0, 0.28, 0.1, 0.06);
+      }
+    }
+    worker.stars.visible = true;
+    worker.stars.children.forEach((star, i) => {
+      const f = (age * 0.83 + i / 6) % 1;
+      star.position.set((i % 2 ? 1 : -1) * (0.84 + f * 0.67), 2 + f * 1.33, 0);
+      star.scale.setScalar(0.12 + 0.85 * Math.sin(f * Math.PI));
+      star.rotation.z = f * 2 + i;
+    });
+  } else {
+    head.rotation.x = 0.12 * beat;
+    body.position.y += 0.09 * beat;
+    // Two little pixel ticks pop out on contact.
+    if (!worker.clapMarks) {
+      const marks = (worker.clapMarks = group(body, 0, 1.56, 1.06));
+      for (const k of [-1, 1])
+        box(marks, gold, k * 0.31, 0.06, 0, 0.11, 0.31, 0.1).rotation.z =
+          -k * 0.82;
+    }
+    worker.clapMarks.visible = beat < 0.54;
+    worker.clapMarks.scale.setScalar(1.2 - beat);
+  }
+  hands.forEach((hand, j) => {
+    const k = j ? 1 : -1;
+    if (waving)
+      hand.position.set(k * 1.08 + swing * 0.16, 2.48 + 0.32 * k * swing, 0.32);
+    else hand.position.set(k * (0.18 + 0.44 * beat), 1.5 + 0.09 * beat, 0.78);
+    eyes[j].scale.y = 0.86;
+  });
+}
+function applauseFor(a, t) {
+  const cheer = completions.cheer;
+  return (
+    cheer &&
+    cheer.id !== a.id &&
+    t - cheer.started < 2.55 &&
+    a.state !== "idle" &&
+    a.state !== "done"
+  );
+}
+
 export function leave(indices) {
   for (const index of indices) {
+    arrivals.delete(index.agent.id);
     const original = index.mini
       ? minis.find((m) => m.index === index.i)
       : pets[index.i];
@@ -741,10 +913,13 @@ export function leave(indices) {
     d.p.scale.copy(original.p.scale);
     d.p.position.copy(original.p.position);
     d.body.position.y = -0.58;
-    const lane = original.home.z + 1.7;
+    const lane = original.home.z < 0 ? 0.3 : original.home.z + 1.64;
     const z = index.mini ? original.p.position.z + 0.5 : lane;
     // Leave via the nearest open end of the row.
-    d.route = [new T.Vector3(d.p.position.x, 0, z), new T.Vector3(7.7, 0, z)];
+    d.route = [
+      new T.Vector3(d.p.position.x, 0, z),
+      new T.Vector3(z < 6 ? 12.95 : 8.1, 0, z),
+    ];
   }
 }
 function exits(t, dt, reduce) {
@@ -761,6 +936,15 @@ function exits(t, dt, reduce) {
     d.p.rotation.y = Math.atan2(dir.x, dir.z);
     d.p.position.addScaledVector(dir.normalize(), Math.min(length, dt * 4.6));
     d.body.position.y = -0.57 + 0.12 * Math.abs(Math.sin(t * 14));
+    // Look back and wave goodbye on the way through the doorway.
+    const goodbye = d.route.length === 1 && length < 4;
+    d.head.rotation.y = goodbye ? -0.9 : 0;
+    d.hands[0].position.set(
+      -0.93,
+      goodbye ? 2.34 + 0.28 * Math.sin(13 * t) : 1.25,
+      0.34,
+    );
+    if (!goodbye) d.hands[0].position.x = -0.46;
     d.feet.forEach((f, i) => {
       f.position.y = 0.2;
       f.position.z = 0.26 * Math.sin(t * 14 + i * Math.PI);
@@ -798,6 +982,7 @@ function breaks(agents, groups, t) {
       a.talkingTo == null &&
       groups[j].length === 1 &&
       !visits.has(j) &&
+      !arrivals.has(a.id) &&
       (a.state === "working" || a.state === "thinking"),
   );
   if (i >= 0) {
@@ -806,19 +991,15 @@ function breaks(agents, groups, t) {
     const snack = kind === "snack";
     const home = pets[i].home.clone(),
       lane = home.z + 1.68;
-    const path = [
-      home,
-      new T.Vector3(home.x, 0, lane),
-      new T.Vector3(0.08, 0, lane),
-    ];
-    if (snack)
-      path.push(new T.Vector3(0.08, 0, 0.52), new T.Vector3(6.68, 0, 0.52));
+    const path = [home];
+    if (home.z < 0) path.push(new T.Vector3(home.x, 0, 0.25));
     else
       path.push(
-        new T.Vector3(0.08, 0, 0.28),
-        new T.Vector3(-6.53, 0, 0.28),
-        new T.Vector3(-6.53, 0, 1.46),
+        new T.Vector3(home.x, 0, lane),
+        new T.Vector3(0.08, 0, lane),
+        new T.Vector3(0.08, 0, 0.25),
       );
+    path.push(new T.Vector3(snack ? 10.07 : 8.57, 0, 0.25));
     let distance = 0;
     for (let j = 1; j < path.length; j++)
       distance += path[j].distanceTo(path[j - 1]);
@@ -860,7 +1041,7 @@ function drawMinis(agents, t, reduce) {
         2.25 + 0.84 * Math.floor((j - 3) / 6),
       ];
       const s = reduce ? 0 : t + used * 1.2;
-      m.p.visible = true;
+      m.p.visible = !arrivals.has(manager.id);
       m.p.position.set(home.x + x, 0, home.z + z);
       const members = [manager, ...crew];
       const peers = members.filter(
@@ -879,11 +1060,15 @@ function drawMinis(agents, t, reduce) {
         -0.58 + (a.state === "done" ? 0 : 0.08 * Math.sin(s * 5));
       m.head.rotation.z = 0.14 * Math.sin(s * 2);
       m.feet.forEach((f) => (f.position.y = 0.2));
-      m.hands.forEach(
-        (h, k) =>
-          (h.position.y =
-            1.3 +
-            (a.state === "working" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.12)),
+      m.head.rotation.x = 0;
+      m.mouth.scale.y = 1;
+      m.hands.forEach((h, k) =>
+        h.position.set(
+          k ? 0.47 : -0.47,
+          1.3 +
+            (a.state === "working" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.12),
+          0.49,
+        ),
       );
       m.eyes.forEach(
         (e) =>
@@ -891,6 +1076,15 @@ function drawMinis(agents, t, reduce) {
             a.state === "idle" || a.state === "done" || s % 3.8 > 3.66
               ? 0.1
               : 1),
+      );
+      const wave = m.p.visible ? completions.wave(a, t) : null;
+      if (wave != null) m.p.rotation.y = 0.62;
+      cheerPose(
+        m,
+        reduce && wave != null ? 1 : wave,
+        !reduce && applauseFor(a, t),
+        s,
+        true,
       );
     });
   }
@@ -900,13 +1094,22 @@ function drawMinis(agents, t, reduce) {
   const included = agents.map((a, i) =>
     a.parentId == null ? pets[i] : minis.find((m) => m.index === i),
   );
+  const celebrated =
+    included[agents.findIndex((a) => a.id === completions.cheer?.id)];
   for (const [i, a] of agents.entries()) {
+    if (a.state === "done") continue;
+    if (a.parentId != null && !reduce && celebrated && applauseFor(a, t)) {
+      const delta = celebrated.p.position.clone().sub(included[i].p.position);
+      included[i].p.rotation.y = Math.atan2(delta.x, delta.z);
+      continue;
+    }
     const meeting = agents
       .map((b, j) => j)
       .filter((j) => {
         const b = agents[j];
         return (
           i !== j &&
+          b.state !== "done" &&
           (a.parentId != null || b.parentId != null) &&
           (a.talkingTo === b.id ||
             b.talkingTo === a.id ||
@@ -965,18 +1168,19 @@ export function resize(factor = 1, x = 0, y = 0) {
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
   const scale = preview
-    ? Math.max(20.1 / w, 14.8 / h)
+    ? Math.max(23.65 / w, 17.25 / h)
     : Math.max(
-        (19.95 + extraRows * 3.54) / w,
-        (14.65 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
+        (23.75 + extraRows * 3.54) / w,
+        (16.5 + extraRows * 2.49) / (h - (w < 650 ? 144 : 128)),
       ) / zoom;
   const mid = extraRows * 2.95,
     dist = 1 + extraRows * 0.4;
   camera.far = 100 * dist;
-  camera.position.set(12 * dist, 12.3 * dist, mid + 16 * dist);
-  camera.lookAt(0, 0, mid);
+  const centerX = 2.38;
+  camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
+  camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
-    v = preview ? 1.71 : 1.15 + dy * scale;
+    v = preview ? 1.1 : 0.75 + dy * scale;
   Object.assign(camera, {
     left: u - (w * scale) / 2,
     right: u + (w * scale) / 2,
@@ -984,6 +1188,7 @@ export function resize(factor = 1, x = 0, y = 0) {
     top: v + (h * scale) / 2,
   });
   camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
   const r = Math.min(0.93, 715 / w, 610 / h);
   if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r))
     gl.setSize(Math.round(w * r), Math.round(h * r), false);
@@ -1013,6 +1218,7 @@ function position(el, p, y, rise = 0) {
 }
 const visits = new Map();
 export function reset() {
+  arrivals.clear();
   visits.clear();
   outing = null;
   seenBreaks.clear();
@@ -1039,6 +1245,7 @@ function meetings(agents) {
   const groups = agents.map((a, i) => new Set([i]));
   for (const [i, a] of agents.entries()) {
     for (const [j, b] of agents.entries()) {
+      if (a.state === "done" || b.state === "done") continue;
       if (a.talkingTo !== b.id && !(a.meeting && a.meeting === b.meeting))
         continue;
       const members = new Set([...groups[i], ...groups[j]]);
@@ -1070,8 +1277,15 @@ function tablePath(i, group) {
   ];
 }
 export function draw(all, t, dt, labels, reduce) {
+  kettle(reduce ? 0 : t);
   fitOffice(all.filter((a) => a.parentId == null).length);
   exits(t, dt, reduce);
+  const arriving = new Set();
+  for (const [i, a] of all.entries()) {
+    if (a.parentId != null) continue;
+    if (arrive(pets[i], a, dt, reduce)) arriving.add(i);
+    else if (!visits.has(i)) completions.wave(a, t);
+  }
   const family = drawMinis(all, t, reduce);
   terminals.forEach((fn, i) => {
     if (!all[i] || all[i].parentId != null) fn(false, 0);
@@ -1082,6 +1296,7 @@ export function draw(all, t, dt, labels, reduce) {
     talking = family;
   breaks(agents, groups, t);
   for (const [i, group] of groups.entries()) {
+    if (arriving.has(i)) continue;
     const other = group.find((j) => j !== i);
     const gathering = group.length > 2;
     const visitor =
@@ -1134,6 +1349,11 @@ export function draw(all, t, dt, labels, reduce) {
       talking.set(i, center.multiplyScalar(1 / group.length));
     }
   }
+  const applauded = all.findIndex((a) => a.id === completions.cheer?.id);
+  const target =
+    applauded >= 0 && all[applauded].parentId != null
+      ? minis.find((m) => m.index === applauded)?.p
+      : pets[applauded]?.p;
   pets.forEach(({ p, body, head, hands, feet, eyes, mouth }, i) => {
     const agent = agents[i];
     p.visible = !!agent;
@@ -1146,19 +1366,36 @@ export function draw(all, t, dt, labels, reduce) {
     const holding = stop && (reduce || atStation > 0.45);
     pets[i].cup.visible = holding && !outing.snack;
     pets[i].cookie.visible = holding && outing.snack;
-    const sleeping = agent.state === "idle" || agent.state === "done";
+    const away = visits.has(i) || arriving.has(i);
+    const wave = away ? null : completions.wave(agent, t);
+    const clap = !away && !reduce && target && applauseFor(agent, t);
+    const sleeping =
+      !away &&
+      wave == null &&
+      (agent.state === "idle" || agent.state === "done");
     const other = talking.get(i),
-      walk = visits.has(i) && !stop && other === undefined,
+      walk = arriving.has(i) || (visits.has(i) && !stop && other === undefined),
       think = agent.state === "thinking",
       work = agent.state === "working" && !stop;
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
-    terminals[i](work && !walk && other === undefined, reduce ? 3 : t);
-    if (other !== undefined) {
+    terminals[i](work && !walk && !clap && other === undefined, reduce ? 3 : t);
+    if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
+    else if (clap)
+      face(
+        p,
+        Math.atan2(
+          target.position.x - p.position.x,
+          target.position.z - p.position.z,
+        ),
+        dt,
+        false,
+      );
+    else if (other !== undefined && !arriving.has(i)) {
       const dir = other.clone().sub(p.position);
       face(p, Math.atan2(dir.x, dir.z), dt, reduce);
     } else if (stop) {
-      const reach = outing.snack ? Math.PI : 0;
+      const reach = Math.PI;
       face(p, holding ? 0.52 : reach, dt, reduce);
     } else if (!walk) {
       const monitor = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
@@ -1173,9 +1410,9 @@ export function draw(all, t, dt, labels, reduce) {
         reduce,
       );
     }
-    if (!visits.has(i)) swivels[i].rotation.y = p.rotation.y;
+    if (!away) swivels[i].rotation.y = p.rotation.y;
     body.position.y =
-      (visits.has(i) ? -0.57 : 0) +
+      (away ? -0.57 : 0) +
       (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
     head.rotation.x =
@@ -1193,7 +1430,7 @@ export function draw(all, t, dt, labels, reduce) {
         (sleeping && !walk && other === undefined) || s % 4.1 > 3.95 ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
-        visits.has(i) ? 0.206 + Math.max(0, k * beat) * 0.15 : 0.695,
+        away ? 0.206 + Math.max(0, k * beat) * 0.15 : 0.695,
         walk ? k * beat * 0.25 : 0.3,
       );
       hands[j].position.set(
@@ -1223,9 +1460,24 @@ export function draw(all, t, dt, labels, reduce) {
       prop.position.copy(hands[1].position);
       prop.position.y += 0.16;
       prop.position.z += 0.12;
+      prop.rotation.x = outing.snack ? 0 : -0.78 * lift;
+      prop.scale.setScalar(
+        outing.snack && !reduce
+          ? Math.max(0.46, 1 - 0.26 * Math.floor(atStation / 1.5))
+          : 1,
+      );
+      if (lift > 0.72) eyes.forEach((eye) => (eye.scale.y = 0.14));
       head.rotation.x = 0.1 * lift;
     }
-    labels[i].bubble.classList.toggle("travelling", visits.has(i));
+    if (walk) {
+      body.rotation.z = 0.085 * beat;
+      hands.forEach(
+        (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
+      );
+    } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
+    if (sleeping) head.rotation.x = 0.33 + 0.1 * Math.sin(s * 1.8);
+    cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
+    labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];
     const onBreak = visits.get(i)?.key === "break";
     const visible = showMessage(message, t, onBreak);
@@ -1234,10 +1486,15 @@ export function draw(all, t, dt, labels, reduce) {
     }
     if (visible) typeBubble(bubble, message, t, reduce);
     bubble.hidden = !visible;
-    position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
+    position(labels[i].tag, p.position, away ? -0.18 : 0.04);
     const tail =
       message.type === "thinking" ? (w <= 740 || h <= 575 ? 16 : 25) : 0;
-    position(bubble, p.position, 3.14 - (visits.has(i) ? 0.57 : 0), tail);
+    position(
+      bubble,
+      p.position,
+      wave != null ? 3.85 : 3.14 - (away ? 0.57 : 0),
+      tail,
+    );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.
@@ -1252,21 +1509,23 @@ export function draw(all, t, dt, labels, reduce) {
     .sort((a, b) => b.r.bottom - a.r.bottom);
   const placed = [];
   for (const { b, r } of boxes) {
+    const shift = Math.max(8 - r.left, Math.min(0, w - 8 - r.right));
     let lift = 0;
     for (const q of placed) {
       if (
-        r.left < q.right + 7 &&
-        r.right > q.left - 7 &&
+        r.left + shift < q.right + 7 &&
+        r.right + shift > q.left - 7 &&
         r.bottom - lift > q.top - 12 &&
         r.top - lift < q.bottom + 9
       )
         lift = r.bottom - q.top + 12;
     }
-    lift = Math.max(0, Math.min(lift, r.top - 6));
-    if (lift) b.style.translate = "0 -" + Math.round(lift) + "px";
+    lift = Math.min(lift, r.top - 7);
+    if (lift || shift)
+      b.style.translate = Math.round(shift) + "px " + Math.round(-lift) + "px";
     placed.push({
-      left: r.left,
-      right: r.right,
+      left: r.left + shift,
+      right: r.right + shift,
       top: r.top - lift,
       bottom: r.bottom - lift,
     });

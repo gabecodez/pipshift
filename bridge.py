@@ -2,7 +2,7 @@
 import argparse
 from discovery import discover
 from runner import Studio
-from office import Office, COLORS, ITEMS
+from office import Office, COLORS, ITEMS, environment
 import json
 import os
 from pathlib import Path
@@ -37,6 +37,8 @@ def field(obj, key, limit=128):
 def handle(method, path, data, rows=None):
     if rows is None:
         rows = list(agents.values())
+    if method == "GET" and path == "/environment":
+        return 200, environment(office.view(rows), data.get("id"))
     if method == "GET" and path in ("/agents", "/roster"):
         team = office.view(rows)
         if path == "/roster":
@@ -175,14 +177,17 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
-            scan = self.server.scan and parts.path in ("/agents","/roster","/actions")
+            share = parts.path in ("/create", "/prompt") and data.get("environment") is True
+            scan = self.server.scan and (share or parts.path in ("/agents", "/roster", "/actions", "/environment"))
             rows = discover() if scan else []
             with lock:
                 if action:
-                    status, result = studio.action(parts.path[1:], data)
+                    if share:
+                        rows = office.view(seat_local(studio.merge(rows, True), self.server.order))
+                    status, result = studio.action(parts.path[1:], data, rows)
                 else:
-                    if studio and parts.path in ("/agents", "/roster"):
-                        rows = studio.merge(rows, local_ui)
+                    if studio and parts.path in ("/agents", "/roster", "/environment"):
+                        rows = studio.merge(rows, local_ui or parts.path == "/environment")
                     seats = seat_local(rows, self.server.order) if scan or (studio and self.command == "GET") else None
                     status, result = handle(self.command, parts.path, data, seats)
                 body = json.dumps(result).encode()
@@ -198,7 +203,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve")
     serve.add_argument("--manual", action="store_true")
-    serve.add_argument("--launch", action="store_true", help="Allow this computer's local UI to run Pi and OpenCode")
+    serve.add_argument("--launch", action="store_true", help="Allow this computer's local UI to run Pi, OpenCode and Claude Code")
     update = commands.add_parser("update")
     update.add_argument("id")
     update.add_argument("--name")
@@ -213,6 +218,7 @@ def main():
     update.add_argument("--summary")
     update.add_argument("--talking-to", dest="talkingTo")
     commands.add_parser("roster")
+    commands.add_parser("environment").add_argument("id", nargs="?")
     for action in ("leave", "snack", "water", "return"):
         commands.add_parser(action).add_argument("id")
     desk = commands.add_parser("desk")
@@ -244,12 +250,12 @@ def main():
         parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
-    path = {"update":"agents","leave":"leave","answer":"answer","roster":"roster"}.get(cmd,"actions")
+    path = {"update":"agents","leave":"leave","answer":"answer","roster":"roster","environment":"environment"}.get(cmd,"actions")
     if path == "actions":
         data["action"] = cmd
     payload = None if cmd=="roster" else json.dumps(data).encode()
-    if cmd == "answer":
-        path += "?" + urlencode(data)
+    if cmd in ("answer", "environment"):
+        path += "?" + urlencode({k: v for k, v in data.items() if v is not None})
         payload = None
     req = Request(LOCAL + "/" + path, data=payload,
                   headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})

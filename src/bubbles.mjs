@@ -3,7 +3,7 @@ const segmenter =
     ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
     : null;
 
-// Only animate the two-line preview. Keep the whole message available for inspection.
+// Only animate the bounded preview. Keep the whole message available for inspection.
 function dialogue(snapshot, text, type, now, previous) {
   const extending = previous?.type === type && text.startsWith(previous.text);
   const start = extending ? visibleLength(previous, now) : 0;
@@ -16,8 +16,10 @@ function dialogue(snapshot, text, type, now, previous) {
     const glyph = part.segment ?? part;
     end += glyph.length;
     steps.push({ at, end });
-    if (steps.length === 64) break;
-    at += type === "thinking" ? 0.058 : 0.044;
+    if (steps.length === 128) break;
+    at +=
+      (type === "thinking" ? 0.058 : 0.044) *
+      (steps.length <= 2 ? 1 : Math.min(1, 65 / Math.min(128, text.length)));
     if (/[.!?…。！？]/u.test(glyph)) at += 0.15;
     else if (/[,;:，]/u.test(glyph)) at += 0.08;
   }
@@ -60,8 +62,7 @@ export function updateMessage(previous, agent, now) {
       return { ...previous, ...snapshot };
     return dialogue(snapshot, question, "help", now, previous);
   }
-  if (agent.state === "idle" || (agent.state === "done" && !agent.managed))
-    return snapshot;
+  if (agent.state === "idle") return snapshot;
 
   const thought = summary && summary !== previous?.summary;
   const speech = output && output !== previous?.output;

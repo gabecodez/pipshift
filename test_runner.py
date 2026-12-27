@@ -79,3 +79,34 @@ class StudioTest(TestCase):
         self.assertFalse(popen.call_args.kwargs.get("shell"))
         self.assertNotIn("PIPSHIFT_TOKEN", popen.call_args.kwargs["env"])
         self.assertEqual(prompt.encode(), proc.communicate.call_args.args[0])
+
+    @mock.patch("runner.Thread")
+    def test_prompt_context_is_opt_in_and_never_reveals_other_agents(self, thread):
+        rows = [dict(id="secret", name="secret", state="idle", output="secret")]
+        self.studio.action("create", self.data, rows)
+        self.assertIsNone(thread.call_args.kwargs["args"][2])
+        data = dict(self.data, environment=True)
+        self.studio.action("create", data, rows)
+        session, prompt, context = thread.call_args.kwargs["args"]
+        self.assertEqual(context["yourDesk"], 2)
+        self.assertEqual(context["agentsByState"]["working"], 1)
+        with mock.patch("runner.invoke", return_value="OK") as invoke:
+            self.studio.turn(session, prompt, context)
+            message = invoke.call_args.args[4]
+            self.assertIn("kitchen", message)
+            self.assertNotIn("secret", message)
+        self.assertEqual(session["agent"]["history"][0]["prompt"], self.data["prompt"])
+
+    @mock.patch("runner.subprocess.Popen")
+    def test_claude_starts_and_resumes_chat_with_tools_disabled(self, popen):
+        proc = popen.return_value.__enter__.return_value
+        proc.returncode = 0
+        proc.communicate.return_value = (b"Hello", None)
+        for resume in (False, True):
+            reply = runner.invoke("claude", "Claude Code", "sid", "/tmp", "Hi", resume)
+            self.assertEqual("Hello", reply)
+            args = popen.call_args.args[0]
+            self.assertEqual(args[-2:], ["--resume" if resume else "--session-id", "sid"])
+            self.assertEqual("", args[args.index("--tools")+1])
+            self.assertIn("--strict-mcp-config", args)
+            self.assertEqual(b"Hi", proc.communicate.call_args.args[0])

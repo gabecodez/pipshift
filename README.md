@@ -2,7 +2,7 @@
 
 [Project site](https://gabecodez.github.io/pipshift/) · [Try the interactive demo](https://gabecodez.github.io/pipshift/office.html) · [MIT license](LICENSE)
 
-**An open-source visual workspace for AI agents.** Start an OpenCode or Pi conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
+**An open-source visual workspace for AI agents.** Start an OpenCode, Pi or Claude Code conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
@@ -11,6 +11,8 @@
 The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
 The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+
+When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
 
 The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
@@ -24,10 +26,10 @@ cd pipshift
 python3 bridge.py serve --launch
 ```
 
-Choose **+ Create** in the [local office](http://127.0.0.1:8765/), pick **OpenCode** or **Pi** and enter a prompt. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.
+Choose **+ Create** in the [local office](http://127.0.0.1:8765/), pick **OpenCode**, **Pi** or **Claude Code** and select **Start harness**. The agent walks to a cubicle. Enter your own first prompt or leave it blank to request a short greeting. Both options invoke your configured provider. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.
 
-- **Prerequisites** — install and sign in to your preferred CLI first. The bridge finds `pi` and `opencode` on its PATH at startup. Use a compatible Node runtime for Pi. Launch was tested on Linux with Pi supporting `--session-id` and OpenCode supporting `run --standalone --session`.
-- **Scope** — creation starts a chat in a new temporary directory using the CLI's configured provider. Provider charges may apply. The bridge sends prompts via standard input, asks OpenCode to deny tools and disables Pi tools and extensions. This is a chat interface. It has no project editor or sandbox. Use trusted CLI installations and configurations.
+- **Prerequisites** — install and sign in to your preferred CLI first. The bridge finds `pi`, `opencode` and `claude` on its PATH at startup. Use a compatible Node runtime for Pi. Launch was tested on Linux with Pi supporting `--session-id` and OpenCode supporting `run --standalone --session`.
+- **Scope** — creation starts a chat in a new temporary directory using the CLI's configured provider. Provider charges may apply. The bridge sends prompts via standard input, asks OpenCode to deny tools and disables Pi tools and extensions. Claude Code uses print mode with built-in tools, skills and hooks disabled and strict MCP configuration. This is a chat interface. It has no project editor or sandbox. Use trusted CLI installations and configurations.
 - **Lifetime** — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a desk clears its temporary work directory. CLIs and their providers may retain their own history.
 - **Access** — omit `--launch` for monitoring alone. Only the loopback UI offers real creation and follow-ups. The bridge checks the browser origin and request headers. Other local programs can imitate these headers, so use launch mode on a trusted single-user computer. Existing sessions discovered in other apps remain read-only.
 
@@ -38,7 +40,7 @@ Open [the local office](http://127.0.0.1:8765) on the same machine in a modern b
 * **Local sessions** — read-only readers for Orca, OpenCode (two SQLite layouts), Pi, Codex, Claude Code, GitHub Copilot CLI, Cursor, OpenClaw and Gemini CLI. They look in standard local session directories. Paths and record formats vary across versions. An unsupported store can leave a desk empty.
 * **Subagents** — Orca producer IDs, OpenCode parent IDs, Codex parent thread IDs, Claude Code subagent directories and explicit Pi parentSessionId fields identify teams. Deeper branches appear beside the top-level manager. A harness without parent metadata needs an explicit parentId update.
 * **Process presence on Linux** — when no recent session is available for a harness, matching same-user processes share one sleeping placeholder per harness. Direct children of Orca’s provider launcher are excluded. Distinct sessions still get separate desks. Examples include Aider, Goose, Qwen Code, Kimi Code, Hermes Agent, Amp, Crush, Cline, Roo Code, Kilo Code, OpenHands, Continue, Droid, Mistral Vibe, Grok, Amazon Q, Kiro, Antigravity and Junie. This is a name match and can miss wrappers or match unrelated programs. It cannot tell whether a job is active or read its output. See [the registry](src/harnesses.json) for aliases and avatar palettes. A palette alone does not imply detection.
-* **Activity** — detected sessions with no recent events sleep after 90 seconds and leave after five minutes. Completed turns sleep for up to one minute. Process-only entries disappear when the executable exits. These are heuristics. Long silent runs can time out. Explicitly registered agents stay until they send a leave event. There is no fixed seat cap. Large teams require more GPU resources and zooming.
+* **Activity** — detected sessions with no recent events sleep after 90 seconds and leave after five minutes. Discovery reports completed turns for up to one minute. The open office holds unacknowledged results after that window. Process-only entries disappear when the executable exits. These are heuristics. Long silent runs can time out. Explicitly registered agents stay until they send a leave event. There is no fixed seat cap. Large teams require more GPU resources and zooming.
 
 Only visible assistant text in a supported record is displayed, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift does not display private reasoning, prompt records or tool arguments. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
 
@@ -71,12 +73,15 @@ A trusted agent can use the bridge CLI from its own tools. Give it its roster ID
 
 ```bash
 python3 bridge.py roster
+python3 bridge.py environment lead
 python3 bridge.py desk lead --color mint --item aquarium --mug lemon
 python3 bridge.py meet lead review tests --seconds 30
 python3 bridge.py return lead
 python3 bridge.py snack lead
 python3 bridge.py water review
 ```
+
+Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
 
 These are independent examples. Replace the IDs with active managers from the roster. For example, an agent can call a review once a feature is ready, then take a break while tests run. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
 
@@ -92,6 +97,7 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 
 | Request | Body or result |
 | --- | --- |
+| GET /environment?id=lead | Layout, team counts, amenities and optional seat location. Requires the bridge token. |
 | GET /roster | List IDs, names, availability, personalized desk choices and active actions without task messages. |
 | POST /actions | Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |

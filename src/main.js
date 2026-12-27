@@ -1,7 +1,8 @@
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
+import { completions } from "./lifecycle.mjs";
 import { showcase } from "./showcase.mjs";
-import { draw, hit, reset, resize, leave, preview } from "./world";
+import { draw, hit, reset, resize, leave, enter, preview } from "./world";
 const $ = (s) => document.querySelector(s),
   canvas = $("#world"),
   modal = $("dialog"),
@@ -38,7 +39,7 @@ const initial = [
     "Sunrise or starry sky?",
   ],
   ["Pi", "Plan the next release", 24, "thinking"],
-  ["Claude Code", "Run the browser tests", 83, "working"],
+  ["Claude Code", "Run the browser tests", 94, "working"],
 ];
 let agents = [],
   logs = [],
@@ -74,6 +75,7 @@ function speech(a) {
 }
 const percent = (a) => (a.progress == null ? "" : a.progress + "%");
 function sync() {
+  completions.update(agents);
   const total = agents.filter((a) => a.parentId == null).length;
   while (labels.length < total) labels.push(makeLabel(labels.length));
   const present = new Set(agents.map((a) => a.id));
@@ -117,7 +119,9 @@ function sync() {
   $("#empty").hidden = !live || agents.length > 0;
   $("#agents strong").textContent = agents.length;
   const badge = $("#inbox strong");
-  badge.textContent = agents.filter((a) => a.question).length;
+  badge.textContent = agents.filter(
+    (a) => a.question || completions.pending(a),
+  ).length;
   badge.hidden = badge.textContent === "0";
   $("#connect span").textContent = live ? live.status : "Demo office";
   $("#connect i").dataset.state =
@@ -128,6 +132,7 @@ function demo() {
   live = null;
   reset();
   messages.clear();
+  completions.clear();
   elapsed = 0;
   offset = 0;
   paused = false;
@@ -191,12 +196,15 @@ function tick() {
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
       a.state = "done";
-      a.output =
-        "Demo reply · " +
-        a.harness +
-        " received prompt " +
-        (a.history.length + 1) +
-        ".";
+      a.output = a.environment
+        ? "Demo · " +
+          agents.filter((b) => b.parentId == null).length +
+          " occupied cubicles, with snacks and water in the kitchen on the right."
+        : "Demo reply · " +
+          a.harness +
+          " received prompt " +
+          (a.history.length + 1) +
+          ".";
       a.history.push({ prompt: a.task, answer: a.output });
       delete a.due;
       log(a.name + " · " + a.output);
@@ -204,6 +212,7 @@ function tick() {
   if (n % 6 === 0)
     agents.forEach((a, i) => {
       if (
+        completions.pending(a) ||
         a.managed ||
         a.parentId != null ||
         a.meeting ||
@@ -233,15 +242,21 @@ function tick() {
       }
     });
   if (n % 55 === 0 && !agents.some((a) => a.question)) {
-    const a =
-      agents.find(
-        (b) =>
-          b.parentId == null &&
-          !b.outing &&
-          !b.meeting &&
-          b.talkingTo == null &&
-          !agents.some((c) => c.talkingTo === b.id),
-      ) || agents[3];
+    const a = agents.find(
+      (b) =>
+        b.parentId == null &&
+        !b.managed &&
+        !completions.pending(b) &&
+        !b.outing &&
+        !b.meeting &&
+        b.talkingTo == null &&
+        !agents.some((c) => c.talkingTo === b.id),
+    );
+    if (!a) {
+      sync();
+      refresh?.();
+      return;
+    }
     a.question = "Which browser should I check next?";
     a.state = "help";
     log(a.name + " · " + a.question);
@@ -287,7 +302,7 @@ function frame(ms) {
     elapsed += dt;
     if (!live) tick();
   }
-  if (!modal.open) draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
+  draw(agents, elapsed, paused ? 0 : dt, labels, reduce);
   if (preview && !previewReady) {
     previewReady = true;
     signalPreview("office-ready");
@@ -403,7 +418,7 @@ function append(tag, msg, parent = section) {
   return el;
 }
 let sampleId = 0;
-function demoTurn(id, harness, prompt) {
+function demoTurn(id, harness, prompt, environment) {
   let a = agents.find((b) => b.id === id);
   if (!a) {
     a = {
@@ -414,17 +429,14 @@ function demoTurn(id, harness, prompt) {
       history: [],
       progress: null,
     };
-    agents.splice(
-      agents.findIndex((b) => b.parentId != null),
-      0,
-      a,
-    );
-    reset();
+    agents.splice(agents.filter((b) => b.parentId == null).length, 0, a);
+    enter([a]);
   }
+  a.environment = environment;
   a.task = prompt;
   a.state = "working";
   a.output = "";
-  a.due = elapsed + 2;
+  a.due = elapsed + (id == null ? 5 : 2);
   paused = false;
   sync();
 }
@@ -454,6 +466,11 @@ function studioForm(a) {
       : "Simulated replies only. Your prompt stays in this tab.",
     form,
   );
+  const share = append("label", "", form);
+  share.className = "context-choice";
+  const context = append("input", "", share);
+  context.type = "checkbox";
+  share.append("Include office layout, desk and team counts");
   if (!link) {
     const setup = append("a", "Run real agents locally ↗", note);
     setup.href = "https://github.com/gabecodez/pipshift#start-your-office";
@@ -477,6 +494,12 @@ function studioForm(a) {
         current?.state === "working" ? "Working…" : "Send prompt";
     if (close) close.disabled = submit.disabled;
   }
+  if (!a) {
+    input.required = false;
+    input.placeholder = "Optional · Leave blank for a short hello";
+    submit.textContent = link ? "Start harness" : "Start demo harness";
+    note.prepend("A blank prompt sends a greeting request. ");
+  }
   const close = a ? append("button", "Close desk", form) : null;
   if (close) {
     close.type = "button";
@@ -487,8 +510,11 @@ function studioForm(a) {
       try {
         if (link) {
           await api(link, "dismiss", { id: a.id });
+          completions.acknowledge(a);
           poll(link);
         } else {
+          completions.acknowledge(a);
+          refresh = null;
           receive(agents.filter((b) => b !== a));
         }
         modal.close();
@@ -504,7 +530,7 @@ function studioForm(a) {
     const fill = ({ tools }) => {
       if (!tools.length) {
         error.textContent =
-          "Install Pi or OpenCode on your PATH and restart the bridge.";
+          "Install Pi, OpenCode or Claude Code on your PATH and restart the bridge.";
         return;
       }
       for (const tool of tools) select.add(new Option(tool, tool));
@@ -512,7 +538,7 @@ function studioForm(a) {
       select.disabled = false;
       toggle();
     };
-    if (!link) fill({ tools: ["OpenCode", "Pi"] });
+    if (!link) fill({ tools: ["OpenCode", "Pi", "Claude Code"] });
     else
       api(link, "tools", {})
         .then(fill)
@@ -524,7 +550,9 @@ function studioForm(a) {
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
-    const prompt = input.value.trim();
+    const prompt =
+      input.value.trim() ||
+      (!a ? "Say hello and tell me you are ready in one short sentence." : "");
     if (submit.disabled || !prompt) return;
     pending = true;
     toggle(a);
@@ -533,10 +561,12 @@ function studioForm(a) {
         await api(
           link,
           a ? "prompt" : "create",
-          a ? { id: a.id, prompt } : { harness: select.value, prompt },
+          a
+            ? { id: a.id, prompt, environment: context.checked }
+            : { harness: select.value, prompt, environment: context.checked },
         );
         poll(link);
-      } else demoTurn(a?.id, select?.value, prompt);
+      } else demoTurn(a?.id, select?.value, prompt, context.checked);
       if (form.isConnected) modal.close();
       notify(a ? "Prompt sent" : "Desk added · Select the agent to follow up");
     } catch (err) {
@@ -548,7 +578,7 @@ function studioForm(a) {
   return toggle;
 }
 $("#create").onclick = () => {
-  panel("Create agent");
+  panel("Start a harness");
   if (live && !live.local) {
     append("p", "Create agents from your local office.");
     const open = append("a", "Open local office ↗");
@@ -566,7 +596,9 @@ function list(help) {
     help ? "All caught up!" : "Waiting for an agent to check in.",
   );
   refresh = () => {
-    const visible = agents.filter((a) => !help || a.question);
+    const visible = agents.filter(
+      (a) => !help || a.question || completions.pending(a),
+    );
     empty.hidden = visible.length > 0;
     for (const [id, row] of rows) {
       if (!visible.some((a) => a.id === id)) {
@@ -591,8 +623,16 @@ function list(help) {
           : "") +
         a.name +
         " · " +
-        (help ? a.question : a.state);
-      row.querySelector("small").textContent = help ? "Reply ›" : percent(a);
+        (completions.pending(a)
+          ? "Task finished"
+          : help
+            ? a.question
+            : a.state);
+      row.querySelector("small").textContent = completions.pending(a)
+        ? "Review ›"
+        : help
+          ? "Reply ›"
+          : percent(a);
     }
   };
   refresh();
@@ -613,7 +653,25 @@ function detail(i) {
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
   const deskInfo = append("p", "");
   const team = append("div", "");
-  const managed = a.managed && (!live || live.local);
+  const managed = a.managed && !a.closed && (!live || live.local);
+  const ack = append("button", "Acknowledge", section);
+  ack.className = "primary acknowledge";
+  ack.onclick = () => {
+    const current = agents.find((b) => b.id === a.id);
+    if (!current || !completions.pending(current)) return;
+    completions.acknowledge(current);
+    refresh = null;
+    modal.close();
+    if (current.closed) receive(agents.filter((b) => b.id !== current.id));
+    else {
+      if (!live && !current.managed) {
+        current.state = "thinking";
+        current.progress = 0;
+        delete current.output;
+      }
+      sync();
+    }
+  };
   const past = append("details", "");
   past.hidden = true;
   let toggle;
@@ -621,7 +679,15 @@ function detail(i) {
     i = agents.findIndex((b) => b.id === a.id);
     const current = agents[i];
     if (!current || current.id !== a.id) return list(false);
-    if (a.question !== current.question || a.requestId !== current.requestId)
+    ack.hidden = !completions.pending(current);
+    ack.textContent = current.closed
+      ? "Acknowledge & say goodbye"
+      : "Acknowledge";
+    if (
+      a.closed !== current.closed ||
+      a.question !== current.question ||
+      a.requestId !== current.requestId
+    )
       return detail(i);
     const relatives = agents.filter(
       (b) => b.parentId === a.id || b.id === a.parentId,
@@ -705,6 +771,7 @@ function detail(i) {
   };
   append("p", "").className = "summary";
   append("p", "").className = "output";
+  section.append(ack);
   if (managed) toggle = studioForm(a);
   update();
   refresh = update;
@@ -833,6 +900,7 @@ async function api(link, path, data) {
   );
 }
 function receive(next) {
+  next = completions.retain(agents, next);
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
   const gone = [];
   agents.forEach((a, i) => {
@@ -848,7 +916,17 @@ function receive(next) {
     }
   });
   if (gone.length) leave(gone);
-  if (agents.some((a, i) => next[i]?.id !== a.id)) reset();
+  if (agents.some((a, i) => a.parentId == null && next[i]?.id !== a.id))
+    reset();
+  enter(
+    next.filter(
+      (a) =>
+        a.parentId == null &&
+        !agents.some(
+          (b) => b.id === a.id || (b.presenceOnly && b.harness === a.harness),
+        ),
+    ),
+  );
   next.forEach((a) => {
     const prev = agents.find((b) => b.id === a.id);
     if (a.question && a.requestId !== prev?.requestId) beep();
@@ -934,6 +1012,7 @@ $("#connect").onclick = () => {
       logs = [];
       agents = [];
       messages.clear();
+      completions.clear();
       reset();
       paused = false;
       receive(next);

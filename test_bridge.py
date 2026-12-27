@@ -44,3 +44,19 @@ class BridgeTest(unittest.TestCase):
     def test_validation(self):
         with self.assertRaises(ValueError):
             self.update(progress=103)
+
+    def test_environment_reports_shared_desk_and_amenities(self):
+        self.update(output="private")
+        for uid in "bcde":
+            self.update(id=uid)
+        self.update(id="mini", parentId="e")
+        bridge.handle("POST", "/actions", {"id": "a", "action": "water"})
+        status, info = bridge.handle("GET", "/environment", {"id": "mini"})
+        self.assertEqual(200, status)
+        self.assertEqual(info["cubicles"], dict(total=6, occupied=5, perRow=2))
+        self.assertEqual(info["yourDesk"], 5)
+        self.assertEqual(info["yourRow"], 3)
+        self.assertEqual(info["minis"], 1)
+        self.assertTrue(info["kitchen"]["busy"])
+        self.assertNotIn("private", str(info))
+        bridge.office.finish("a")

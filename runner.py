@@ -12,18 +12,23 @@ import time
 import uuid
 
 from discovery import snapshot
+from office import environment
 
 
 def commands():
-    return {name: path for name, exe in (("OpenCode", "opencode"), ("Pi", "pi"))
+    return {name: path for name, exe in (("OpenCode", "opencode"), ("Pi", "pi"), ("Claude Code", "claude"))
             if (path := shutil.which(exe))}
 
 
-def invoke(exe, harness, sid, directory, prompt):
+def invoke(exe, harness, sid, directory, prompt, resume=False):
     env = {k: v for k, v in os.environ.items() if k not in ("PIPSHIFT_TOKEN", "CLUB_TOKEN")}
     if harness == "Pi":
         args = [exe, "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
                 "--no-context-files", "--no-approve", "--offline", "--session-id", sid, "-p"]
+    elif harness == "Claude Code":
+        args = [exe, "--print", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
+                "--settings", '{"disableAllHooks":true}', "--output-format", "text",
+                "--resume" if resume else "--session-id", sid]
     else:
         env["OPENCODE_CONFIG_CONTENT"] = '{"permission":{"*":"deny"}}'
         args = [exe, "run", "--standalone", "--format", "json", "--session", sid]
@@ -78,7 +83,7 @@ class Studio:
             visible.extend(s["agent"].copy() for s in self.sessions.values())
         return visible
 
-    def action(self, command, data):
+    def action(self, command, data, rows=()):
         if command == "tools":
             return 200, {"tools": list(self.tools)}
         uid = data.get("id")
@@ -105,23 +110,32 @@ class Studio:
                 return 400, {"error": "Choose an installed harness."}
             if len(self.sessions) >= 24:
                 return 409, {"error": "Close an unused desk before creating another."}
-            sid = str(uuid.uuid4()) if harness == "Pi" else "ses_" + secrets.token_hex(14)
+            sid = "ses_" + secrets.token_hex(14) if harness == "OpenCode" else str(uuid.uuid4())
             uid = snapshot(harness, sid, 0, "working", "")[1]["id"]
             agent = dict(id=uid, name=harness+" "+uid[-3:].upper(), harness=harness,
                          managed=True, progress=None, history=[])
             session = dict(sid=sid, agent=agent, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
             self.sessions[uid] = session
         agent = session["agent"]
-        agent.update(task=prompt, state="working", output="", failure="")
-        Thread(target=self.turn, args=(session, prompt), daemon=True).start()
+        agent.update(task=prompt, state="working", output="", failure="", completionId=secrets.token_hex(8))
+        context = None
+        if data.get("environment") is True:
+            team = {a["id"]: a for a in rows}
+            team[uid] = agent
+            context = environment(list(team.values()), uid)
+        Thread(target=self.turn, args=(session, prompt, context), daemon=True).start()
         return 202, {"id": uid}
 
-    def turn(self, session, prompt):
+    def turn(self, session, prompt, context=None):
         agent = session["agent"]
         harness = agent["harness"]
         output = failure = ""
         try:
-            output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name, prompt)
+            message = prompt
+            if context:
+                message += "\n\nPipshift virtual office snapshot (JSON)\n" + json.dumps(context)
+            output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name,
+                            message, resume=bool(agent["history"]))
         except subprocess.TimeoutExpired:
             failure = "The agent timed out after 3 minutes. Try a shorter prompt."
         except Exception:

@@ -949,3 +949,46 @@ dialog summary {
   font-size: 11px;
   width: 14px;
 }
+
+/* Reserve room for longer dialogue while keeping the entire message in the inspector. */
+body:not(.preview) main button.bubble {
+  max-width: min(370px, 44vw);
+  height: auto;
+}
+body:not(.preview) main button.bubble.thinking {
+  background: none;
+  border: solid transparent;
+  border-width: 22px 29px;
+  border-image: url("thought.svg") 30% 14% fill stretch;
+  padding: 1px 3px;
+}
+body:not(.preview) main button.bubble.thinking:after {
+  bottom: -53px;
+}
+body:not(.preview) .bubble span {
+  -webkit-line-clamp: 5;
+  min-width: 0;
+}
+.composer .context-choice {
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+}
+.acknowledge {
+  margin: 15px 0;
+  background: #ffe582;
+}
+@media (max-width: 740px), (max-height: 575px) {
+  body:not(.preview) main button.bubble {
+    max-width: min(260px, 55vw);
+  }
+  body:not(.preview) main button.bubble.thinking {
+    border-width: 16px 20px;
+  }
+  body:not(.preview) main button.bubble.thinking:after {
+    bottom: -35px;
+  }
+  body:not(.preview) .bubble span {
+    -webkit-line-clamp: 4;
+  }
+}

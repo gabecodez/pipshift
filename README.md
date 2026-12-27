@@ -1,6 +1,6 @@
 # Pipshift
 
-[Project site](https://gabecodez.github.io/pipshift/) · [Try the interactive demo](https://gabecodez.github.io/pipshift/office.html) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
+[Project site](https://gabecodez.github.io/pipshift/) · [Open the web demo](https://gabecodez.github.io/pipshift/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
 **An open-source visual workspace for AI agents.** Start an OpenCode, Pi or Claude Code conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
@@ -51,6 +51,26 @@ Press and hold a robot for half a second, or select **Pet**, to see it wiggle un
 **Wear it** saves your preferred outfit for that robot in this browser. The robot can still redecorate. Open **Outfit → Let agent choose again** to remove the override and show its latest outfit. Minis choose clothes independently and share their manager’s cubicle. Agents detected in other apps remain read-only unless a trusted adapter sends office actions. The public demo simulates these choices.
 
 ## Start your office
+
+### Desktop app
+
+[Download Pipshift](https://github.com/gabecodez/pipshift/releases/latest) for your machine. The desktop packages include Python, Qt WebEngine, the office and the bridge. Agent CLIs and their sign-ins are separate. The releases are unsigned and macOS builds are not notarized. Your OS may block them. The browser setup below is also available.
+
+| Platform | Start the app |
+| --- | --- |
+| Windows x64 | Extract the whole ZIP, then open `Pipshift.exe` in the Pipshift folder. Keep the bundled files together. |
+| macOS 14+ | Pick Apple silicon or Intel, unzip and move `Pipshift.app` to Applications. |
+| Linux x64 | Extract the tarball on a recent distribution with a desktop session and WebGL 2 support. Run `./Pipshift/Pipshift` from the extraction directory. |
+
+The desktop app starts a local bridge with discovery and chat creation enabled. Use it on a trusted single-user machine. It reuses an existing bridge with matching office files and respects that bridge’s launch settings. If a different app or an incompatible version owns port 8765, Pipshift reports the conflict. The window never shuts down a bridge it joined.
+
+Use **Office → Demo office** to explore with a simulated crew, **Office → Local office** to return, or **Office → Open in browser** to use the same live sessions in a browser. **View → Always on top** keeps the window visible over your editor. Browser and desktop preferences are stored separately. Speech support depends on the runtime. Use a compatible browser if desktop speech recognition is unavailable.
+
+Quitting the window that started the bridge ends its local server and clears in-memory chats and notes. Minimize that window to keep them running. For integrations that need a private bridge token, start the CLI bridge first and then open the app.
+
+### Web and command line
+
+The [public web office](https://gabecodez.github.io/pipshift/office.html) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
 

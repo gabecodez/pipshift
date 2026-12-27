@@ -34,7 +34,7 @@
         <a class="brand" href="./"
           ><img src="logo.svg" width="51" height="51" alt="" />Pipshift</a
         >
-        <a href="#setup">Setup</a
+        <a href="#setup">Download</a
         ><a class="btn repo" href="https://github.com/gabecodez/pipshift"
           >GitHub ↗</a
         >
@@ -52,10 +52,10 @@
           </p>
           <div class="actions">
             <a class="btn play" href="office.html"
-              ><b aria-hidden="true"></b>Try the demo</a
-            ><a class="btn" href="#setup">Run locally</a>
+              ><b aria-hidden="true"></b>Try on web</a
+            ><a class="btn" href="#setup">Get desktop</a>
           </div>
-          <small>Simulated team · No sign-in needed for the demo</small>
+          <small>Web demo · Windows, macOS &amp; Linux apps</small>
         </div>
         <div class="scene">
           <img
@@ -181,19 +181,50 @@
       </section>
       <section id="setup">
         <div>
-          <span class="label">Local setup</span>
-          <h2>Open your office</h2>
+          <span class="label"><i></i> Desktop app · v0.4</span>
+          <h2>Get Pipshift</h2>
           <p>
-            Use Python 3.9+ and a WebGL 2 browser. To create agents, install and
-            sign in to OpenCode, Pi or Claude Code first. Your provider’s usage
-            fees may apply. Sessions found through automatic detection are
-            read-only.
+            Keep Pipshift above your editor as you work. Unpack the app and open
+            it to see supported sessions on this machine. Python and the local
+            bridge are included. Bring your own agent CLIs.
           </p>
-          <a href="https://github.com/gabecodez/pipshift#start-your-office"
-            >Read the setup guide ↗</a
-          >
+          <div class="downloads" aria-label="Desktop downloads">
+            <a
+              class="btn"
+              href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Windows-x64.zip"
+              >Windows <small>x64</small></a
+            >
+            <a
+              class="btn"
+              href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Linux-x64.tar.gz"
+              >Linux <small>x64</small></a
+            >
+            <a
+              class="btn"
+              href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-macOS-arm64.zip"
+              >Mac <small>Apple silicon</small></a
+            >
+            <a
+              class="btn"
+              href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-macOS-x64.zip"
+              >Mac <small>Intel</small></a
+            >
+          </div>
+          <small
+            >Unsigned builds · macOS 14+ ·
+            <a href="https://github.com/gabecodez/pipshift/releases/tag/v0.4.0"
+              >Notes &amp; checksums&nbsp;↗</a
+            >
+          </small>
         </div>
         <div>
+          <span class="label">Web version</span>
+          <h2>Open a browser tab</h2>
+          <p>
+            <a href="office.html">Try a simulated team</a> right away. For your
+            own agents, choose <strong>Office → Open in browser</strong>
+            in the desktop app or run the bridge with Python 3.9+.
+          </p>
           <div class="terminal">
             <div>
               <span>Terminal</span
@@ -209,9 +240,12 @@ cd pipshift
 python3 bridge.py serve --launch</code></pre>
           </div>
           <p>
-            Then open <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a> and
-            select <strong>+ Create</strong>. Use <strong>Talk</strong> to send
-            a message or start a voice conversation.
+            Visit <a href="http://127.0.0.1:8765/">127.0.0.1:8765</a>. To create
+            agents, sign in to the OpenCode, Pi or Claude Code CLI. Provider
+            fees may apply.
+            <a href="https://github.com/gabecodez/pipshift#start-your-office"
+              >Setup guide ↗</a
+            >
           </p>
         </div>
       </section>

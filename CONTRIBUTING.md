@@ -22,6 +22,22 @@ Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:80
 
 To test the bridge with synthetic data, run `python3 bridge.py serve --manual` and open [the local office](http://127.0.0.1:8765/). This disables discovery and leaves launching off. Use the [adapter examples](README.md#explicit-integrations) in another terminal. Port 8765 must be free. If an installed service already owns that port, the static demo and automated tests can run alongside it.
 
+## Build the desktop app
+
+The web and desktop versions use the same `docs/club.js` bundle. Run `npm run check` first. Use Python 3.12 on the target operating system. From the repository root, activate a virtual environment and run these commands.
+
+```sh
+python -m pip install --only-binary=:all: -r desktop/requirements.txt
+python desktop_app.py
+python scripts/package_desktop.py
+```
+
+On Linux, install the Qt runtime libraries listed in [the build workflow](.github/workflows/desktop.yml). [desktop/runtime.py](desktop/runtime.py) owns the loopback server lifecycle and [desktop/window.py](desktop/window.py) implements menus, navigation and permissions. [desktop/Pipshift.spec](desktop/Pipshift.spec) defines the packaged files. Runtime licenses and source links are in [the notices](desktop/NOTICES.md).
+
+The packaging script checks the frozen executable and loopback assets using `--check-package` before archiving the app under `dist/`. Run the executable with `--smoke-test` in a graphical session to verify the WebGL window. A normal launch also needs a manual check of the demo and local menus and closing with an existing bridge.
+
+For a release, dispatch **Desktop packages** in GitHub Actions. Each OS builds its own archive. Select the draft option on main to collect all four packages and SHA-256 checksums for review. Review the draft, check the version and update the download links in `docs/index.html` when publishing a new version.
+
 ## Follow a live update
 
 1. [discovery.py](discovery.py) reads recent local sessions. Each reader yields a timestamp in milliseconds and a snapshot. `discover()` resolves parent links, flattens nested teams and adds process placeholders for unrepresented harnesses on Linux.

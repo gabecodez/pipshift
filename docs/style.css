@@ -259,17 +259,6 @@ main button {
 .bubble.help:hover {
   background: #ffccdc;
 }
-.bubble.thinking {
-  letter-spacing: 2px;
-  padding-bottom: 12px;
-}
-.bubble.thinking:after {
-  border-width: 2px;
-  border-radius: 50%;
-  bottom: -12px;
-  width: 7px;
-  height: 7px;
-}
 [hidden] {
   display: none !important;
 }
@@ -532,9 +521,6 @@ main button.bubble {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.bubble.thinking {
-  background: #e5d6ff;
-}
 .bubble:after {
   left: calc(50% - 6px);
 }
@@ -595,10 +581,6 @@ main button.bubble {
 }
 main button.bubble.help {
   font-size: 15px;
-}
-main button.bubble.thinking {
-  letter-spacing: 0;
-  padding-bottom: 8px;
 }
 @media (max-width: 740px), (max-height: 575px) {
   main button.bubble.help {
@@ -699,11 +681,6 @@ main button.bubble {
   line-height: 1.1;
   padding: 9px 11px 11px;
 }
-.bubble.thinking:after {
-  border-radius: 0;
-  transform: none;
-  bottom: -14px;
-}
 main button.bubble.help {
   font-size: 16px;
   background: #ffaac1;
@@ -789,9 +766,52 @@ main button.bubble.travelling[data-chat="yes"]:after {
 #agents strong {
   min-width: 22px;
 }
-@media(max-width:620px){
-  .bubble:nth-child(8):not(.travelling){transform:translate(-75%,-100%)}
-  .bubble:nth-child(8):not(.travelling):after{left:71%}
-  .bubble:nth-child(4):not(.travelling){transform:translate(-27%,-100%)}
-  .bubble:nth-child(4):not(.travelling):after{left:23%}
+@media (max-width: 620px) {
+  .bubble:nth-child(8):not(.travelling) {
+    transform: translate(-75%, -100%);
+  }
+  .bubble:nth-child(8):not(.travelling):after {
+    left: 71%;
+  }
+  .bubble:nth-child(4):not(.travelling) {
+    transform: translate(-27%, -100%);
+  }
+  .bubble:nth-child(4):not(.travelling):after {
+    left: 23%;
+  }
+}
+
+/* A scalloped pixel silhouette with three separate beads instead of a speech pointer. */
+main button.bubble.thinking {
+  background: url("thought.svg") center / 100% 100% no-repeat;
+  border-radius: 0;
+  box-shadow: none;
+  min-width: 116px;
+  min-height: 63px;
+  padding: 17px 20px 16px;
+  filter: drop-shadow(0 2px 0 #584574);
+}
+main button.bubble.thinking:hover {
+  filter: brightness(1.05) drop-shadow(0 2px 0 #584574);
+}
+main button.bubble.thinking:after {
+  background: url("thought-tail.svg") center / contain no-repeat;
+  width: 29px;
+  height: 31px;
+  bottom: -31px;
+  transform: translateX(-24%);
+  border: 0;
+}
+@media (max-width: 740px), (max-height: 575px) {
+  main button.bubble.thinking {
+    min-width: 82px;
+    max-width: 30vw;
+    min-height: 45px;
+    padding: 12px 11px;
+  }
+  main button.bubble.thinking:after {
+    width: 18px;
+    height: 20px;
+    bottom: -19px;
+  }
 }

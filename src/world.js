@@ -895,12 +895,12 @@ export function hit(x, y) {
   if (mini) return mini.index;
   return pets.findIndex((a) => o && a.p.getObjectById(o.id));
 }
-function position(el, p, y) {
+function position(el, p, y, rise = 0) {
   const v = p.clone();
   v.y += y;
   v.project(camera);
   el.style.left = Math.round(((v.x + 1) * w) / 2) + "px";
-  el.style.top = Math.round(((1 - v.y) * h) / 2) + "px";
+  el.style.top = Math.round(((1 - v.y) * h) / 2 - rise) + "px";
   el.style.zIndex = Math.round(20 + v.y * -8);
 }
 const visits = new Map();
@@ -1124,7 +1124,9 @@ export function draw(all, t, dt, labels, reduce) {
     }
     bubble.hidden = !visible;
     position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
-    position(labels[i].bubble, p.position, 3.14 - (visits.has(i) ? 0.57 : 0));
+    const tail =
+      message.type === "thinking" ? (w <= 740 || h <= 575 ? 16 : 25) : 0;
+    position(bubble, p.position, 3.14 - (visits.has(i) ? 0.57 : 0), tail);
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.

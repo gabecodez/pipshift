@@ -8,17 +8,42 @@ import sqlite3
 import sys
 import time
 import terminal_preview as terminal
+from continuity import boundary
 
 ACTIVE_MS = 300_000
 FINISHED_MS = 60_000
 
 
 def snapshot(source, key, stamp, state, text):
-    uid = sha256(str(key).encode()).hexdigest()[:12]
-    return stamp, dict(id=f"local-{source}-{uid}", name=source, harness=source,
-                       task=f"{source} session", state=state,
-                       progress=100 if state == "done" else None, detected=True,
-                       output=text.strip()[-4000:])
+    compacting = state == "compacting"
+    if compacting:
+        state, text = "active", ""
+    item = dict(id=local_id(source, key), name=source, harness=source,
+                task=f"{source} session", state=state,
+                progress=100 if state == "done" else None, detected=True,
+                output=text.strip()[-4000:])
+    if compacting:
+        item["_compacting"] = True
+    return stamp, item
+
+
+def local_id(source, key):
+    return f"local-{source}-" + sha256(str(key).encode()).hexdigest()[:12]
+
+
+def predecessor(metadata):
+    # Parent and fork IDs mean delegation, not replacement.
+    for field in ("continuedFromSessionId", "continued_from_session_id"):
+        old = metadata.get(field)
+        if isinstance(old, str) and old:
+            return old
+
+
+def continuation(item, metadata):
+    old = predecessor(metadata)
+    if old:
+        item[1]["_continues"] = local_id(item[1]["harness"], old)
+    return item
 
 
 def read_db(path):
@@ -50,12 +75,12 @@ def block_state(blocks):
     return "active"
 
 
-def orca_state(db, turn, child=None):
+def orca_state(db, turn, child=None, completed=False):
     # A turn can include several workers. An open tool belongs to its producer.
     owner = "root=1" if child is None else "root=0 AND producer_agent_id=?"
     params = turn if child is None else (*turn, child)
     where = f"""session_id=? AND epoch=? AND turn_item_id=? AND hidden=0 AND {owner}"""
-    running = db.execute(f"""SELECT 1 FROM journal_items WHERE {where}
+    running = not completed and db.execute(f"""SELECT 1 FROM journal_items WHERE {where}
         AND kind IN ('tool-call','skill','command','file-change','diff')
         AND lifecycle_state IN ('running','in_progress','executing','started') LIMIT 1""", params).fetchone()
     if running:
@@ -64,11 +89,15 @@ def orca_state(db, turn, child=None):
         CASE WHEN kind='status' AND json_valid(payload_json)
              THEN json_extract(payload_json,'$.body.presentation') END
         FROM journal_items WHERE {where} ORDER BY ordinal DESC LIMIT 1""", params).fetchone()
+    if last and last[2] == "compaction":
+        return "compacting"
+    if completed:
+        return "done"
     return "thinking" if last and any(value in THINKING for value in last) else "active"
 
 
 def with_screen(item, snippet):
-    if snippet:
+    if snippet and not item[1].get("_compacting"):
         item[1]["terminal"] = snippet
     return item
 
@@ -106,6 +135,9 @@ def orca(path, now):
             if not turn:
                 continue
             state = {"running": "active", "completed": "done"}.get(turn[1])
+            if turn[1] in ("compacting", "handoff"):
+                yield snapshot("Orca", sid, stamp, "compacting", "")
+                continue
             if not state or (state == "done" and stamp < now - FINISHED_MS):
                 continue
             # Restrict text to visible assistant message blocks in this turn.
@@ -124,8 +156,8 @@ def orca(path, now):
                 if text:
                     break
             scope = (sid, epoch, turn[0])
-            phase = "done" if state == "done" else orca_state(db, scope)
-            manager = snapshot("Orca", sid, stamp, phase, text)
+            manager_phase = orca_state(db, scope, completed=state == "done")
+            manager = snapshot("Orca", sid, stamp, manager_phase, text)
             yield with_screen(manager, orca_screen(db, scope))
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
@@ -137,7 +169,12 @@ def orca(path, now):
                     AND producer_agent_id=? AND kind='message' AND message_role='assistant'
                     AND assistant_prose=1 ORDER BY ordinal DESC LIMIT 1""", (sid,epoch,turn[0],child)).fetchone()
                 output = visible_text(json.loads(row[0])["body"]["blocks"]) if row and row[0] else ""
-                phase = "done" if state == "done" else orca_state(db, scope, child)
+                # The turn marker belongs to the team. A context-only end
+                # must not report successful completions for all the minis.
+                if manager_phase == "compacting" and state == "done":
+                    phase = "compacting"
+                else:
+                    phase = orca_state(db, scope, child, completed=manager_phase == "done")
                 mini = snapshot("Orca", sid+child, stamp, phase, output)
                 mini[1].update(parentId=manager[1]["id"], name=f"Mini {number}", task="Orca subagent")
                 yield with_screen(mini, orca_screen(db, scope, child))
@@ -193,19 +230,24 @@ def opencode(path, now):
         if {"session_message", "session_part"} <= tables:
             for sid, mid, kind, stamp in db.execute("""
                 SELECT session_id,id,type,time_updated FROM session_message
-                WHERE time_updated>? AND type IN ('assistant','idle','user')
+                WHERE time_updated>? AND type IN ('assistant','idle','user','compaction')
                 ORDER BY time_updated DESC,seq DESC""", (now-ACTIVE_MS,)):
                 if sid in seen:
                     continue
                 seen.add(sid)
+                if kind == "idle":
+                    previous = db.execute("""SELECT id,type FROM session_message WHERE session_id=?
+                        AND type IN ('assistant','user','compaction') ORDER BY seq DESC LIMIT 1""", (sid,)).fetchone()
+                    if not previous or previous[1] == "user":
+                        continue
+                    if previous[1] == "compaction":
+                        kind = "compaction"
+                    mid = previous[0]
+                if kind == "compaction":
+                    yield linked(db, tables, "session_v2", sid, stamp, "compacting", "")
+                    continue
                 if kind == "idle" and stamp < now - FINISHED_MS:
                     continue
-                if kind == "idle":
-                    previous = db.execute("""SELECT id FROM session_message WHERE session_id=?
-                        AND type='assistant' ORDER BY seq DESC LIMIT 1""", (sid,)).fetchone()
-                    if not previous:
-                        continue
-                    mid = previous[0]
                 row = db.execute("""SELECT json_extract(data,'$.text') FROM session_part
                     WHERE session_id=? AND message_id=? AND type='text'
                     ORDER BY ordinal DESC LIMIT 1""", (sid, mid)).fetchone() if kind != "user" else None
@@ -213,13 +255,19 @@ def opencode(path, now):
                 item = linked(db, tables, "session_v2", sid, stamp, state, row[0] if row and row[0] else "")
                 yield with_screen(item, opencode_screen(db, mid) if kind != "user" else {})
         if {"message", "part"} <= tables:
-            for sid, mid, stamp, completed, role in db.execute("""
-                SELECT session_id,id,time_updated,json_extract(data,'$.time.completed'),json_extract(data,'$.role')
+            for sid, mid, stamp, completed, role, summary, agent in db.execute("""
+                SELECT session_id,id,time_updated,json_extract(data,'$.time.completed'),json_extract(data,'$.role'),
+                       json_extract(data,'$.summary'),json_extract(data,'$.agent')
                 FROM message WHERE time_updated>? AND json_extract(data,'$.role') IN ('user','assistant')
                 ORDER BY time_updated DESC""", (now-ACTIVE_MS,)):
                 if sid in seen:
                     continue
                 seen.add(sid)
+                if summary == 1 or agent == "compaction" or (role == "user" and db.execute(
+                        "SELECT 1 FROM part WHERE message_id=? AND json_extract(data,'$.type')='compaction' LIMIT 1",
+                        (mid,)).fetchone()):
+                    yield linked(db, tables, "session", sid, stamp, "compacting", "")
+                    continue
                 if role == "user":
                     yield linked(db, tables, "session", sid, stamp, "active", "")
                     continue
@@ -261,6 +309,9 @@ def pi(directory, now):
                 item = json.loads(line)
             except ValueError:
                 continue
+            if boundary(item):
+                state = "compacting"
+                break
             if item.get("type") != "message":
                 continue
             msg = item.get("message", {})
@@ -273,13 +324,15 @@ def pi(directory, now):
             text = visible_text(blocks)
             break
         else:
-            continue
+            if not predecessor(header):
+                continue
+            state = "compacting"
         if state != "done" or stamp >= now - FINISHED_MS:
             item = snapshot("Pi", header.get("id") or path, stamp, state, text)
             if header.get("parentSessionId"):
                 item[1].update(parentId=snapshot("Pi",header["parentSessionId"],stamp,"idle","")[1]["id"],
                                task="Pi subagent")
-            yield with_screen(item, terminal.latest(lines, "Pi"))
+            yield with_screen(continuation(item, header), terminal.latest(lines, "Pi"))
 
 
 def transcript(source, path, now):
@@ -313,6 +366,10 @@ def transcript(source, path, now):
             event = json.loads(line)
         except ValueError:
             continue
+        if boundary(event):
+            if not found or state == "done":
+                found, state = True, "compacting"
+            break
         kind = event.get("type")
         if source == "Codex" and kind in ("event_msg", "response_item"):
             msg = event["payload"]
@@ -366,12 +423,15 @@ def transcript(source, path, now):
                 else:
                     state = block_state(blocks)
                 break
+    metadata = meta if source == "Codex" else first
+    if not found and predecessor(metadata):
+        state, found = "compacting", True
     state = state or "active"
     if found and isinstance(text,str) and (state!="done" or stamp >= now-FINISHED_MS):
         result = snapshot(source,key,stamp,state,text)
         if parent:
             result[1]["parentId"]=snapshot(source,parent,stamp,"idle","")[1]["id"]
-        return with_screen(result, terminal.latest(lines, source))
+        return with_screen(continuation(result, metadata), terminal.latest(lines, source))
 
 
 def files(home, now):
@@ -397,6 +457,9 @@ def files(home, now):
                 continue
             message=json.loads(path.read_text())["messages"][-1]
             text=message.get("content") if message.get("type")=="gemini" else ""
+            if boundary(message):
+                yield snapshot("Gemini CLI", path, stamp, "compacting", "")
+                continue
             calls = message.get("toolCalls") or []
             running = any(call.get("status") in RUNNING for call in calls)
             state = "working" if running else "thinking" if message.get("type") in THINKING else "active"
@@ -480,7 +543,7 @@ def discover():
         parent = item.get("parentId")
         if parent and parent not in results:
             results[parent] = stamp, dict(id=parent, name=item["harness"], harness=item["harness"],
-                task="Project manager", detected=True, progress=None, state="idle", output="")
+                task="Project manager", detected=True, progress=None, state="idle", output="", _placeholder=True)
     # Flatten deeper delegation onto the project manager's desk.
     for stamp,item in results.values():
         parent=item.get("parentId")

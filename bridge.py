@@ -1,6 +1,7 @@
 """Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
 from discovery import discover
+from continuity import Continuity
 from terminal_preview import preview
 from runner import Studio
 from office import Office, DESK, LOOK, BOARD_SIZE, environment
@@ -215,11 +216,15 @@ class Handler(BaseHTTPRequestHandler):
             share = parts.path in ("/create", "/prompt") and data.get("environment") is True
             scan = self.server.scan and (share or parts.path in ("/agents", "/roster", "/actions", "/environment"))
             rows = discover() if scan else []
-            # Only the loopback UI gets automatically detected shell excerpts.
-            if not local_ui or parts.path != "/agents":
-                for row in rows:
-                    row.pop("terminal", None)
             with lock:
+                if scan:
+                    if not hasattr(self.server, "continuity"):
+                        self.server.continuity = Continuity()
+                    rows = self.server.continuity.reconcile(rows)
+                # Only the loopback UI gets automatically detected shell excerpts.
+                if not local_ui or parts.path != "/agents":
+                    for row in rows:
+                        row.pop("terminal", None)
                 if action:
                     if share:
                         rows = office.view(seat_local(studio.merge(rows, True), self.server.order))

@@ -3,6 +3,7 @@ import json
 import re
 import shlex
 from pathlib import PurePath
+from continuity import boundary
 
 SHELLS = {"shell", "bash", "exec_command", "shell_command", "run_shell_command",
           "powershell", "run_terminal_cmd", "run_in_terminal", "exec"}
@@ -133,6 +134,8 @@ def latest(lines, source):
             continue
         if not isinstance(event, dict):
             continue
+        if boundary(event):
+            break
         kind = event.get("type")
         if source == "Codex":
             msg = event.get("payload") or {}

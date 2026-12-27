@@ -74,6 +74,14 @@ Open [the local office](http://127.0.0.1:8765) on the same machine in a modern b
 
 Speech bubbles use visible assistant text in a supported record, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift excludes private reasoning and prompt records from discovery. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
 
+### Context compaction and handoffs
+
+A context reset can happen partway through a task. Pipshift treats structured compaction markers as bookkeeping. The agent keeps its seat and previous activity, and private handoff summaries stay out of the office. A marked session can disappear for up to 30 seconds while its transcript is replaced. Normal closes still take effect immediately. A completed task can still trigger a wave.
+
+The bridge follows a stable session ID automatically. If a replacement transcript changes IDs, the Pi session header or JSONL session metadata can identify its predecessor with `continuedFromSessionId` or `continued_from_session_id` in the same harness. These links are separate from subagent parent IDs. Without an explicit link, unrelated sessions stay separate.
+
+For bridge adapters, keep using the same office `id` across workers. Leave the existing snapshot in place during compaction and resume updates from the new worker. Send `done` when the task finishes and `leave` when the desk closes. Never send the compaction summary as a public work summary.
+
 ### Terminal previews
 
 In the local office, a desk monitor can show the latest shell command, a few lines of output and the exit code. Click the agent to read a larger version. A shared desk cycles through previews every four seconds. With reduced motion, click each agent to see its own preview.

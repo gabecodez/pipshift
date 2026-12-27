@@ -17,7 +17,7 @@
 }
 body {
   margin: 0;
-  background: linear-gradient(#9994eb, #c4b8fb 54%, #ffd6e6);
+  background: #fff;
   color: var(--ink);
   font:
     16px Round,
@@ -751,9 +751,6 @@ svg {
     left: 61%;
   }
 }
-.bubble.quiet {
-  display: none;
-}
 #settings,
 #sound,
 #connect {
@@ -772,18 +769,6 @@ svg {
     width: 17px;
   }
 }
-.bubble.sleep:before {
-  content: "z Z Z";
-  color: #69449c;
-  letter-spacing: 2px;
-}
-.bubble.sleep span,
-.bubble[data-break]:not([data-break=""]) span {
-  display: none;
-}
-.bubble[data-break]:not([data-break=""]):before {
-  content: attr(data-break);
-}
 main button.bubble.travelling[data-chat="yes"] {
   transform: translate(-90%, -122%);
 }
@@ -797,9 +782,6 @@ main button.bubble.travelling[data-chat="yes"]:after {
   main button.bubble {
     max-width: clamp(155px, 17vw, 230px);
   }
-}
-main button.bubble.sleep:hover span {
-  display: -webkit-box;
 }
 .bubble.help {
   z-index: 33 !important;

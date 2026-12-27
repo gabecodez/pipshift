@@ -1,3 +1,4 @@
+import { showMessage } from "./bubbles.mjs";
 import * as T from "three";
 const canvas = document.querySelector("#world");
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false });
@@ -133,8 +134,8 @@ for (let i = 0; i < 18; i++) {
     x += w;
   }
 }
-function wall(x, z, w, turn) {
-  const p = group(room, x, 0, z);
+function wall(x, z, w, turn, owner = room) {
+  const p = group(owner, x, 0, z);
   p.rotation.y = turn;
   box(p, 0xffe6b7, 0, 2.2, 0, w, 4.4, 0.28);
   box(p, 0xef9587, 0, 0.66, 0.15, w, 1.32, 0.1);
@@ -152,7 +153,7 @@ const back = wall(0, -5.68, 15.3, 0),
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
   box(a, wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
-  // Write transparent pixels to reveal the shared sky through the wall.
+  // The window opens onto the same white background as the rest of the office.
   const glass = new T.MeshBasicMaterial({
     color: 0,
     transparent: true,
@@ -271,6 +272,21 @@ box(room, paper, 4.09, 1.44, -4.39, 1, 0.12, 0.86);
 mug(room, 4.1, 1.5, -4.14, paper);
 mug(room, 5, 1.38, -4.41, mint);
 plant(room, 5.93, 1.38, -4.61, 0.91);
+// Keep the snack stop in the open aisle, clear of the desks and help bubbles.
+const tray = group(room, 6.68, 0, -0.78);
+cyl(tray, wood, 0, 0.08, 0, 0.43, 0.14);
+cyl(tray, wood, 0, 0.53, 0, 0.11, 0.91);
+cyl(tray, light, 0, 1, 0, 0.67, 0.14);
+cyl(tray, paper, 0, 1.1, 0, 0.5, 0.06);
+for (const [x, z] of [
+  [-0.2, -0.16],
+  [0.22, -0.1],
+  [0, 0.21],
+]) {
+  cyl(tray, 0xeaa951, x, 1.18, z, 0.207, 0.105);
+  for (const d of [-0.076, 0.076])
+    box(tray, ink, x + d, 1.237, z + d, 0.052, 0.02, 0.052);
+}
 box(room, paper, -6.68, 0.99, 2.52, 1.12, 1.98, 1.13);
 box(room, blue, -6.68, 1.34, 3.1, 0.89, 0.64, 0.07);
 cyl(room, blue, -6.68, 2.53, 2.52, 0.47, 1);
@@ -572,12 +588,16 @@ function fitOffice(count) {
   if (required === extraRows) return;
   if (required < extraRows && departures.some((d) => d.active)) return;
   while (annex.length < required) {
-    const z = 9 + annex.length * 5.9;
+    const depth = 5.9;
+    const z = 9 + annex.length * depth;
+    const wallCenter = 11.65 / 2 + (annex.length + 0.5) * depth;
     const row = group(scene);
     annex.push(row);
-    box(row, 0x874b6d, 0, -0.56, z - 0.2, 15.25, 0.28, 5.9);
-    box(row, 0xdf7991, 0, -0.34, z - 0.2, 15.48, 0.38, 5.9);
-    box(row, 0xffb5ab, 0, -0.14, z - 0.2, 15.55, 0.19, 5.9);
+    const extension = wall(-7.49, wallCenter, depth, Math.PI / 2, row);
+    windowPane(extension, 0, 3.8);
+    box(row, 0x874b6d, 0, -0.56, z - 0.2, 15.25, 0.28, depth);
+    box(row, 0xdf7991, 0, -0.34, z - 0.2, 15.48, 0.38, depth);
+    box(row, 0xffb5ab, 0, -0.14, z - 0.2, 15.55, 0.19, depth);
     for (let j = 0; j < 9; j++)
       box(
         row,
@@ -692,7 +712,7 @@ function breaks(agents, groups, t) {
       new T.Vector3(0.08, 0, lane),
     ];
     if (snack)
-      path.push(new T.Vector3(0.08, 0, -3.85), new T.Vector3(2.57, 0, -4.11));
+      path.push(new T.Vector3(0.08, 0, 0.52), new T.Vector3(6.68, 0, 0.52));
     else
       path.push(
         new T.Vector3(0.08, 0, 0.28),
@@ -999,13 +1019,6 @@ export function draw(all, t, dt, labels, reduce) {
         const v = visits.get(k);
         return !v || (!v.back && v.step >= v.path.length);
       });
-    const bubble = labels[i].bubble;
-    bubble.classList.toggle(
-      "quiet",
-      group.length > 2 &&
-        !agents[i].question &&
-        group[Math.floor(t / 2.5) % group.length] !== i,
-    );
     if (ready) {
       const center = new T.Vector3();
       for (const k of group) center.add(pets[k].p.position);
@@ -1019,8 +1032,11 @@ export function draw(all, t, dt, labels, reduce) {
     if (!agent) return;
     pets[i].dress(agent);
     const stop = outing?.i === i && visits.get(i)?.step >= outing.path.length;
-    pets[i].cup.visible = stop && !outing.snack;
-    pets[i].cookie.visible = stop && outing.snack;
+    if (stop) outing.arrival ??= t;
+    const atStation = stop ? t - outing.arrival : 0;
+    const holding = stop && (reduce || atStation > 0.45);
+    pets[i].cup.visible = holding && !outing.snack;
+    pets[i].cookie.visible = holding && outing.snack;
     const sleeping = agent.state === "idle" || agent.state === "done";
     const other = talking.get(i),
       walk = visits.has(i) && !stop && other === undefined,
@@ -1032,6 +1048,9 @@ export function draw(all, t, dt, labels, reduce) {
     if (other !== undefined) {
       const dir = other.clone().sub(p.position);
       face(p, Math.atan2(dir.x, dir.z), dt, reduce);
+    } else if (stop) {
+      const reach = outing.snack ? Math.PI : 0;
+      face(p, holding ? 0.52 : reach, dt, reduce);
     } else if (!walk) {
       const monitor = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
       const angle = Math.atan2(
@@ -1082,19 +1101,37 @@ export function draw(all, t, dt, labels, reduce) {
         work && !walk && other === undefined ? 0.89 : 0.56,
       );
     }
+    if (stop) {
+      // Reach, turn back toward the room and lift the snack or cup to the mouth.
+      const prop = outing.snack ? pets[i].cookie : pets[i].cup;
+      const lift = reduce ? 0 : Math.max(0, Math.sin((atStation - 1) * 4));
+      hands[1].position.set(
+        0.29 - 0.22 * lift,
+        1.49 + 0.3 * lift,
+        holding ? 0.63 : 0.92,
+      );
+      prop.position.copy(hands[1].position);
+      prop.position.y += 0.16;
+      prop.position.z += 0.12;
+      head.rotation.x = 0.1 * lift;
+    }
     labels[i].bubble.classList.toggle("travelling", visits.has(i));
-    labels[i].bubble.classList.toggle(
-      "sleep",
-      sleeping && !walk && other === undefined,
-    );
-    labels[i].bubble.dataset.break =
-      outing?.i === i ? (outing.snack ? "Snack break" : "Water break") : "";
+    const { bubble, message, tag } = labels[i];
+    const onBreak = visits.get(i)?.key === "break";
+    const visible = showMessage(message, t, onBreak);
+    if (!visible && !bubble.hidden && bubble.matches(":hover")) {
+      tag.classList.remove("reveal");
+    }
+    bubble.hidden = !visible;
     position(labels[i].tag, p.position, visits.has(i) ? -0.18 : 0.04);
     position(labels[i].bubble, p.position, 3.14 - (visits.has(i) ? 0.57 : 0));
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.
-  const balloons = labels.slice(0, agents.length).map((l) => l.bubble);
+  const balloons = labels
+    .slice(0, agents.length)
+    .map((l) => l.bubble)
+    .filter((b) => !b.hidden);
   for (const b of balloons) b.style.translate = "";
   const boxes = balloons
     .map((b) => ({ b, r: b.getBoundingClientRect() }))

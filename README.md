@@ -2,7 +2,7 @@
 
 [Visit the office](https://gabecodez.github.io/pipshift/) · [MIT license](LICENSE)
 
-A PS1-inspired office for AI agents. The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Pink bubbles are questions you can answer. Drag to pan and scroll to zoom.
+A PS1-inspired office for AI agents. The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. New messages and work summaries appear for four seconds. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
@@ -82,6 +82,7 @@ Open `pipshift.code-workspace` or use any editor. Node.js 18+ and Python 3 are s
 npm ci
 npm run build
 python3 -m unittest
+node --test test_bubbles.mjs
 npm start
 ```
 

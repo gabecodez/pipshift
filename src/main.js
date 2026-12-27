@@ -1,68 +1,9 @@
+import { updateMessage } from "./bubbles.mjs";
 import { draw, hit, reset, resize, leave } from "./world";
 const $ = (s) => document.querySelector(s),
-  sky = $("#sky"),
   canvas = $("#world"),
   modal = $("dialog"),
   section = $("section");
-function backdrop() {
-  const w = (sky.width = Math.ceil(innerWidth / 4)),
-    h = (sky.height = Math.ceil(innerHeight / 4));
-  const ctx = sky.getContext("2d");
-  let seed = 129;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < (w * h) / 650; i++) {
-    const x = Math.floor(rnd() * w),
-      y = Math.floor(rnd() * h);
-    ctx.fillStyle = i % 3 ? "#ffffff98" : "#fff2af";
-    ctx.fillRect(x, y, 1, 1);
-    if (i % 3 === 0) {
-      ctx.fillRect(x - 1, y, 3, 1);
-      ctx.fillRect(x, y - 2, 1, 5);
-    }
-  }
-  function cloud(x, y, s) {
-    ctx.save();
-    ctx.translate(Math.round(x), Math.round(y));
-    ctx.scale(s, s);
-    for (const [dy, c] of [
-      [3, "#dfcdff"],
-      [1, "#ffe6f4"],
-      [0, "#fff4f4"],
-    ]) {
-      ctx.fillStyle = c;
-      for (const [a, b, d] of [
-        [-22, 2, 43],
-        [-19, 4, 38],
-        [-16, 6, 29],
-        [-11, 9, 21],
-        [-8, 12, 16],
-        [-5, 14, 10],
-        [11, 7, 5],
-      ])
-        ctx.fillRect(a, dy - b, d, b);
-    }
-    ctx.restore();
-  }
-  ctx.globalAlpha = 0.68;
-  for (const [x, y, s] of [
-    [0.035, 0.29, 2],
-    [0.34, 0.32, 0.64],
-    [0.44, 0.215, 0.85],
-    [0.29, 0.43, 0.68],
-    [0.235, 0.18, 0.7],
-    [0.83, 0.22, 0.85],
-    [0.99, 0.39, 1.7],
-    [0.08, 0.74, 1.3],
-    [0.91, 0.81, 1.6],
-    [0.02, 0.96, 2],
-    [0.27, 1.06, 2],
-    [0.8, 1.09, 2],
-    [1, 1, 2],
-  ])
-    cloud(x * w, y * h, s * Math.min(1, w / 280));
-}
-backdrop();
-window.addEventListener("resize", backdrop);
 const icons = {
   agents: "M3 7h3V4h3v3h5V4h3v3h3v12H3z M7 12v2m8-2v2m-5 2h2",
   inbox: "M2 5h19v14H2z M2 6l9.5 7L21 6",
@@ -105,10 +46,12 @@ let agents = [],
   reduce = matchMedia("(prefers-reduced-motion: reduce)").matches,
   paused = false;
 const labels = [];
+const messages = new Map();
 function makeLabel(i) {
   const tag = document.createElement("button"),
     bubble = document.createElement("button");
   tag.className = "tag";
+  bubble.hidden = true;
   tag.innerHTML = "<i></i><span></span>";
   bubble.onpointerenter = () => tag.classList.add("reveal");
   bubble.onpointerleave = () => tag.classList.remove("reveal");
@@ -118,23 +61,28 @@ function makeLabel(i) {
 }
 const demoLines = [
   ["Header is ready!", "Links are wired up.", "Mobile layout fits!"],
-  ["Drawing the sky…", "Colors are in!", "Added soft clouds."],
+  ["Drawing the sky…", "Colors are in!", "Artwork exported."],
   ["What ships first?", "Sorting the wishlist…", "Drafted a roadmap!"],
   ["12 tests passed!", "Checking Firefox…", "No broken links!"],
 ];
 function speech(a) {
   if (a.question) return a.question;
   if (a.state === "thinking" && a.summary) return a.summary;
-  return a.output || a.summary || (a.detected ? "Working…" : a.task);
+  return a.output || a.summary || a.task;
 }
 const percent = (a) => (a.progress == null ? "" : a.progress + "%");
 function sync() {
   const total = agents.filter((a) => a.parentId == null).length;
   while (labels.length < total) labels.push(makeLabel(labels.length));
+  const present = new Set(agents.map((a) => a.id));
+  for (const id of messages.keys()) if (!present.has(id)) messages.delete(id);
   labels.forEach(({ tag, bubble }, i) => {
     const a = agents[i]?.parentId == null ? agents[i] : null;
-    tag.hidden = bubble.hidden = !a;
-    if (!a) return;
+    tag.hidden = !a;
+    if (!a) {
+      bubble.hidden = true;
+      return;
+    }
     const crew = agents.filter((b) => b.parentId === a.id);
     tag.querySelector("span").textContent =
       a.name + (crew.length ? " +" + crew.length : "");
@@ -143,11 +91,17 @@ function sync() {
       "aria-label",
       [a.name, a.state, percent(a)].filter(Boolean).join(" · "),
     );
-    bubble.className = "bubble " + a.state;
-    const line = speech(a);
-    bubble.title = line;
-    bubble.replaceChildren();
-    append("span", line, bubble);
+    const message = updateMessage(messages.get(a.id), a, elapsed);
+    messages.set(a.id, message);
+    labels[i].message = message;
+    const line = message.text || "";
+    if (bubble.title !== line || bubble.dataset.type !== (message.type || "")) {
+      bubble.className = "bubble " + (message.type || "");
+      bubble.dataset.type = message.type || "";
+      bubble.title = line;
+      bubble.replaceChildren();
+      if (line) append("span", line, bubble);
+    }
     bubble.setAttribute(
       "aria-label",
       (a.question ? "Answer " : "Inspect ") + a.name + " · " + line,
@@ -165,6 +119,7 @@ function sync() {
 function demo() {
   live = null;
   reset();
+  messages.clear();
   elapsed = 0;
   offset = 0;
   paused = false;
@@ -175,7 +130,7 @@ function demo() {
     progress,
     state,
     question,
-    output: demoLines[id][0],
+    summary: state === "thinking" ? demoLines[id][0] : undefined,
   }));
   logs = [];
   agents.push(
@@ -218,36 +173,29 @@ function tick() {
   const n = Math.floor(elapsed);
   if (n === offset) return;
   offset = n;
-  if (
-    n % 64 !== 5 &&
-    n % 64 !== 15 &&
-    n % 6 &&
-    n % 55 &&
-    n % 64 !== 17 &&
-    n % 64 !== 27
-  )
+  const [orca, , pi, claude] = agents;
+  // Let the visitors arrive before anyone speaks. Motion itself is silent.
+  const phase = n % 64;
+  if (n % 6 && n % 55 && ![5, 9, 11, 15, 17, 20, 22, 24, 27].includes(phase))
     return;
-  const pip = agents[0];
-  if (n % 64 === 5) {
-    pip.talkingTo = 2;
-    pip.output = "Ready for review?";
-    agents[2].output = "Yep! Send it over.";
+  if (phase === 5) {
+    orca.talkingTo = pi.id;
     log("Orca went to chat with Pi about the release.");
   }
-  if (n % 64 === 15) {
-    delete pip.talkingTo;
-    pip.output = "Sent the preview!";
-    agents[2].output = "Reviewing the page…";
+  if (phase === 9) orca.output = "Ready for review?";
+  if (phase === 11) pi.output = "Yep! Send it over.";
+  if (phase === 15) {
+    delete orca.talkingTo;
     log("Orca headed back to work.");
   }
-  if (n % 64 === 17) {
+  if (phase === 17) {
     for (const i of [0, 2, 3]) agents[i].meeting = "review";
-    pip.output = "Preview is ready!";
-    agents[2].output = "Adding it to the release.";
-    agents[3].output = "All tests passed!";
     log("Orca, Pi and Claude Code gathered for review.");
   }
-  if (n % 64 === 27) for (const a of agents) delete a.meeting;
+  if (phase === 20) orca.output = "Preview is ready!";
+  if (phase === 22) pi.output = "Adding it to the release.";
+  if (phase === 24) claude.output = "All tests passed!";
+  if (phase === 27) for (const a of agents) delete a.meeting;
   if (n % 6 === 0)
     agents.forEach((a, i) => {
       if (
@@ -255,10 +203,14 @@ function tick() {
         a.meeting ||
         a.question ||
         a.talkingTo ||
-        pip.talkingTo === i
+        orca.talkingTo === i
       )
         return;
-      a.output = demoLines[i][Math.floor(n / 6) % 3];
+      // Progress ticks alone should never generate dialogue.
+      if (Math.floor(n / 6) % 4 === i) {
+        const key = a.state === "thinking" ? "summary" : "output";
+        a[key] = demoLines[i][Math.floor(n / 24) % 3];
+      }
       if (a.state === "done") {
         a.state = "thinking";
         a.progress = 0;
@@ -309,7 +261,7 @@ function hover(i, e) {
   const a = agents[i];
   miniTip.hidden = a?.parentId == null;
   if (!miniTip.hidden) {
-    miniTip.textContent = a.name + " · " + speech(a);
+    miniTip.textContent = a.name;
     miniTip.style.left =
       Math.max(95, Math.min(innerWidth - 95, e.clientX)) + "px";
     miniTip.style.top = e.clientY - 18 + "px";
@@ -721,6 +673,7 @@ $("#connect").onclick = () => {
       live = link;
       logs = [];
       agents = [];
+      messages.clear();
       reset();
       paused = false;
       receive(next);

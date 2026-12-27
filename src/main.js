@@ -1,3 +1,6 @@
+import { setOffice, look, wear, options, outfit, fabrics } from "./outfits.mjs";
+import { pat, tryOn } from "./world";
+import { Voice } from "./voice.mjs";
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
 import { completions } from "./lifecycle.mjs";
@@ -8,6 +11,7 @@ const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   section = $("section");
 const icons = {
+  talk: "M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16",
   agents: "M3 7h3V4h3v3h5V4h3v3h3v12H3z M7 12v2m8-2v2m-5 2h2",
   inbox: "M2 5h19v14H2z M2 6l9.5 7L21 6",
   activity: "M3 3h17v18H3z M7 8h9m-9 4h9m-9 4h5",
@@ -58,7 +62,12 @@ function makeLabel(i) {
   tag.innerHTML = "<i></i><span></span>";
   bubble.onpointerenter = () => tag.classList.add("reveal");
   bubble.onpointerleave = () => tag.classList.remove("reveal");
-  tag.onclick = bubble.onclick = () => detail(i);
+  tag.onclick = () => detail(i);
+  bubble.onclick = () => {
+    const a = agents[i];
+    if (a && messages.get(a.id)?.direct && writable(a)) chat(a.id);
+    else detail(i);
+  };
   $("#labels").append(tag, bubble);
   return { tag, bubble };
 }
@@ -75,6 +84,7 @@ function speech(a) {
 }
 const percent = (a) => (a.progress == null ? "" : a.progress + "%");
 function sync() {
+  setOffice(live?.url || (preview ? "showcase" : "demo"));
   completions.update(agents);
   const total = agents.filter((a) => a.parentId == null).length;
   while (labels.length < total) labels.push(makeLabel(labels.length));
@@ -309,10 +319,24 @@ function frame(ms) {
   }
 }
 requestAnimationFrame(frame);
-let drag = null;
+let drag = null,
+  press;
+function petAgent(a) {
+  pat(a);
+  beep();
+}
+canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
   drag = { x: e.clientX, y: e.clientY, moved: false };
   canvas.setPointerCapture(e.pointerId);
+  clearTimeout(press);
+  const a = agents[hit(e.clientX, e.clientY)];
+  if (a)
+    press = setTimeout(() => {
+      if (!drag || drag.moved || modal.open) return;
+      drag.petted = true;
+      petAgent(a);
+    }, 450);
 };
 const miniTip = append("div", "", document.body);
 miniTip.id = "miniTip";
@@ -341,12 +365,17 @@ canvas.onpointermove = (e) => {
   const x = e.clientX - drag.x,
     y = e.clientY - drag.y;
   if (!drag.moved && Math.hypot(x, y) < 4) return;
+  clearTimeout(press);
   drag = { x: e.clientX, y: e.clientY, moved: true };
   resize(1, x, y);
 };
-canvas.onpointercancel = () => (drag = null);
+canvas.onpointercancel = () => {
+  clearTimeout(press);
+  drag = null;
+};
 canvas.onpointerup = (e) => {
-  if (drag && !drag.moved) {
+  clearTimeout(press);
+  if (drag && !drag.moved && !drag.petted) {
     const i = hit(e.clientX, e.clientY);
     if (i >= 0 && agents[i]) detail(i);
   }
@@ -391,9 +420,11 @@ function notify(msg) {
 }
 function panel(title, html = "") {
   refresh = null;
+  stopVoice();
   section.innerHTML = "<h2></h2>" + html;
   $("h2").textContent = title;
   if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
 }
 $("#close").onclick = () => modal.close();
 modal.onclick = (e) => {
@@ -409,6 +440,7 @@ modal.onclick = (e) => {
 };
 modal.onclose = () => {
   refresh = null;
+  stopVoice();
   section.replaceChildren();
 };
 function append(tag, msg, parent = section) {
@@ -417,6 +449,315 @@ function append(tag, msg, parent = section) {
   parent.append(el);
   return el;
 }
+const voice = new Voice(window);
+let cancelWait;
+function stopVoice() {
+  voice.stop();
+  cancelWait?.();
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) stopVoice();
+});
+window.addEventListener("pagehide", stopVoice);
+modal.addEventListener("cancel", stopVoice);
+function action(parent, text, handler, cls = "") {
+  const b = append("button", text, parent);
+  b.type = "button";
+  b.className = cls;
+  b.onclick = handler;
+  return b;
+}
+function record(input, parent, submit) {
+  const bar = append("div", "", parent);
+  bar.className = "mic-bar";
+  const status = append("small", "", parent);
+  status.className = "voice-status";
+  status.role = "status";
+  const active = () => modal.open && input.isConnected && !document.hidden;
+  const mic = action(bar, "Dictate", () => start(false), "mic");
+  mic.insertAdjacentHTML("afterbegin", icon("talk"));
+  const loop =
+    submit && action(bar, "Voice mode", () => start(true), "voice-mode");
+  const notice = append("small", "", parent);
+  notice.className = "mic-note";
+  notice.textContent = !voice.available
+    ? "Speech input unavailable here. Type or use a browser with speech recognition."
+    : (loop && !voice.duplex ? "Spoken replies unavailable. " : "") +
+      "Your browser may process speech online." +
+      (loop && voice.duplex
+        ? " Voice mode sends each utterance and reads replies aloud."
+        : "");
+  function setBusy(busy = false) {
+    mic.disabled = busy || !voice.available;
+    if (loop) loop.disabled = busy || !voice.duplex;
+  }
+  function start(auto) {
+    if (voice.finish) {
+      voice.stop();
+      return;
+    }
+    if (input.readOnly) return;
+    if (auto && input.value.trim()) {
+      status.textContent = "Send or clear your draft first.";
+      return;
+    }
+    const button = auto ? loop : mic,
+      label = button.innerHTML;
+    input.readOnly = true;
+    if (loop) refresh?.();
+    setBusy(true);
+    button.disabled = false;
+    button.classList.add("recording");
+    button.textContent = auto ? "End voice" : "Cancel mic";
+    voice.start({
+      active,
+      submit: auto ? submit : null,
+      status(state, text) {
+        if (state === "Draft") {
+          const next = [input.value.trim(), text].filter(Boolean).join(" ");
+          if (next.length > input.maxLength) {
+            status.textContent = "Draft too long. Try a shorter phrase.";
+            return;
+          }
+          input.value = next;
+          input.focus();
+        } else status.textContent = state + "…" + (text ? " " + text : "");
+      },
+      finish(reason) {
+        button.innerHTML = label;
+        button.classList.remove("recording");
+        input.readOnly = false;
+        status.textContent = reason;
+        setBusy();
+        refresh?.();
+      },
+    });
+  }
+  setBusy();
+  return (busy) => {
+    if (!input.readOnly) setBusy(busy);
+  };
+}
+function writable(a) {
+  return (
+    a &&
+    !a.closed &&
+    (!live || (live.local && a.managed) || a.messages === true)
+  );
+}
+function conversation(a) {
+  if (!a.managed) return a.conversation || [];
+  const history = a.history || [];
+  return a.state === "working" ? [...history, { prompt: a.task }] : history;
+}
+function busy(a) {
+  return a.managed
+    ? a.state === "working"
+    : !!a.conversation?.length && !a.conversation.at(-1).answer;
+}
+let demoMessage = 0;
+function demoChat(a, prompt) {
+  const id = "chat-" + ++demoMessage;
+  if (a.managed) {
+    demoTurn(a.id, null, prompt, false);
+    a.completionId = id;
+  } else {
+    a.conversation = [
+      ...(a.conversation || []).slice(-7),
+      { messageId: id, prompt },
+    ];
+    setTimeout(() => {
+      if (live || !agents.includes(a)) return;
+      const turn = a.conversation.at(-1);
+      if (turn.messageId !== id) return;
+      turn.answer = /^(hi|hey|hello)\b/i.test(prompt)
+        ? "Hello! I’m " + a.name + ". How can I help?"
+        : "I’m " +
+          a.name +
+          ". My task is to " +
+          a.task.replace(/^./, (c) => c.toLowerCase()) +
+          ".";
+
+      sync();
+      refresh?.();
+    }, 850);
+  }
+  return { messageId: id };
+}
+function chat(id) {
+  const link = live;
+  const choices = agents.filter(writable);
+  const a = choices.find((b) => b.id === id) || choices[0];
+  panel("Talk to an agent");
+  if (!a) {
+    append(
+      "p",
+      "No agents can receive messages here yet. Detected sessions are read only.",
+    );
+    append(
+      "p",
+      "Start a chat with an installed harness or connect an agent with a message inbox.",
+    );
+    action(section, "Start a harness", () => $("#create").click(), "primary");
+    refresh = () => {
+      if (agents.some(writable)) chat();
+    };
+    return;
+  }
+  const picker = append("select", "");
+  picker.setAttribute("aria-label", "Message recipient");
+  function fill() {
+    const options = agents.filter(writable);
+    const current = options.findIndex((b) => b.id === a.id);
+    picker.replaceChildren(
+      ...options.map(
+        (b) =>
+          new Option(
+            b.name + (b.parentId != null ? " · mini" : ""),
+            String(b.id),
+          ),
+      ),
+    );
+    picker.selectedIndex = current;
+    picker.onchange = () => chat(options[picker.selectedIndex].id);
+  }
+  fill();
+  const history = append("div", "");
+  history.className = "chat-log";
+  history.role = "log";
+  const form = append("form", "");
+  form.className = "chat-form";
+  const input = append("textarea", "", form);
+  input.rows = 2;
+  input.maxLength = 4000;
+  input.placeholder = "Message " + a.name + "…";
+  input.setAttribute("aria-label", "Message");
+  const send = append("button", "Send", form);
+  send.className = "primary";
+  const error = append("small", "");
+  error.role = "alert";
+  let posting = false,
+    waiting,
+    previous;
+  const current = () => agents.find((b) => b.id === a.id);
+  const available = () =>
+    modal.open && input.isConnected && live === link && writable(current());
+  function settle(reason, answer) {
+    const w = waiting;
+    if (!w) return;
+    clearTimeout(w.timer);
+    cancelWait = waiting = null;
+    if (reason) w.reject(new Error(reason));
+    else w.resolve(answer);
+  }
+  async function post(prompt, spoken) {
+    if (!available() || posting || busy(current()))
+      throw Error("Wait for this agent to reply.");
+    if (!prompt || prompt.length > 4000)
+      throw Error("Send a message of up to 4,000 characters.");
+    const epoch = voice.epoch;
+    posting = true;
+    update();
+    error.textContent = "";
+    try {
+      const result = link
+        ? await api(link, a.managed ? "prompt" : "message", {
+            id: a.id,
+            prompt,
+          })
+        : demoChat(current(), prompt);
+      if (link === live && link) await poll(link);
+      if (!available()) return;
+      if (!spoken) input.value = "";
+      if (spoken && epoch === voice.epoch) {
+        if (typeof result.messageId !== "string")
+          throw Error("Sent. This bridge cannot match voice replies.");
+        return new Promise((resolve, reject) => {
+          waiting = {
+            id: result.messageId,
+            resolve,
+            reject,
+            timer: setTimeout(
+              () => settle("Still waiting. Check this chat later."),
+              190000,
+            ),
+          };
+          cancelWait = () => settle("Stopped");
+        });
+      }
+    } finally {
+      posting = false;
+      if (available()) update();
+    }
+  }
+  const controls = record(input, section, (text) => post(text, true));
+  append(
+    "small",
+    !link
+      ? "Demo · simulated replies."
+      : a.managed
+        ? "Uses the configured provider. Usage may cost money."
+        : "Messages go to the connected agent’s inbox.",
+  );
+  function update() {
+    const b = current();
+    if (!available()) {
+      if (input.isConnected && modal.open) chat();
+      return;
+    }
+    const list = agents.filter(writable);
+    if (
+      picker.options.length !== list.length ||
+      Array.from(picker.options).some((o, i) => o.value !== String(list[i]?.id))
+    )
+      fill();
+    const turns = conversation(b);
+    const key = JSON.stringify([turns, b.failure]);
+    if (previous !== key) {
+      previous = key;
+      history.replaceChildren();
+      if (!turns.length) append("p", "Say hello to " + b.name + "!", history);
+      for (const turn of turns) {
+        append("p", turn.prompt, history).className = "mine";
+        append("p", turn.answer || "Waiting for " + b.name + "…", history);
+      }
+      if (b.failure) append("p", b.failure, history);
+      history.scrollTop = history.scrollHeight;
+    }
+    const locked = posting || busy(b);
+    controls(locked);
+    send.disabled = locked || input.readOnly;
+    if (!waiting) return;
+    if (b.managed) {
+      if (b.completionId === waiting.id && b.state !== "working")
+        settle(b.failure, b.output);
+    } else {
+      const answer = turns.find(
+        (turn) => turn.messageId === waiting.id,
+      )?.answer;
+      if (answer) settle(null, answer);
+    }
+  }
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (input.readOnly || send.disabled || !input.value.trim()) return;
+    try {
+      await post(input.value.trim(), false);
+    } catch (err) {
+      error.textContent = err.message;
+    }
+  };
+  input.onkeydown = (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      form.requestSubmit();
+    }
+  };
+  refresh = update;
+  update();
+}
+$("#talk").onclick = () => chat();
+
 let sampleId = 0;
 function demoTurn(id, harness, prompt, environment) {
   let a = agents.find((b) => b.id === id);
@@ -459,11 +800,12 @@ function studioForm(a) {
   input.rows = 3;
   input.required = true;
   input.maxLength = 4000;
+  record(input, form);
   const note = append(
     "small",
     link
       ? "Uses your local CLI and its configured provider. Usage may cost money. Chat only, with tools disabled by request."
-      : "Simulated replies only. Your prompt stays in this tab.",
+      : "Simulated replies only.",
     form,
   );
   const share = append("label", "", form);
@@ -553,7 +895,7 @@ function studioForm(a) {
     const prompt =
       input.value.trim() ||
       (!a ? "Say hello and tell me you are ready in one short sentence." : "");
-    if (submit.disabled || !prompt) return;
+    if (input.readOnly || submit.disabled || !prompt) return;
     pending = true;
     toggle(a);
     try {
@@ -647,10 +989,99 @@ $("#activity").onclick = () => {
     append("p", item.msg);
   });
 };
+function closet(a) {
+  panel("Wardrobe");
+  const draft = { ...look(a) };
+  let angle = 0.3;
+  const stage = append("div", "");
+  stage.className = "fitting";
+  const sample = append("canvas", "", stage);
+  sample.width = sample.height = 152;
+  sample.setAttribute("aria-label", a.name + " outfit preview");
+  const turn = (dir) => {
+    angle += (dir * Math.PI) / 4;
+    tryOn(sample, a, draft, angle);
+  };
+  for (const k of [-1, 1]) {
+    const button = action(stage, k === 1 ? "›" : "‹", () => turn(k));
+    button.setAttribute("aria-label", k === 1 ? "Rotate right" : "Rotate left");
+    if (k === -1) stage.prepend(button);
+  }
+  append("small", a.name + " · saved on this browser");
+  const selects = {};
+  for (const [key, caption] of [
+    ["outfit", "Clothes"],
+    ["hat", "Headwear"],
+    ["accessory", "Accessory"],
+  ]) {
+    const row = append("label", caption);
+    row.className = "closet-row";
+    const select = (selects[key] = append("select", "", row));
+    select.name = key;
+    for (const name of options[key]) select.add(new Option(name, name));
+    select.onchange = () => {
+      draft[key] = select.value;
+      paint();
+    };
+  }
+  const swatches = append("div", "");
+  swatches.className = "swatches";
+  for (const color of options.color) {
+    const b = action(swatches, "", () => {
+      draft.color = color;
+      paint();
+    });
+    b.style.backgroundColor =
+      "#" + fabrics[color].toString(16).padStart(6, "0");
+    b.setAttribute("aria-label", color);
+    b.title = color;
+  }
+  function paint() {
+    for (const [key, select] of Object.entries(selects))
+      select.value = draft[key];
+    for (const b of swatches.children)
+      b.setAttribute("aria-pressed", b.title === draft.color);
+    tryOn(sample, a, draft, angle);
+  }
+  const actions = append("div", "");
+  actions.className = "agent-actions";
+  action(actions, "Reset", () => {
+    Object.assign(draft, outfit());
+    paint();
+  });
+  action(
+    actions,
+    "Wear it",
+    () => {
+      const saved = wear(a, draft);
+      modal.close();
+      pat(a);
+      notify(saved ? "Outfit saved" : "Outfit applied for this tab only");
+    },
+    "primary",
+  );
+  paint();
+}
+
 function detail(i) {
   const a = agents[i];
   if (!a) return list(false);
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
+  const tools = append("div", "");
+  tools.className = "agent-actions";
+  if (writable(a)) action(tools, "Message", () => chat(a.id), "message-agent");
+  else if (a.detected && live?.local)
+    action(tools, "New chat", () => $("#create").click());
+  action(
+    tools,
+    "Pet",
+    () => {
+      modal.close();
+      petAgent(a);
+    },
+    "pet-agent",
+  );
+  action(tools, "Outfit", () => closet(a), "edit-outfit");
   const deskInfo = append("p", "");
   const team = append("div", "");
   const managed = a.managed && !a.closed && (!live || live.local);
@@ -783,6 +1214,7 @@ function detail(i) {
   input.placeholder = "Type your reply…";
   input.setAttribute("aria-label", "Reply");
   input.maxLength = 1500;
+  record(input, form);
   input.required = true;
   input.focus();
   const submit = append("button", "Send reply", form);
@@ -792,7 +1224,7 @@ function detail(i) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     const answer = input.value.trim();
-    if (!answer || submit.disabled) return;
+    if (input.readOnly || !answer || submit.disabled) return;
     submit.disabled = true;
     const link = live;
     try {
@@ -821,7 +1253,7 @@ function detail(i) {
 $("#settings").onclick = () => {
   panel(
     "Settings",
-    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to see their task.</p><p>🟢 Working　🟣 Thinking<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
+    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
@@ -885,6 +1317,15 @@ async function api(link, path, data) {
           ["color", "item", "mug"].some(
             (k) => a.desk[k] != null && typeof a.desk[k] !== "string",
           )) ||
+        (a.messages === true &&
+          a.conversation != null &&
+          (!Array.isArray(a.conversation) ||
+            a.conversation.some(
+              (t) =>
+                typeof t?.prompt !== "string" ||
+                typeof t.messageId !== "string" ||
+                (t.answer != null && typeof t.answer !== "string"),
+            ))) ||
         (a.progress !== null && !Number.isFinite(a.progress)) ||
         ["output", "summary", "question"].some(
           (k) => a[k] != null && typeof a[k] !== "string",

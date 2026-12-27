@@ -124,7 +124,7 @@ class Studio:
             team[uid] = agent
             context = environment(list(team.values()), uid)
         Thread(target=self.turn, args=(session, prompt, context), daemon=True).start()
-        return 202, {"id": uid}
+        return 202, {"id": uid, "messageId": agent["completionId"]}
 
     def turn(self, session, prompt, context=None):
         agent = session["agent"]

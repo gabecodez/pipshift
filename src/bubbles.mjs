@@ -53,6 +53,34 @@ export function typeBubble(bubble, message, now, reduce) {
 
 // Snapshots repeat on every poll. Only newly supplied text starts a bubble.
 export function updateMessage(previous, agent, now) {
+  const reply = agent.conversation?.at(-1);
+  const replyId = reply?.answer ? reply.messageId : previous?.replyId;
+  const message = taskMessage(previous, agent, now);
+  if (!agent.question && reply?.answer && previous?.replyId !== replyId) {
+    return dialogue(
+      {
+        output: message.output,
+        summary: message.summary,
+        replyId,
+        direct: true,
+      },
+      reply.answer,
+      "speech",
+      now,
+    );
+  }
+  if (
+    previous?.direct &&
+    !agent.question &&
+    now < previous.until &&
+    previous.output === message.output &&
+    previous.summary === message.summary
+  )
+    return previous;
+  return replyId ? { ...message, replyId } : message;
+}
+
+function taskMessage(previous, agent, now) {
   const output = agent.output?.trim() || "";
   const summary = agent.summary?.trim() || "";
   const question = agent.question?.trim() || "";

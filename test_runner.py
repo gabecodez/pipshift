@@ -54,7 +54,11 @@ class StudioTest(TestCase):
         self.assertEqual(409, self.studio.action("dismiss", follow)[0])
         with mock.patch("runner.invoke", return_value="Yes") as invoke:
             self.studio.turn(session, "Hello")
-            self.assertEqual(202, self.studio.action("prompt", follow)[0])
+            before = session["agent"]["completionId"]
+            status, receipt = self.studio.action("prompt", follow)
+            self.assertEqual(202, status)
+            self.assertNotEqual(before, receipt["messageId"])
+            self.assertEqual(session["agent"]["completionId"], receipt["messageId"])
             self.studio.turn(session, "Next")
             self.assertEqual(invoke.call_args_list[0].args[2], invoke.call_args_list[1].args[2])
         rows = [{"id":uid}]

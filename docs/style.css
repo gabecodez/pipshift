@@ -992,3 +992,192 @@ body:not(.preview) .bubble span {
     -webkit-line-clamp: 4;
   }
 }
+
+/* Radio, chat and fitting room */
+#talk {
+  gap: 6px;
+  background: #d9c6ff;
+}
+#talk:hover,
+.voice-mode:hover {
+  background: #edddff;
+}
+.agent-actions,
+.mic-bar,
+.swatches,
+.fitting,
+.closet-row,
+.chat-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agent-actions {
+  margin: 15px 0;
+}
+.agent-actions button,
+.mic-bar button {
+  flex: 1;
+  padding: 0 8px;
+  min-width: 0;
+}
+.agent-actions button,
+.mic-bar button,
+.fitting button,
+.swatches button {
+  border: 2px solid;
+  box-shadow:
+    0 3px var(--ink),
+    inset 0 -4px #80579620;
+  height: 39px;
+}
+.pet-agent {
+  background: #ffb9cb;
+}
+.pet-agent:before {
+  content: "♥";
+}
+.edit-outfit,
+.voice-mode {
+  background: #d8c7ff;
+}
+.message-agent {
+  background: #a7edda;
+}
+.chat-log {
+  max-height: 29dvh;
+  min-height: 88px;
+  overflow: auto;
+  border: 2px solid;
+  background: #eee9f9;
+  padding: 6px 12px;
+  user-select: text;
+}
+.chat-log p {
+  white-space: pre-wrap;
+  width: fit-content;
+  max-width: 90%;
+  border: 2px solid;
+  background: white;
+  padding: 7px 10px;
+  margin: 8px 0;
+  box-shadow: 0 3px #47335d40;
+}
+.chat-log .mine {
+  margin-left: auto;
+  background: #abefdc;
+}
+.chat-form {
+  margin: 12px 0;
+}
+.chat-form textarea {
+  margin: 0;
+  resize: vertical;
+  min-width: 0;
+}
+.chat-form button {
+  width: auto;
+}
+.mic-bar {
+  margin-bottom: 6px;
+}
+.mic-note,
+.voice-status:not(:empty),
+.chat-form ~ small:not(:empty) {
+  display: block;
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.voice-status:not(:empty) {
+  background: #ffe6b3;
+  padding: 7px;
+  color: var(--ink);
+}
+.mic-bar button.recording {
+  background: #ff9cae;
+}
+.mic-bar button.recording:before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  background: #823452;
+}
+[role="alert"] {
+  color: #922747;
+}
+.fitting {
+  justify-content: space-evenly;
+  background: repeating-conic-gradient(#e1dbff 0 25%, #efeaff 0 50%) 0 / 32px
+    32px;
+  border: 2px solid;
+  margin-bottom: 6px;
+}
+.fitting canvas {
+  position: static;
+  width: min(184px, 42vw, 25dvh);
+  height: auto;
+}
+.fitting button {
+  font-size: 26px;
+}
+.closet-row {
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.closet-row select {
+  width: 59%;
+  padding: 6px;
+  margin: 0;
+  border-radius: 0;
+}
+.swatches {
+  margin: 15px 0;
+  justify-content: center;
+  gap: 8px;
+}
+.swatches button {
+  width: 13%;
+  padding: 0;
+  height: 32px;
+}
+.swatches [aria-pressed="true"]:after {
+  content: "✓";
+  color: white;
+  font-weight: bold;
+  text-shadow: 1px 1px var(--ink);
+}
+@media (max-width: 850px) {
+  #talk {
+    height: 38px;
+    padding: 0 7px;
+  }
+}
+@media (max-width: 500px) {
+  #talk {
+    width: 36px;
+    gap: 0;
+    font-size: 0;
+  }
+  dialog {
+    padding: 18px;
+  }
+  .agent-actions button {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .chat-form button {
+    padding: 0 9px;
+  }
+}
+@media (max-width: 380px) {
+  h1 {
+    font-size: 18px;
+  }
+  #connect i {
+    display: none;
+  }
+  #connect {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}

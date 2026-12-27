@@ -1,3 +1,4 @@
+import { look, fabrics } from "./outfits.mjs";
 import { completions } from "./lifecycle.mjs";
 import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage, typeBubble } from "./bubbles.mjs";
@@ -643,6 +644,209 @@ function desk(x, z, i, owner = room) {
   });
 }
 import palettes from "./harnesses.json";
+// Clothes follow the torso, headgear follows every nod. Reuse each mesh when
+// the same seat is assigned to another worker or a user tries on a new look.
+function wardrobe(body, head, styles) {
+  const fabric = mat(paper).clone(),
+    pieces = new Map();
+  let last, logo;
+  function piece(name) {
+    const g = group(
+      [
+        "Beanie",
+        "Kitty ears",
+        "Crown",
+        "Ribbon",
+        "Headphones",
+        "Glasses",
+      ].includes(name)
+        ? head
+        : body,
+    );
+    if (["Hoodie", "Overalls", "Sailor", "Cardigan"].includes(name)) {
+      soft(
+        g,
+        name === "Overalls" ? paper : fabric,
+        0,
+        1.205,
+        0,
+        1.12,
+        0.84,
+        0.99,
+        0.13,
+      );
+      box(g, paper, 0, 0.89, 0, 1.12, 0.085, 0.97);
+      for (const k of [-1, 1])
+        soft(g, fabric, k * 0.52, 1.32, 0, 0.22, 0.39, 0.7);
+    }
+    if (name === "Hoodie") {
+      soft(g, fabric, 0, 1.55, -0.48, 1.25, 0.57, 0.58, 0.18);
+      soft(g, paper, 0, 1.04, 0.51, 0.64, 0.21, 0.055, 0.03);
+      for (const k of [-1, 1])
+        box(g, paper, k * 0.14, 1.4, 0.52, 0.055, 0.3, 0.04);
+    } else if (name === "Overalls") {
+      box(g, fabric, 0, 1, 0, 1.13, 0.4, 1.02);
+      box(g, fabric, 0, 1.24, 0.5, 0.73, 0.29, 0.05);
+      for (const k of [-1, 1]) {
+        box(g, fabric, k * 0.28, 1.44, 0, 0.16, 0.42, 1.05);
+        box(g, gold, k * 0.28, 1.35, 0.55, 0.105, 0.105, 0.06);
+      }
+      box(g, paper, 0, 1.1, 0.54, 0.31, 0.12, 0.055);
+    } else if (name === "Cardigan") {
+      box(g, paper, 0, 1.29, 0.51, 0.25, 0.66, 0.04);
+      for (const y of [1.03, 1.22, 1.41])
+        box(g, ink, 0, y, 0.55, 0.09, 0.09, 0.06);
+      for (const k of [-1, 1])
+        box(g, paper, k * 0.32, 1.1, 0.51, 0.22, 0.085, 0.06);
+    } else if (name === "Sailor") {
+      for (const k of [-1, 1])
+        box(g, paper, k * 0.19, 1.43, 0.51, 0.54, 0.16, 0.08).rotation.z =
+          k * 0.67;
+      box(g, rose, 0, 1.22, 0.59, 0.19, 0.31, 0.1);
+      box(g, paper, 0, 1.01, 0.5, 1.01, 0.063, 0.035);
+    } else if (name === "Beanie") {
+      soft(g, fabric, 0, 0.81, 0, 1.67, 0.57, 1.36, 0.2);
+      soft(g, paper, 0, 0.61, 0, 1.76, 0.21, 1.43, 0.07);
+      orb(g, fabric, 0, 1.22, 0, 0.24, 0.24);
+    } else if (name === "Kitty ears") {
+      for (const k of [-1, 1]) {
+        for (let j = 0; j < 4; j++)
+          box(
+            g,
+            fabric,
+            k * (0.56 + j * 0.045),
+            0.68 + j * 0.14,
+            0,
+            0.6 - j * 0.135,
+            0.16,
+            0.34,
+          );
+        box(g, 0xffbece, k * 0.58, 0.78, 0.18, 0.24, 0.18, 0.04);
+      }
+    } else if (name === "Crown") {
+      cyl(g, gold, 0, 0.78, 0, 0.68, 0.32);
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3;
+        box(
+          g,
+          gold,
+          0.55 * Math.sin(a),
+          1,
+          0.55 * Math.cos(a),
+          0.22,
+          0.3,
+          0.22,
+        );
+      }
+      box(g, 0xf64679, 0, 0.81, 0.68, 0.23, 0.23, 0.08).rotation.z =
+        Math.PI / 4;
+    } else if (name === "Ribbon") {
+      for (const k of [-1, 1])
+        soft(
+          g,
+          fabric,
+          0.42 + 0.25 * k,
+          0.7,
+          0.49,
+          0.42,
+          0.4,
+          0.26,
+          0.08,
+        ).rotation.z = k * 0.3;
+      orb(g, gold, 0.42, 0.7, 0.68, 0.15, 0.15);
+    } else if (name === "Headphones") {
+      box(g, ink, 0, 0.76, 0, 1.96, 0.14, 0.24);
+      for (const k of [-1, 1]) {
+        box(g, ink, k * 0.91, 0.41, 0, 0.14, 0.76, 0.24);
+        soft(g, fabric, k, 0, 0, 0.36, 0.8, 0.86, 0.14);
+        box(g, paper, k * 1.19, 0, 0, 0.04, 0.36, 0.38);
+      }
+    } else if (name === "Glasses") {
+      for (const k of [-1, 1]) {
+        for (const j of [-1, 1]) {
+          box(g, gold, k * 0.34, j * 0.227, 0.81, 0.58, 0.068, 0.08);
+          box(g, gold, k * 0.34 + j * 0.262, 0, 0.81, 0.068, 0.48, 0.08);
+        }
+      }
+      box(g, gold, 0, 0.06, 0.81, 0.17, 0.08, 0.08);
+    } else if (name === "Bow tie") {
+      for (const k of [-1, 1])
+        box(g, gold, k * 0.16, 1.43, 0.59, 0.26, 0.22, 0.12).rotation.z =
+          k * 0.32;
+      box(g, 0xdb444f, 0, 1.43, 0.65, 0.15, 0.15, 0.12);
+    } else if (name === "Scarf") {
+      soft(g, 0xed4f61, 0, 1.52, 0, 1.34, 0.23, 1.22, 0.1);
+      box(g, 0xed4f61, 0.29, 1.23, 0.6, 0.26, 0.56, 0.12);
+      box(g, paper, 0.29, 1.06, 0.67, 0.26, 0.09, 0.05);
+    }
+    g.traverse((o) => (o.castShadow = false));
+    return g;
+  }
+  return (data, style) => {
+    if (data === last && style === logo) return;
+    last = data;
+    logo = style;
+    fabric.color.set(fabrics[data.color]);
+    for (const model of pieces.values()) model.visible = false;
+    for (const name of [data.hat, data.outfit, data.accessory]) {
+      if (name === "Original" || name === "None") continue;
+      if (!pieces.has(name)) pieces.set(name, piece(name));
+      pieces.get(name).visible = true;
+    }
+    for (const key in styles)
+      styles[key].visible =
+        key === style && ["None", "Ribbon"].includes(data.hat);
+  };
+}
+const pats = new Map();
+export function pat(a) {
+  pats.set(a.id, performance.now());
+}
+function affection(worker, a, reduce) {
+  const { head, eyes, p } = worker;
+  head.rotation.y = 0;
+  if (worker.hearts) worker.hearts.visible = false;
+  if (!pats.has(a.id)) return;
+  const age = (performance.now() - pats.get(a.id)) / 1600;
+  if (age >= 1) {
+    pats.delete(a.id);
+    return;
+  }
+  if (!worker.hearts) {
+    const hearts = (worker.hearts = group(p));
+    for (let j = 0; j < 3; j++) {
+      const heart = group(hearts);
+      const c = lit(j === 1 ? 0xff417a : 0xff83a0);
+      for (const k of [-1, 1])
+        box(heart, c, k * 0.123, 0.13, 0, 0.19, 0.13, 0.08);
+      for (let i = 0; i < 3; i++)
+        box(heart, c, 0, 0.03 - 0.097 * i, 0, 0.52 - 0.17 * i, 0.105, 0.08);
+      box(heart, paper, -0.135, 0.115, 0.05, 0.08, 0.08, 0.025);
+    }
+    hearts.traverse((o) => (o.castShadow = false));
+  }
+  const hearts = worker.hearts;
+  hearts.visible = true;
+  hearts.rotation.y = 0.64 - p.rotation.y;
+  hearts.children.forEach((heart, j) => {
+    const f = reduce ? 0.5 : Math.min(1, Math.max(0, (age - j * 0.11) * 1.29));
+    heart.position.set(
+      (j - 1) * (0.6 + 0.49 * f),
+      worker.body.position.y + 3.12 + f * 1.28 + (j % 2) * 0.37,
+      0.24,
+    );
+    heart.scale.setScalar((j === 1 ? 1.45 : 1) * Math.sin(f * Math.PI));
+  });
+  if (!reduce) {
+    head.rotation.z = 0.24 * Math.sin(age * 16);
+    head.rotation.x = 0.2 * Math.sin(age * 19);
+    head.rotation.y =
+      Math.sin(Math.PI * age) *
+      Math.atan2(Math.sin(0.64 - p.rotation.y), Math.cos(0.64 - p.rotation.y));
+  }
+  for (const e of eyes) e.scale.y = 0.16;
+}
+
 function pet(i) {
   const [x, z] = seats[i],
     p = group(scene, x + chairX, 0, z + chairZ),
@@ -726,17 +930,19 @@ function pet(i) {
   for (const x of [-0.09, 0.09])
     box(cookie, ink, x, x, 0.06, 0.058, 0.058, 0.025);
   cup.visible = cookie.visible = false;
-  let last;
-  function dress(agent) {
+  const apply = wardrobe(body, head, styles);
+  let last, style;
+  function dress(agent, data = look(agent)) {
     const name = agent.harness || agent.name;
-    if (name === last) return;
+    if (name === last) return apply(data, style);
     last = name;
-    const [base, glow, style] = Object.hasOwn(palettes, name)
+    const [base, glow, logo] = Object.hasOwn(palettes, name)
       ? palettes[name]
       : ["#8dded7", "#fef0bc", "terminal"];
     shell.color.set(base);
     light.color.set(glow);
-    for (const key in styles) styles[key].visible = key === style;
+    style = logo;
+    apply(data, style);
   }
   return {
     cup,
@@ -753,6 +959,55 @@ function pet(i) {
   };
 }
 seats.forEach(([x, z], i) => desk(x, z, i));
+// Render the actual dressed model into the wardrobe swatch before the room.
+let fitting, portrait;
+export function tryOn(canvas, agent, data, angle = 0.3) {
+  fitting = canvas ? { canvas, agent, data: { ...data }, angle } : null;
+}
+function showOutfit() {
+  if (!fitting) return;
+  const { canvas: sample, agent, data, angle } = fitting;
+  fitting = null;
+  if (!sample.isConnected) return;
+  if (!portrait) {
+    const studio = new T.Scene(),
+      model = pet(0);
+    studio.add(model.p, new T.HemisphereLight(0xfffaff, 0xffdeec, 2.35));
+    const lamp = new T.DirectionalLight(0xfff7ed, 1.95);
+    lamp.position.set(3, 7, 4);
+    studio.add(lamp);
+    model.p.position.set(0, 0, 0);
+    model.body.position.y = -0.58;
+    model.feet.forEach((f) => (f.position.y = 0.2));
+    model.hands.forEach((h, i) => h.position.set(i ? 0.67 : -0.67, 1.16, 0.23));
+    const lens = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 40);
+    lens.position.set(0, 3.25, 9);
+    lens.lookAt(0, 1.39, 0);
+    portrait = { studio, model, lens };
+  }
+  const { studio, model, lens } = portrait;
+  model.dress(agent, data);
+  model.p.rotation.y = angle;
+  const side = Math.min(canvas.width, canvas.height);
+  gl.setViewport(0, 0, side, side);
+  gl.render(studio, lens);
+  sample.getContext("2d").clearRect(0, 0, sample.width, sample.height);
+  sample
+    .getContext("2d")
+    .drawImage(
+      canvas,
+      0,
+      canvas.height - side,
+      side,
+      side,
+      0,
+      0,
+      sample.width,
+      sample.height,
+    );
+  gl.setViewport(0, 0, canvas.width, canvas.height);
+}
+
 const pets = seats.map((_, i) => pet(i));
 const minis = [];
 const annex = [],
@@ -1086,6 +1341,7 @@ function drawMinis(agents, t, reduce) {
         s,
         true,
       );
+      affection(m, a, reduce);
     });
   }
   for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
@@ -1477,6 +1733,7 @@ export function draw(all, t, dt, labels, reduce) {
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
     if (sleeping) head.rotation.x = 0.33 + 0.1 * Math.sin(s * 1.8);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
+    affection(pets[i], agent, reduce);
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];
     const onBreak = visits.get(i)?.key === "break";
@@ -1492,7 +1749,8 @@ export function draw(all, t, dt, labels, reduce) {
     position(
       bubble,
       p.position,
-      wave != null ? 3.85 : 3.14 - (away ? 0.57 : 0),
+      (wave != null ? 3.85 : 3.14 - (away ? 0.57 : 0)) +
+        (pets[i].hearts?.visible ? 1.53 : 0),
       tail,
     );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
@@ -1530,5 +1788,6 @@ export function draw(all, t, dt, labels, reduce) {
       bottom: r.bottom - lift,
     });
   }
+  showOutfit();
   gl.render(scene, camera);
 }

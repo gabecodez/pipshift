@@ -47,6 +47,24 @@ def handle(method, path, data, rows=None):
         return 200, {"agents": team}
     if method == "POST" and path == "/actions":
         return office.act(data, rows)
+    if (method, path) in {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")}:
+        agent = agents.get(field(data, "id"))
+        if not agent or not agent.get("messages"):
+            return 404, {"error": "This agent has no message inbox."}
+        history = agent["conversation"]
+        pending = history[-1] if history and "answer" not in history[-1] else None
+        if path == "/messages":
+            return 200, {"message": pending}
+        if path == "/respond":
+            if not pending or field(data, "messageId") != pending["messageId"]:
+                return 409, {"error": "No matching message."}
+            pending["answer"] = field(data, "answer", 4000)
+            return 200, {"ok": True}
+        if pending:
+            return 409, {"error": "Waiting for this agent to reply."}
+        entry = dict(messageId=secrets.token_hex(12), prompt=field(data, "prompt", 4000))
+        agent["conversation"] = history[-7:] + [entry]
+        return 202, {"messageId": entry["messageId"]}
     if method == "GET" and path == "/answer":
         key = field(data, "id"), field(data, "requestId")
         return 200, {"answer": answers.get(key)}
@@ -85,11 +103,13 @@ def handle(method, path, data, rows=None):
                 item[key] = field(data,key)
         if data.get("talkingTo"):
             item["talkingTo"] = field(data, "talkingTo")
+        old = agents.get(uid, {})
         if data.get("question"):
             question = field(data, "question", 1000)
-            old = agents.get(uid, {})
             rid = old["requestId"] if old.get("question") == question else secrets.token_hex(12)
             item.update(question=question, requestId=rid, state="help")
+        if data.get("messages", old.get("messages")) is True:
+            item.update(messages=True, conversation=old.get("conversation", []))
         agents[uid] = item
         return 200, item
     if method == "POST" and path == "/leave":
@@ -158,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)
-        local_ui = same_site and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply")}
+        local_ui = same_site and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply"), ("POST", "/message")}
         if action:
             if not (studio and same_site and self.command == "POST"
                     and self.headers.get("Origin") == LOCAL
@@ -217,6 +237,13 @@ def main():
     update.add_argument("--output")
     update.add_argument("--summary")
     update.add_argument("--talking-to", dest="talkingTo")
+    update.add_argument("--messages", action="store_true", default=argparse.SUPPRESS,
+                        help="Accept direct messages until leaving the office")
+    commands.add_parser("messages").add_argument("id")
+    respond = commands.add_parser("respond")
+    respond.add_argument("id")
+    respond.add_argument("messageId")
+    respond.add_argument("answer")
     commands.add_parser("roster")
     commands.add_parser("environment").add_argument("id", nargs="?")
     for action in ("leave", "snack", "water", "return"):
@@ -250,11 +277,12 @@ def main():
         parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
-    path = {"update":"agents","leave":"leave","answer":"answer","roster":"roster","environment":"environment"}.get(cmd,"actions")
-    if path == "actions":
+    path = "agents" if cmd == "update" else cmd
+    if cmd in ("desk", "meet", "snack", "water", "return"):
+        path = "actions"
         data["action"] = cmd
     payload = None if cmd=="roster" else json.dumps(data).encode()
-    if cmd in ("answer", "environment"):
+    if cmd in ("answer", "environment", "messages"):
         path += "?" + urlencode({k: v for k, v in data.items() if v is not None})
         payload = None
     req = Request(LOCAL + "/" + path, data=payload,

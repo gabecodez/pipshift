@@ -94,3 +94,24 @@ test("completed studio replies type once and remain available for inspection", (
   assert.equal(visibleLength(first, 1), 1);
   assert.equal(showMessage(updateMessage(first, a, 7), 7, false), false);
 });
+
+test("direct replies show once, yield to questions and leave task output intact", () => {
+  const a = {
+    id: "a",
+    output: "Task progress",
+    state: "working",
+    conversation: [{ messageId: "1", answer: "Hello" }],
+  };
+  const reply = updateMessage(null, a, 1);
+  assert.equal(reply.text, "Hello");
+  assert.equal(updateMessage(reply, a, 2).until, reply.until);
+  assert.equal(updateMessage(reply, a, 12).text, undefined);
+  assert.equal(
+    updateMessage(reply, { ...a, output: "New work" }, 2).text,
+    "New work",
+  );
+  assert.equal(
+    updateMessage(reply, { ...a, question: "Help?" }, 2).text,
+    "Help?",
+  );
+});

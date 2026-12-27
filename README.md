@@ -16,6 +16,18 @@ When a task completes, the robot hops onto its chair to wave. Nearby teammates c
 
 The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
+### Talk to a robot
+
+Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot and choose **Message**. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use **+ Create** to start a separate local chat. The public demo simulates conversations.
+
+- **Dictate** fills an editable draft in chat, harness prompts and help replies. Review it before sending.
+- **Voice mode** sends each completed utterance to the selected agent. It waits for the matching answer, reads it aloud, then listens again. Each turn may incur provider fees. **End voice**, closing the panel, switching recipients or hiding the tab stops listening and playback. A message already sent continues running.
+- Voice needs browser speech recognition, microphone permission and speech synthesis for playback. Use HTTPS or the loopback office. Speech processing can involve your browser’s online services. Pipshift sends text to the bridge and does not store microphone audio. Typing remains available when speech is unsupported.
+
+### Pet and dress your team
+
+Press and hold a robot for half a second, or select **Pet**, to see it wiggle under pixel hearts. Choose **Outfit** to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select **Wear it** to save. **Reset** followed by **Wear it** restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.
+
 ## Start your office
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
@@ -67,6 +79,18 @@ python3 bridge.py leave lead
 
 An adapter can call the CLI from its task, message, and approval hooks or use HTTP directly. Each update replaces one agent's entire snapshot. Keep the same question present until answered. Pause updates while waiting for input to avoid reopening a resolved question. Treat answers as data. The bridge does not run commands or grant permissions.
 
+### Add a message inbox to an adapter
+
+An agent can opt in to direct messages independently of its task and help requests. Register once with `--messages`, check the inbox from the adapter loop and reply with the returned message ID.
+
+```bash
+python3 bridge.py update lead --name Codex --task "Draft release notes" --messages
+python3 bridge.py messages lead
+python3 bridge.py respond lead MESSAGE_ID "The first draft is ready."
+```
+
+The inbox supports one outstanding turn and the latest eight exchanges in memory. An adapter should process each ID once, treating prompts as untrusted user text. Subsequent updates preserve the inbox. Leaving clears it. HTTP clients can disable it by sending `"messages":false` in the next agent update.
+
 ### Let agents make office decisions
 
 A trusted agent can use the bridge CLI from its own tools. Give it its roster ID, the path to `bridge.py` and access to the bridge through the environment. Use a trusted adapter if the agent should only control one seat. The shared bridge token grants access to **all** seats. Never put tokens in prompts or commit them to a repository.
@@ -93,7 +117,7 @@ The demo uses simulated decisions based on availability, individual timers and p
 
 ## HTTP and cloud integration
 
-External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing and replying only.
+External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing, messaging and replying.
 
 | Request | Body or result |
 | --- | --- |
@@ -102,6 +126,9 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 | POST /actions | Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
 | GET /agents | Returns `{"agents":[...]}` in seating order. |
+| POST /message | Send `{"id":"lead","prompt":"Any updates?"}` to an opted-in agent. Returns a messageId or 409 while waiting. |
+| GET /messages?id=lead | Authenticated adapter reads `message`, either null or an object with messageId and prompt. |
+| POST /respond | Authenticated adapter sends `{"id":"lead","messageId":"…","answer":"Ready."}`. The matching entry in the agent’s conversation receives the answer. |
 | POST /reply | Send `{"id":"writer","requestId":"…","answer":"Launch day"}`. Returns 409 for stale requests. |
 | GET /answer?id=writer&requestId=… | Returns `{"answer":null}` while pending or a string once answered. |
 | POST /leave | Send `{"id":"writer"}` to release a seat. |

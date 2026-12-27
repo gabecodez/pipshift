@@ -25,7 +25,7 @@
     <meta property="og:url" content="https://gabecodez.github.io/pipshift/" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="logo.svg" />
-    <link rel="stylesheet" href="launch.css?v=6" />
+    <link rel="stylesheet" href="launch.css?v=7" />
     <script src="preview.js?v=5" defer></script>
   </head>
   <body>
@@ -96,73 +96,67 @@
       <section id="harnesses" aria-labelledby="harnesses-title">
         <h2 id="harnesses-title">Works with your agents</h2>
         <div class="tools">
-          <div>
-            <h3>Chat and monitor</h3>
-            <ul>
-              <li>
-                <img
-                  src="marks/opencode.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />OpenCode
-              </li>
-              <li>
-                <img src="marks/pi.svg" width="60" height="60" alt="" />Pi
-              </li>
-              <li>
-                <img
-                  src="marks/claude.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />Claude Code
-              </li>
-            </ul>
-          </div>
-          <div>
-            <h3>Monitor only</h3>
-            <ul>
-              <li>
-                <img src="marks/orca.svg" width="60" height="60" alt="" />Orca
-              </li>
-              <li>
-                <img src="marks/codex.svg" width="60" height="60" alt="" />Codex
-              </li>
-              <li>
-                <img
-                  src="marks/copilot.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />GitHub Copilot
-              </li>
-              <li>
-                <img
-                  src="marks/gemini.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />Gemini CLI
-              </li>
-              <li>
-                <img
-                  src="marks/cursor.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />Cursor
-              </li>
-              <li>
-                <img
-                  src="marks/openclaw.svg"
-                  width="60"
-                  height="60"
-                  alt=""
-                />OpenClaw
-              </li>
-            </ul>
-          </div>
+          <ul>
+            <li title="OpenCode">
+              <img
+                src="marks/opencode.svg"
+                alt="OpenCode"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">OpenCode</span>
+            </li>
+            <li title="Pi">
+              <img src="marks/pi.svg" alt="Pi" width="32" height="32" /><span
+                aria-hidden="true"
+                >Pi</span
+              >
+            </li>
+            <li title="Claude Code">
+              <img
+                src="marks/claude.svg"
+                alt="Claude Code"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">Claude Code</span>
+            </li>
+            <li title="Orca">
+              <img
+                src="marks/orca.svg"
+                alt="Orca"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">Orca</span>
+            </li>
+            <li title="Codex">
+              <img
+                src="marks/codex.svg"
+                alt="Codex"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">Codex</span>
+            </li>
+            <li title="Grok Build">
+              <img
+                src="marks/grok-build.svg"
+                alt="Grok Build"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">Grok Build</span>
+            </li>
+            <li title="Antigravity">
+              <img
+                src="marks/antigravity.svg"
+                alt="Antigravity"
+                width="32"
+                height="32"
+              /><span aria-hidden="true">Antigravity</span>
+            </li>
+          </ul>
+          <a
+            href="https://github.com/gabecodez/pipshift#what-gets-detected"
+            aria-label="See all supported harnesses and detection details"
+            >…and more</a
+          >
         </div>
       </section>
       <div class="strip">
@@ -281,22 +275,54 @@
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Windows-x64.zip"
-              >Windows <small>x64 · ZIP</small></a
+              ><span class="platform"
+                ><img
+                  src="marks/windows.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />Windows</span
+              >
+              <small>x64 · ZIP</small></a
             >
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-Linux-x64.tar.gz"
-              >Linux <small>x64 · tar.gz</small></a
+              ><span class="platform"
+                ><img
+                  src="marks/linux.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />Linux</span
+              >
+              <small>x64 · tar.gz</small></a
             >
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-macOS-arm64.zip"
-              >Mac <small>Apple silicon</small></a
+              ><span class="platform"
+                ><img
+                  src="marks/apple.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />Mac</span
+              >
+              <small>Apple silicon</small></a
             >
             <a
               class="btn"
               href="https://github.com/gabecodez/pipshift/releases/download/v0.4.0/Pipshift-macOS-x64.zip"
-              >Mac <small>Intel</small></a
+              ><span class="platform"
+                ><img
+                  src="marks/apple.svg"
+                  alt=""
+                  width="28"
+                  height="28"
+                />Mac</span
+              >
+              <small>Intel</small></a
             >
           </div>
           <small
@@ -305,6 +331,25 @@
               >Notes &amp; checksums&nbsp;↗</a
             >
           </small>
+          <div class="mobile-platforms" aria-label="Upcoming mobile apps">
+            <span class="platform"
+              ><img
+                src="marks/android.svg"
+                alt=""
+                width="28"
+                height="28"
+              />Android</span
+            >
+            <span class="platform"
+              ><img
+                src="marks/apple.svg"
+                alt=""
+                width="28"
+                height="28"
+              />iOS</span
+            >
+            <span>Coming soon</span>
+          </div>
         </div>
         <figure class="gallery">
           <a
@@ -384,11 +429,12 @@ python3 bridge.py serve --launch</code></pre>
         <div>
           <h3>Existing sessions</h3>
           <p>
-            Pipshift detects recent sessions from Orca, Codex, Cursor and
+            Pipshift detects recent sessions from Orca, Codex and
             <a href="https://github.com/gabecodez/pipshift#what-gets-detected"
               >other supported tools</a
             >. These sessions are read-only. Pipshift groups subagents at the
-            same desk when the session includes a parent ID.
+            same desk when the session includes a parent ID. For Grok Build and
+            Antigravity, Pipshift shows when the CLI is running on Linux.
           </p>
           <h3>New chats</h3>
           <p>

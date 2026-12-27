@@ -897,7 +897,7 @@ dialog details {
 dialog summary {
   cursor: pointer;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1190px) {
   aside {
     bottom: 100px;
   }
@@ -1278,5 +1278,118 @@ dialog.design-picker::backdrop {
   }
   .designs svg {
     height: 18px;
+  }
+}
+
+#board.unread::after {
+  position: absolute;
+  content: "";
+  width: 9px;
+  height: 9px;
+  right: 3px;
+  top: 2px;
+  background: #ff647f;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.pin-choice {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  margin: 8px 0;
+}
+.pin-choice input {
+  accent-color: var(--ink);
+}
+dialog.bulletin {
+  width: min(690px, 94vw);
+  padding: 20px;
+}
+.bulletin h2 {
+  margin: 2px 34px 18px 0;
+}
+.pinboard {
+  background-color: #d59662;
+  background-image: radial-gradient(#bc7d58 1px, transparent 1px);
+  background-size: 8px 8px;
+  border: 4px solid #985e47;
+  box-shadow:
+    inset 0 4px #ba7b53,
+    0 0 0 2px var(--ink);
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.pinboard article,
+.blank-board {
+  position: relative;
+  padding: 19px 16px 14px;
+  overflow-wrap: anywhere;
+  background: #fff0a2;
+  box-shadow:
+    0 4px #7a46584a,
+    inset 0 -4px #8a525921;
+}
+.pinboard article:nth-child(4n + 2) {
+  background: #b4f3db;
+}
+.pinboard article:nth-child(4n + 3) {
+  background: #ffcad4;
+}
+.pinboard article:nth-child(4n) {
+  background: #dcd2ff;
+}
+.pinboard article:before {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  left: calc(50% - 5px);
+  top: 4px;
+  background: #fe5c6c;
+  box-shadow:
+    0 3px #9f384c,
+    inset 3px 3px #ffa7a0;
+}
+.pinboard h3 {
+  font:
+    bold 20px Pixel,
+    monospace;
+  margin: 0;
+}
+.pinboard time {
+  font:
+    15px Pixel,
+    monospace;
+}
+.pinboard p {
+  font-size: 16px;
+  margin: 7px 0 13px;
+  white-space: pre-wrap;
+}
+.pinboard .wide,
+.blank-board {
+  grid-column: 1/-1;
+}
+.item-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.item-actions button {
+  font-size: 16px;
+  height: 39px;
+}
+@media (max-width: 535px) {
+  dialog.bulletin {
+    padding: 14px;
+  }
+  .pinboard {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px;
+    gap: 14px;
   }
 }

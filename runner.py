@@ -12,7 +12,7 @@ import time
 import uuid
 
 from discovery import snapshot
-from office import environment
+from office import environment, pin_note, NOTE_LIMIT
 
 
 def commands():
@@ -70,6 +70,7 @@ class Studio:
     def __init__(self, lock):
         self.lock = lock
         self.tools = commands()
+        self.notes = []
         self.sessions = {}
         self.dismissed = {}
 
@@ -125,6 +126,7 @@ class Studio:
             self.sessions[uid] = session
         agent = session["agent"]
         agent.update(task=prompt, state="active", output="", failure="", completionId=secrets.token_hex(8))
+        session["pin"] = data.get("pin") is True
         context = None
         if data.get("environment") is True:
             team = {a["id"]: a for a in rows}
@@ -141,6 +143,9 @@ class Studio:
             message = prompt
             if context:
                 message += "\n\nPipshift virtual office snapshot (JSON)\n" + json.dumps(context)
+            if session.get("pin"):
+                message += ("\n\nWrite your answer as a short, standalone note for the Pipshift "
+                            f"bulletin board. Use plain text, at most {NOTE_LIMIT} characters.")
             output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name,
                             message, resume=bool(agent["history"]))
         except subprocess.TimeoutExpired:
@@ -150,6 +155,9 @@ class Studio:
         with self.lock:
             history = agent["history"]
             if output:
+                if session.get("pin"):
+                    text = output if len(output) <= NOTE_LIMIT else output[:NOTE_LIMIT - 1] + "…"
+                    pin_note(self.notes, agent, text)
                 history = (history + [{"prompt": prompt, "answer": output}])[-8:]
             agent.update(state="idle" if failure else "done", output=output,
                          failure=failure, history=history)

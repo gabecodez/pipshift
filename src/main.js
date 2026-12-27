@@ -1,7 +1,16 @@
 import { inProgress } from "./activity.mjs";
 import { setOffice, look, wear, options, outfit, fabrics } from "./outfits.mjs";
+import { boardNotes, demoNote } from "./notes.mjs";
 import { designs, saveDesign } from "./interiors.mjs";
-import { pat, tryOn, changeDesign, currentDesign } from "./world";
+import {
+  showPins,
+  playItem,
+  officeItems,
+  pat,
+  tryOn,
+  changeDesign,
+  currentDesign,
+} from "./world";
 import { Voice } from "./voice.mjs";
 import { demoMind, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
@@ -21,6 +30,7 @@ const icons = {
     "M10 2h4v3l2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1v3h-4v-3l-2-1-3 1-2-4 2-2v-2L3 9l2-4 3 1 2-1z M9 10h6v5H9z",
   sound: "M3 9h4l5-5v16l-5-5H3z M16 10l5 5m0-5-5 5",
   on: "M3 9h4l5-5v16l-5-5H3z M16 9q3 3 0 6m3-9q6 6 0 12",
+  board: "M3 5H21V21H3ZM10 2H14V8H10ZM7 12H17M7 16H14",
   design: "M3 3H17V10H3ZM17 6H21V13H12V16M10 16H14V22H10Z",
   studio: "M2 10H5V7H8V4H16V7H19V10H22V12H20V21H4V12H2ZM10 21V14H14V21",
   tea: "M4 9H18V16H16V19H6V16H4ZM18 10H22V15H18M2 21H20M8 6V2M13 6V2",
@@ -35,6 +45,7 @@ function icon(id) {
     icons[id] +
     '" fill="' +
     ({
+      board: "#ffdd76",
       design: "#ff9cae",
       studio: "#ffac8b",
       tea: "#9ade9b",
@@ -153,6 +164,73 @@ function sync() {
   $("#connect i").dataset.state =
     live?.status === "Offline" ? "offline" : "working";
 }
+let notes = [];
+function updateBoard(next, announce = true) {
+  if (JSON.stringify(notes) === JSON.stringify(next)) return;
+  const fresh = announce && next.length && next[0].id !== notes[0]?.id;
+  notes = next;
+  const sender = fresh
+    ? agents.findIndex((a) => a.id === notes[0].agentId)
+    : -1;
+  showPins(notes.length, fresh && !reduce, sender);
+  const button = $("#board");
+  button.title = "Bulletin board · " + notes.length;
+  if (fresh) {
+    button.classList.add("unread");
+    log(notes[0].author + " pinned a note.");
+  } else if (!announce || !notes.length) button.classList.remove("unread");
+  if (modal.open && modal.classList.contains("bulletin")) renderNotes();
+}
+function pinDemo(a, text) {
+  updateBoard([demoNote(a, text), ...notes.slice(0, 29)]);
+}
+function renderNotes() {
+  $("#board").classList.remove("unread");
+  const grid = $(".pinboard");
+  const top = modal.scrollTop;
+  const oldHeight = modal.scrollHeight;
+  grid.replaceChildren();
+  if (!notes.length) {
+    append(
+      "p",
+      "No notes yet. Use “Pin reply” in a local chat or ask a connected agent to post a note.",
+      grid,
+    ).className = "blank-board";
+  }
+  for (const note of notes) {
+    const card = append("article", "", grid);
+    if (note.text.length > 150) card.className = "wide";
+    append("h3", note.author, card);
+    append("p", note.text, card).dir = "auto";
+    const time = append(
+      "time",
+      new Date(note.created).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+      card,
+    );
+    time.dateTime = new Date(note.created).toISOString();
+  }
+  if (top > 0) modal.scrollTop = top + modal.scrollHeight - oldHeight;
+}
+function bulletin() {
+  panel("Bulletin board", '<div class="pinboard"></div>');
+  modal.classList.add("bulletin");
+  renderNotes();
+}
+$("#board").onclick = bulletin;
+function pinChoice(parent) {
+  const label = append("label", "", parent);
+  label.className = "context-choice pin-choice";
+  const input = append("input", "", label);
+  input.type = "checkbox";
+  label.append("Pin reply to bulletin board");
+  return input;
+}
+
 let decide;
 function demo() {
   live = null;
@@ -194,6 +272,26 @@ function demo() {
       summary: "Comparing two shades of plum.",
     },
   );
+  updateBoard(
+    [
+      demoNote(
+        agents[2],
+        "Release plan is on the desk. I saved the first review slot for the new artwork.",
+        120000,
+      ),
+      demoNote(
+        agents[4],
+        "The buttons fit on a phone! I’ll check the landscape layout next.",
+        360000,
+      ),
+      demoNote(
+        agents[0],
+        "The header is in place. OpenCode, could you send over the sky illustration?",
+        540000,
+      ),
+    ],
+    false,
+  );
   decide = demoMind(agents, log);
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
@@ -231,6 +329,7 @@ function tick() {
           " received prompt " +
           (a.history.length + 1) +
           ".";
+      if (a.pin) pinDemo(a, a.output);
       a.history.push({ prompt: a.task, answer: a.output });
       delete a.due;
       log(a.name + " · " + a.output);
@@ -264,6 +363,15 @@ function tick() {
           a.state = "done";
           a.output = "All done!";
           log(a.name + " finished " + a.task);
+          pinDemo(
+            a,
+            [
+              "The landing page is ready for review. All the links are wired up.",
+              "The launch illustration is ready. Look for the new sky in the header!",
+              "The release roadmap is ready for review.",
+              "All 12 browser tests passed. I checked the links on mobile too.",
+            ][i],
+          );
         }
       }
     });
@@ -338,6 +446,18 @@ function frame(ms) {
 requestAnimationFrame(frame);
 let drag = null,
   press;
+function activate(name) {
+  playItem(name);
+  if (name === "Clock")
+    notify(
+      new Date().toLocaleString([], {
+        weekday: "long",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    );
+  beep();
+}
 function petAgent(a) {
   pat(a);
   beep();
@@ -361,9 +481,18 @@ miniTip.hidden = true;
 function hover(i, e) {
   labels.forEach(({ tag }, j) => tag.classList.toggle("reveal", j === i));
   const a = agents[i];
-  miniTip.hidden = a?.parentId == null;
+  const item = typeof i === "string";
+  miniTip.hidden = !item && a?.parentId == null;
   if (!miniTip.hidden) {
-    miniTip.textContent = a.name;
+    miniTip.textContent =
+      i === "Clock"
+        ? new Date().toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+          })
+        : item
+          ? i
+          : a.name;
     miniTip.style.left =
       Math.max(95, Math.min(innerWidth - 95, e.clientX)) + "px";
     miniTip.style.top = e.clientY - 18 + "px";
@@ -375,7 +504,7 @@ canvas.onpointermove = (e) => {
     const i = hit(e.clientX, e.clientY),
       a = agents[i];
     hover(i, e);
-    canvas.style.cursor = a ? "pointer" : "grab";
+    canvas.style.cursor = a || typeof i === "string" ? "pointer" : "grab";
 
     return;
   }
@@ -394,7 +523,11 @@ canvas.onpointerup = (e) => {
   clearTimeout(press);
   if (drag && !drag.moved && !drag.petted) {
     const i = hit(e.clientX, e.clientY);
-    if (i >= 0 && agents[i]) detail(i);
+    if (typeof i === "string") {
+      hover(-1);
+      if (i === "Bulletin board") bulletin();
+      else activate(i);
+    } else if (i >= 0 && agents[i]) detail(i);
   }
   drag = null;
 };
@@ -436,7 +569,7 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3600);
 }
 function panel(title, html = "") {
-  modal.classList.remove("design-picker");
+  modal.classList.remove("design-picker", "bulletin");
   refresh = null;
   stopVoice();
   section.innerHTML = "<h2></h2>" + html;
@@ -458,7 +591,8 @@ modal.onclick = (e) => {
     modal.close();
 };
 modal.onclose = () => {
-  modal.classList.remove("design-picker");
+  if (modal.open) return; // The next panel may already have opened.
+  modal.classList.remove("design-picker", "bulletin");
   refresh = null;
   stopVoice();
   section.replaceChildren();
@@ -576,10 +710,10 @@ function busy(a) {
     : !!a.conversation?.length && !a.conversation.at(-1).answer;
 }
 let demoMessage = 0;
-function demoChat(a, prompt) {
+function demoChat(a, prompt, pin) {
   const id = "chat-" + ++demoMessage;
   if (a.managed) {
-    demoTurn(a.id, null, prompt, false);
+    demoTurn(a.id, null, prompt, false, pin);
     a.completionId = id;
   } else {
     a.conversation = [
@@ -597,7 +731,7 @@ function demoChat(a, prompt) {
           ". My task is to " +
           a.task.replace(/^./, (c) => c.toLowerCase()) +
           ".";
-
+      if (pin) pinDemo(a, turn.answer);
       sync();
       refresh?.();
     }, 850);
@@ -654,6 +788,7 @@ function chat(id) {
   input.setAttribute("aria-label", "Message");
   const send = append("button", "Send", form);
   send.className = "primary";
+  const pin = !link || a.managed ? pinChoice(section) : null;
   const error = append("small", "");
   error.role = "alert";
   let posting = false,
@@ -684,8 +819,10 @@ function chat(id) {
         ? await api(link, a.managed ? "prompt" : "message", {
             id: a.id,
             prompt,
+            ...(pin?.checked ? { pin: true } : {}),
           })
-        : demoChat(current(), prompt);
+        : demoChat(current(), prompt, pin?.checked);
+      if (pin) pin.checked = false;
       if (link === live && link) await poll(link);
       if (!available()) return;
       if (!spoken) input.value = "";
@@ -745,6 +882,7 @@ function chat(id) {
       history.scrollTop = history.scrollHeight;
     }
     const locked = posting || busy(b);
+    if (pin) pin.disabled = locked;
     controls(locked);
     send.disabled = locked || input.readOnly;
     if (!waiting) return;
@@ -779,7 +917,7 @@ function chat(id) {
 $("#talk").onclick = () => chat();
 
 let sampleId = 0;
-function demoTurn(id, harness, prompt, environment) {
+function demoTurn(id, harness, prompt, environment, pin) {
   let a = agents.find((b) => b.id === id);
   if (!a) {
     a = {
@@ -793,6 +931,7 @@ function demoTurn(id, harness, prompt, environment) {
     agents.splice(agents.filter((b) => b.parentId == null).length, 0, a);
     enter([a]);
   }
+  a.pin = pin;
   a.environment = environment;
   a.task = prompt;
   a.state = "thinking";
@@ -833,6 +972,7 @@ function studioForm(a) {
   const context = append("input", "", share);
   context.type = "checkbox";
   share.append("Include office layout, desk and team counts");
+  const pin = pinChoice(form);
   if (!link) {
     const setup = append("a", "Run real agents locally ↗", note);
     setup.href = "https://github.com/gabecodez/pipshift#start-your-office";
@@ -925,11 +1065,22 @@ function studioForm(a) {
           link,
           a ? "prompt" : "create",
           a
-            ? { id: a.id, prompt, environment: context.checked }
-            : { harness: select.value, prompt, environment: context.checked },
+            ? {
+                id: a.id,
+                prompt,
+                environment: context.checked,
+                pin: pin.checked,
+              }
+            : {
+                harness: select.value,
+                prompt,
+                environment: context.checked,
+                pin: pin.checked,
+              },
         );
         poll(link);
-      } else demoTurn(a?.id, select?.value, prompt, context.checked);
+      } else
+        demoTurn(a?.id, select?.value, prompt, context.checked, pin.checked);
       if (form.isConnected) modal.close();
       notify(a ? "Prompt sent" : "Desk added · Select the agent to follow up");
     } catch (err) {
@@ -1312,6 +1463,17 @@ $("#settings").onclick = () => {
   );
   design.insertAdjacentHTML("afterbegin", icon("design"));
   $("h2").after(design);
+  const items = append("details", "");
+  append("summary", "Explore office items", items);
+  const controls = append("div", "", items);
+  controls.className = "item-actions";
+  action(controls, "Bulletin board", bulletin);
+  for (const name of officeItems)
+    action(controls, name, () => {
+      modal.close();
+      activate(name);
+    });
+  design.after(items);
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
     reduce = e.target.checked;
@@ -1395,9 +1557,10 @@ async function api(link, path, data) {
     )
   )
     throw Error("Unexpected bridge response.");
-  return json.agents.sort(
+  const roster = json.agents.sort(
     (a, b) => Number(a.parentId != null) - Number(b.parentId != null),
   );
+  return { roster, notes: boardNotes(json.notes) };
 }
 function receive(next) {
   next = completions.retain(agents, next);
@@ -1446,7 +1609,9 @@ async function poll(link) {
     const next = await api(link, "agents");
     if (link !== live || link.seq !== seq) return;
     link.status = link.local ? "Local office" : "Live office";
-    receive(next);
+    updateBoard(next.notes, !!link.loaded);
+    link.loaded = true;
+    receive(next.roster);
   } catch {
     if (link !== live || link.seq !== seq) return;
     link.status = "Offline";
@@ -1515,9 +1680,11 @@ $("#connect").onclick = () => {
       completions.clear();
       reset();
       paused = false;
-      receive(next);
+      updateBoard(next.notes, false);
+      link.loaded = true;
+      receive(next.roster);
       sync();
-      if (!next.length) notify("Connected! Waiting for agents.");
+      if (!next.roster.length) notify("Connected! Waiting for agents.");
     } catch (err) {
       submit.disabled = false;
       $("form p")?.replaceChildren("Could not connect. " + err.message);
@@ -1529,6 +1696,7 @@ if (!preview && location.origin === "http://127.0.0.1:8765") {
   live = { local: true, url: location.origin, status: "Local office", seq: 0 };
   agents = [];
   logs = [];
+  updateBoard([], false);
   sync();
   poll(live);
 } else if (!preview) {

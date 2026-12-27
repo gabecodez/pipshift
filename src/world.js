@@ -128,6 +128,7 @@ export function currentDesign() {
 }
 export function changeDesign(id) {
   interior.select(id);
+  layoutBoard();
   gl.shadowMap.needsUpdate = true;
 }
 box(room, finish.base, 0, -0.56, 0, 15.25, 0.28, 11.65);
@@ -228,13 +229,10 @@ for (const y of [1.62, 2.8]) {
 const board = group(back, 1.82, 2.69, 0.22);
 box(board, finish.wood, 0, 0, 0, 2.95, 1.88, 0.16);
 box(board, 0xe7a46c, 0, 0, 0.09, 2.76, 1.68, 0.05);
+const pins = [];
 for (let i = 0; i < 6; i++) {
-  const a = group(
-    board,
-    ((i % 3) - 1) * 0.82,
-    0.35 - Math.floor(i / 3) * 0.71,
-    0.14,
-  );
+  const a = group(board);
+  pins.push(a);
   a.rotation.z = rand() * 0.38 - 0.19;
   box(a, [paper, gold, mint, rose, paper, blue][i], 0, 0, 0, 0.59, 0.54, 0.02);
   for (let j = 0; j < 3; j++)
@@ -250,7 +248,8 @@ for (let i = 0; i < 6; i++) {
     );
   orb(a, 0xc34f58, 0, 0.24, 0.03, 0.055, 0.055);
 }
-interior.artwork(board);
+const wallArt = group(board);
+interior.artwork(wallArt);
 const clock = group(back, -1, 3.06, 0.23);
 for (let i = 0; i < 2; i++)
   cyl(
@@ -273,8 +272,10 @@ for (let i = 0; i < 12; i++)
     0.07,
     0.04,
   );
-box(clock, ink, 0, 0.17, 0.2, 0.057, 0.42, 0.05);
-box(clock, ink, -0.12, 0.035, 0.2, 0.33, 0.067, 0.05).rotation.z = -0.3;
+const minuteHand = group(clock),
+  hourHand = group(clock);
+box(minuteHand, ink, 0, 0.185, 0.22, 0.058, 0.45, 0.05);
+box(hourHand, ink, 0, 0.12, 0.21, 0.082, 0.34, 0.05);
 function mug(p, x, y, z, c) {
   cyl(p, c, x, y + 0.17, z, 0.145, 0.34);
   cyl(p, soil, x, y + 0.345, z, 0.118, 0.006);
@@ -333,16 +334,27 @@ for (let i = 0; i < 3; i++)
   mug(pantry, -1.86 + i * 0.72, 2.88, 0.51, [rose, paper, blue][i]);
 // Strawberry fridge, freezer seam, handles and little magnetic notes.
 const fridge = group(kitchen, 3.73, 0, -4.45);
-box(fridge, rose, 0, 1.78, 0, 1.48, 3.55, 1.6);
-for (const [y, h] of [
-  [1.18, 2.19],
-  [2.93, 1.16],
-]) {
-  box(fridge, finish.accent, 0, y, 0.88, 1.43, h, 0.23);
-  box(fridge, paper, -0.5, y, 1.05, 0.1, 0.65, 0.12);
+// Recessed shelves sit behind the hinged lower door.
+box(fridge, rose, 0, 1.78, -0.21, 1.48, 3.55, 1.18);
+box(fridge, paper, 0, 1.18, 0.4, 1.36, 2.16, 0.04);
+for (const side of [-1, 1])
+  box(fridge, rose, side * 0.7, 1.17, 0.59, 0.08, 2.26, 0.42);
+box(fridge, rose, 0, 2.92, 0.58, 1.48, 1.26, 0.44);
+for (const [i, y] of [0.14, 0.85, 1.56].entries()) {
+  box(fridge, paper, 0, y, 0.61, 1.35, 0.07, 0.4);
+  for (const x of [-0.39, 0, 0.39]) {
+    cyl(fridge, [mint, gold, rose][i], x, y + 0.24, 0.6, 0.14, 0.41);
+    cyl(fridge, ink, x, y + 0.47, 0.6, 0.095, 0.075);
+    cyl(fridge, paper, x, y + 0.25, 0.6, 0.145, 0.14);
+  }
 }
-box(fridge, paper, 0.13, 1.79, 1, 0.61, 0.68, 0.05).rotation.z = 0.16;
-orb(fridge, gold, 0.12, 2.03, 1.05, 0.1, 0.1, 0.05);
+const door = group(fridge, 0.71, 0, 0.9);
+box(door, finish.accent, -0.71, 1.18, 0, 1.43, 2.19, 0.21);
+box(door, paper, -1.21, 1.18, 0.15, 0.1, 0.65, 0.12);
+box(door, paper, -0.58, 1.79, 0.12, 0.61, 0.68, 0.05).rotation.z = 0.16;
+orb(door, gold, -0.59, 2.03, 0.17, 0.1, 0.1, 0.05);
+box(fridge, finish.accent, 0, 2.93, 0.88, 1.43, 1.16, 0.23);
+box(fridge, paper, -0.5, 2.93, 1.05, 0.1, 0.65, 0.12);
 for (const k of [-1, 1])
   box(fridge, ink, k * 0.21, 2.98, 1.01, 0.09, 0.16, 0.06);
 box(fridge, ink, 0, 2.84, 1.01, 0.16, 0.055, 0.05);
@@ -358,6 +370,7 @@ cyl(cooler, 0x78c8fb, 0, 1.69, 0, 0.43, 1.08);
 for (const y of [1.28, 2.04]) cyl(cooler, 0xb2eaff, 0, y, 0, 0.47, 0.09);
 for (const k of [-1, 1])
   box(cooler, k === 1 ? rose : paper, k * 0.18, 0.81, 0.57, 0.17, 0.13, 0.2);
+const cookies = [];
 const tray = group(kitchen, 2.42, 1.26, -1.44);
 cyl(tray, paper, 0, 0.05, 0, 0.6, 0.09);
 for (const [x, z] of [
@@ -365,9 +378,11 @@ for (const [x, z] of [
   [0.24, -0.13],
   [0, 0.23],
 ]) {
-  cyl(tray, 0xe99842, x, 0.16, z, 0.234, 0.135);
+  const cookie = group(tray, x, 0.16, z);
+  cookies.push(cookie);
+  cyl(cookie, 0xe99842, 0, 0, 0, 0.234, 0.135);
   for (const d of [-0.08, 0.08])
-    box(tray, soil, x + d, 0.232, z + d, 0.065, 0.02, 0.065);
+    box(cookie, soil, d, 0.072, d, 0.065, 0.02, 0.065);
 }
 box(kitchen, ink, 3.8, 1.79, -1.56, 1.02, 1.05, 0.77);
 box(kitchen, rose, 3.8, 2.14, -1.46, 1.09, 0.46, 0.9);
@@ -395,6 +410,7 @@ for (let j = 0; j < 7; j++)
     0.025,
     0.22,
   );
+const fruits = [];
 const nook = group(kitchen, 2.37, 0, 3.19);
 shadow(nook, 0, 0, 1.7);
 cyl(nook, finish.wood, 0, 0.67, 0, 0.21, 1.3);
@@ -405,9 +421,191 @@ for (const k of [-1, 1]) {
   cyl(nook, finish.wood, x, 0.41, 0.27, 0.16, 0.82);
   cyl(nook, rose, x, 0.88, 0.27, 0.48, 0.23);
   mug(nook, k * 0.76, 1.43, 0.1, k === 1 ? mint : blue);
-  orb(nook, k === 1 ? 0xff7d63 : gold, 0.17 * k, 1.68, 0, 0.2, 0.2);
-  box(nook, leaf, 0.16 * k, 1.89, 0, 0.13, 0.07, 0.07);
+  const fruit = group(nook, 0.2 * k, 1.68, 0);
+  fruits.push(fruit);
+  orb(fruit, k === 1 ? 0xff7d63 : gold, 0, 0, 0, 0.2, 0.2);
+  box(fruit, leaf, 0.03 * k, 0.21, 0, 0.13, 0.07, 0.07);
 }
+// Pick against the fixture's local bounds. Static meshes are batched later,
+// so a hit on the counter must not activate every object with the same paint.
+const fixtures = [];
+function target(parent, name, x, y, z, w, h, d) {
+  parent.updateWorldMatrix(true, false);
+  const bounds = new T.Box3().setFromCenterAndSize(
+    new T.Vector3(x, y, z),
+    new T.Vector3(w, h, d),
+  );
+  fixtures.push({ name, bounds: bounds.applyMatrix4(parent.matrixWorld) });
+}
+function movable(root) {
+  root.traverse((part) => {
+    part.userData.personal = true;
+    part.castShadow = false;
+  });
+  return root;
+}
+target(board, "Bulletin board", 0, 0, 0.18, 3.1, 2, 0.39);
+target(fridge, "Fridge", 0, 1.78, 0.13, 1.52, 3.6, 1.9);
+target(kitchen, "Sink", 1.74, 1.83, -4.57, 1.6, 1, 1.24);
+target(cooler, "Water cooler", 0, 1.18, 0.05, 1.12, 2.44, 1.15);
+target(tray, "Cookies", 0, 0.23, 0, 1.35, 0.68, 1.33);
+target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
+target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
+
+target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
+const started = new Map();
+export function playItem(name) {
+  started.set(name, performance.now());
+}
+export const officeItems = fixtures.slice(1).map((o) => o.name);
+const flyingNote = pins[0].clone();
+scene.add(flyingNote);
+flyingNote.visible = false;
+const origin = new T.Vector3(),
+  destination = new T.Vector3();
+let pinCount = 0;
+function layoutBoard() {
+  const split = pinCount > 0 && currentDesign() !== "studio";
+  wallArt.scale.set(split ? 0.49 : 1, split ? 0.59 : 1, 1);
+  wallArt.position.x = split ? 0.66 : 0;
+  pins.forEach((pin, i) => {
+    pin.position.set(
+      split ? -1.05 + (i % 2) * 0.58 : ((i % 3) - 1) * 0.82,
+      split ? 0.51 - Math.floor(i / 2) * 0.51 : 0.35 - Math.floor(i / 3) * 0.71,
+      0.14,
+    );
+    pin.scale.setScalar(split ? 0.72 : 1);
+    pin.visible = i < pinCount;
+  });
+  pins[0].getWorldPosition(destination);
+}
+export function showPins(count, animate, index) {
+  pinCount = count;
+  layoutBoard();
+  started.delete("Bulletin board");
+  flyingNote.visible = false;
+  if (!animate) return;
+  const sender =
+    minis.find((m) => m.index === index && m.p.visible) || pets[index];
+  if (sender?.p.visible) {
+    sender.p.getWorldPosition(origin);
+    origin.y += sender.p.scale.y * 1.9;
+    flyingNote.visible = true;
+  }
+  playItem("Bulletin board");
+}
+function deliverNote(f, reduce) {
+  if (flyingNote.visible) {
+    if (!f || reduce || f >= 0.73) flyingNote.visible = false;
+    else {
+      const u = f / 0.73,
+        arc = Math.sin(Math.PI * u);
+      flyingNote.position.lerpVectors(origin, destination, u);
+      flyingNote.position.y += arc * 2.45;
+      flyingNote.rotation.set(0, 0.62 * arc, Math.sin(3 * Math.PI * u) * 0.38);
+      flyingNote.scale.setScalar(1 + 0.58 * arc);
+    }
+  }
+  pins[0].visible = pinCount > 0 && !flyingNote.visible;
+  const bounce = Math.max(0, (f - 0.73) / 0.27);
+  pins[0].scale.setScalar(
+    pins[1].scale.x * (1 + 0.4 * Math.sin(bounce * Math.PI)),
+  );
+}
+const water = group(cooler, 0, 0, 0.61);
+cyl(water, paper, -0.18, 0.33, 0, 0.145, 0.26);
+cyl(water, 0x5cbef5, -0.18, 0.57, 0, 0.04, 0.23);
+const bubbles = Array.from({ length: 5 }, () =>
+  orb(water, 0xe1ffff, 0, 0, 0, 0.072, 0.072),
+);
+const spray = group(kitchen, 1.74, 1.51, -4.62);
+cyl(spray, 0x83e4ff, 0, 0.33, 0, 0.05, 0.65);
+const drops = Array.from({ length: 7 }, () =>
+  orb(spray, 0x7bdfff, 0, 0, 0, 0.06, 0.075),
+);
+const brew = group(kitchen, 3.8, 1.86, -1.03);
+cyl(brew, 0x923f25, 0, 0, 0, 0.04, 0.24);
+const heart = group(brew);
+for (const [i, w] of [0.58, 0.58, 0.39, 0.19].entries())
+  box(heart, 0xff527e, 0, 0.12 - i * 0.11, 0, w, 0.12, 0.1);
+for (const sign of [-1, 1])
+  box(heart, 0xff527e, sign * 0.16, 0.22, 0, 0.18, 0.1, 0.1);
+for (const prop of [
+  minuteHand,
+  hourHand,
+  flyingNote,
+  door,
+  water,
+  spray,
+  brew,
+  ...cookies,
+  ...fruits,
+  ...pins,
+])
+  movable(prop);
+
+function animateItems(reduce) {
+  const now = performance.now();
+  // Manual clicks still respond when the demo clock is paused.
+  function phase(name, duration = 2400) {
+    if (!started.has(name)) return 0;
+    const age = (now - started.get(name)) / duration;
+    if (age >= 1) {
+      started.delete(name);
+      return 0;
+    }
+    return reduce ? 0.5 : Math.max(0.00001, age);
+  }
+  deliverNote(phase("Bulletin board", 1700), reduce);
+  const turn = phase("Clock", 1450);
+  const spin = reduce ? 0 : turn * turn * (3 - 2 * turn);
+  const time = new Date();
+  minuteHand.rotation.z = -2 * Math.PI * (time.getMinutes() / 60 + spin * 2);
+  hourHand.rotation.z =
+    -2 * Math.PI * ((time.getHours() + time.getMinutes() / 60) / 12 + spin);
+  const open = phase("Fridge", 3200);
+  door.rotation.y =
+    1.68 * Math.sin((Math.min(1, open * 5, (1 - open) * 5) * Math.PI) / 2);
+  const snack = phase("Cookies", 1550);
+  cookies.forEach((cookie, i) => {
+    const f = T.MathUtils.clamp((snack - i * 0.16) / 0.66, 0, 1);
+    cookie.position.y = 0.16 + 3.6 * f * (1 - f);
+    cookie.rotation.x = 2 * Math.PI * f;
+  });
+  const fruit = phase("Fruit bowl", 2150);
+  fruits.forEach((item, i) => {
+    const f = T.MathUtils.clamp((fruit - i * 0.18) / 0.82, 0, 1);
+    item.position.y =
+      1.68 + Math.abs(Math.sin(2 * Math.PI * f)) * (1.15 - f * 0.58);
+    item.rotation.z = 2 * Math.PI * f * (i ? 1 : -1);
+  });
+  const pour = phase("Water cooler");
+  water.visible = !!pour;
+  bubbles.forEach((drop, i) => {
+    const f = (pour * 1.6 + i / 5) % 1;
+    drop.position.set(
+      0.24 * Math.sin(i * 4 + pour * 7),
+      1.24 + 0.91 * f,
+      -0.21,
+    );
+    drop.scale.setScalar(0.096 * Math.sin(f * Math.PI));
+  });
+  const wash = phase("Sink");
+  spray.visible = !!wash;
+  drops.forEach((drop, i) => {
+    const f = (wash * 5 + i / 7) % 1;
+    drop.position.set(
+      0.45 * f * Math.cos(i * 3),
+      1.28 * f * (1 - f),
+      0.34 * f * Math.sin(i * 3),
+    );
+  });
+  const coffee = phase("Coffee machine");
+  brew.visible = !!coffee;
+  heart.position.set(0, 0.72 + coffee, 0.16);
+  heart.scale.setScalar(Math.sin(Math.PI * coffee));
+}
+
 for (const [x, z, s] of [
   [-6.62, -4.55, 1.6],
   [-6.67, 4.8, 1.35],
@@ -1496,7 +1694,19 @@ export function hit(x, y) {
   })?.object;
   const mini = minis.find((m) => o && m.p.getObjectById(o.id));
   if (mini) return mini.index;
-  return pets.findIndex((a) => o && a.p.getObjectById(o.id));
+  if (o) return pets.findIndex((a) => a.p.getObjectById(o.id));
+  let closest = Infinity,
+    item = -1;
+  const point = new T.Vector3();
+  for (const { name, bounds } of fixtures) {
+    if (!ray.ray.intersectBox(bounds, point)) continue;
+    const distance = point.distanceToSquared(ray.ray.origin);
+    if (distance < closest) {
+      closest = distance;
+      item = name;
+    }
+  }
+  return item;
 }
 function position(el, p, y, rise = 0) {
   const v = p.clone();
@@ -1568,6 +1778,7 @@ function tablePath(i, group) {
 }
 export function draw(all, t, dt, labels, reduce) {
   kettle(reduce ? 0 : t);
+  animateItems(reduce);
   fitOffice(all.filter((a) => a.parentId == null).length);
   exits(t, dt, reduce);
   const arriving = new Set();

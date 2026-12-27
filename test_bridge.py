@@ -6,10 +6,38 @@ class BridgeTest(unittest.TestCase):
     def setUp(self):
         bridge.agents.clear()
         bridge.answers.clear()
+        bridge.office.notes.clear()
         self.agent = dict(id="a", name="Bean", task="Release", state="thinking", progress=20)
 
     def update(self, **kwargs):
         return bridge.handle("POST", "/agents", {**self.agent, **kwargs})
+
+    def test_minis_pin_independently_and_notes_outlive_their_desk(self):
+        self.update()
+        self.update(id="mini", name="Pi", parentId="a")
+        post = dict(id="mini", action="note", text="  Tests passed!  ", author="other")
+        status, result = bridge.handle("POST", "/actions", post)
+        self.assertEqual(status, 200)
+        note = result["note"]
+        self.assertEqual((note["author"], note["agentId"], note["text"]), ("Pi", "mini", "Tests passed!"))
+        self.assertNotIn("notes", bridge.handle("GET", "/roster", {})[1])
+        self.assertNotIn("Tests passed!", str(bridge.handle("GET", "/environment", {})))
+        bridge.handle("POST", "/leave", {"id": "a"})
+        self.assertEqual(bridge.handle("GET", "/agents", {})[1], {"agents": [], "notes": [note]})
+        self.assertEqual(bridge.handle("POST", "/actions", post)[0], 404)
+
+    def test_note_validation_and_retention(self):
+        self.update()
+        def pin(text):
+            return bridge.handle("POST", "/actions", dict(id="a", action="note", text=text))
+        for bad in (" ", False, None, "x" * 601):
+            with self.assertRaises(ValueError):
+                pin(bad)
+        for i in range(31):
+            pin(str(i))
+        notes = bridge.handle("GET", "/agents", {})[1]["notes"]
+        self.assertEqual([n["text"] for n in notes], [str(i) for i in range(30, 0, -1)])
+        self.assertEqual(bridge.agents["a"], self.agent)
 
     def test_reply(self):
         rid = self.update(question="When?")[1]["requestId"]

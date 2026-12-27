@@ -15,6 +15,45 @@ class StudioTest(TestCase):
         self.data = {"harness": "Pi", "prompt": "Hello"}
         self.addCleanup(lambda: [s["folder"].cleanup() for s in self.studio.sessions.values()])
 
+    @mock.patch("runner.Thread")
+    def test_pin_is_one_turn_only_and_does_not_truncate_chat(self, thread):
+        uid = self.studio.action("create", dict(self.data, pin=True))[1]["id"]
+        with mock.patch("runner.invoke", return_value="a" * 700) as call:
+            self.studio.turn(*thread.call_args.kwargs["args"])
+            self.assertIn("bulletin board", call.call_args.args[4])
+        note, = self.studio.notes
+        self.assertEqual(note["agentId"], uid)
+        self.assertEqual(len(note["text"]), 600)
+        self.assertEqual(len(self.studio.sessions[uid]["agent"]["output"]), 700)
+        self.studio.action("prompt", dict(id=uid, prompt="Next"))
+        with mock.patch("runner.invoke", return_value="No pin") as call:
+            self.studio.turn(*thread.call_args.kwargs["args"])
+            self.assertEqual(call.call_args.args[4], "Next")
+        self.studio.action("dismiss", dict(id=uid))
+        self.assertEqual(self.studio.notes, [note])
+
+    def test_managed_notes_are_only_in_local_agent_feed(self):
+        self.studio.notes = [dict(id="private", created=123)]
+        with ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler) as server:
+            server.studio = self.studio
+            server.scan = False
+            server.token = b"test"
+            server.order = []
+            Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                def read(headers):
+                    conn = HTTPConnection(*server.server_address, timeout=4)
+                    conn.request("GET", "/agents", headers={"Host": "127.0.0.1:8765", **headers})
+                    res = conn.getresponse()
+                    self.assertEqual(res.status, 200)
+                    notes = json.loads(res.read())["notes"]
+                    conn.close()
+                    return [note["id"] for note in notes]
+                self.assertIn("private", read({"Sec-Fetch-Site": "same-origin", "X-Pipshift": "local"}))
+                self.assertNotIn("private", read({"Authorization": "Bearer test"}))
+            finally:
+                server.shutdown()
+
     def test_launch_control(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler) as server:
             server.studio = self.studio

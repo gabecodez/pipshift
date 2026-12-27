@@ -6,6 +6,21 @@ COLORS = ("mint", "coral", "lilac", "sky", "lemon", "peach")
 ITEMS = ("plant", "lamp", "flowers", "rocket", "aquarium", "none")
 
 
+NOTE_LIMIT = 600
+BOARD_SIZE = 30
+
+
+def pin_note(notes, agent, text):
+    """Store a snapshot of the author so notes outlive a departed desk."""
+    if not isinstance(text, str) or not text.strip() or len(text) > NOTE_LIMIT:
+        raise ValueError("note")
+    note = dict(id=secrets.token_hex(12), author=agent["name"], agentId=agent["id"], text=text.strip(),
+                created=int(time.time() * 1000))
+    notes.insert(0, note)
+    del notes[BOARD_SIZE:]
+    return note
+
+
 def environment(rows, uid=None):
     """Only share geometry and counts. Agent-controlled text stays private."""
     seats = {a["id"]: i for i, a in enumerate(
@@ -22,6 +37,7 @@ def environment(rows, uid=None):
         "yourSide": ("left" if desk % 2 else "right") if desk else None,
         "minis": len(rows) - len(seats),
         "agentsByState": states,
+        "bulletinBoard": {"location": "back wall", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "right", "stations": ["water", "snack"],
                     "busy": any(a.get("outing") for a in rows)},
         "meetingArea": {"location": "center aisle",
@@ -31,6 +47,7 @@ def environment(rows, uid=None):
 
 class Office:
     def __init__(self):
+        self.notes = []
         self.desks = {}
         self.activities = {}
 
@@ -73,6 +90,8 @@ class Office:
         roster = {a["id"]: a for a in self.view(rows)}
         if uid not in roster:
             return 404, {"error": "Unknown agent. Check roster."}
+        if kind == "note":
+            return 200, {"note": pin_note(self.notes, roster[uid], data.get("text"))}
         if roster[uid].get("parentId"):
             return 409, {"error": "Use the manager ID for a shared cubicle."}
         if kind == "desk":

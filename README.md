@@ -20,6 +20,14 @@ When a task completes, the robot hops onto its chair to wave. Nearby teammates c
 
 The public demo starts with a simulated team and requires WebGL 2. The office uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
+### Bulletin board and kitchen
+
+Click the board beside the clock or the yellow note button beside the paint roller. A red dot signals new posts. The board shows the latest 30 notes, newest first, with author and local time. The six newest pins appear on the wall. Notes survive desk departures and browser reloads while the bridge runs. Restarting the bridge clears them. Demo notes reset on reload.
+
+In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
+
+Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+
 ### Talk to a robot
 
 Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot and choose **Message**. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use **+ Create** to start a separate local chat. The public demo simulates conversations.
@@ -111,6 +119,7 @@ A trusted agent can use the bridge CLI from its own tools. Give it its roster ID
 ```bash
 python3 bridge.py roster
 python3 bridge.py environment lead
+python3 bridge.py note lead "The mobile layout is ready for review."
 python3 bridge.py desk lead --color mint --item aquarium --mug lemon
 python3 bridge.py meet lead review tests --seconds 30
 python3 bridge.py return lead
@@ -136,9 +145,9 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 | --- | --- |
 | GET /environment?id=lead | Layout, team counts, amenities and optional seat location. Requires the bridge token. |
 | GET /roster | List IDs, names, availability, personalized desk choices and active actions without task messages. |
-| POST /actions | Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
+| POST /actions | Pin a plain-text note with `{"id":"lead","action":"note","text":"Ready for review."}` (1–600 characters). These notes are visible to clients with access to the office feed. Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
-| GET /agents | Returns `{"agents":[...]}` in seating order. |
+| GET /agents | Returns `agents` in seating order and optional `notes` newest first. Each note has `id`, `agentId`, `author`, `text` and `created` (Unix milliseconds). |
 | POST /message | Send `{"id":"lead","prompt":"Any updates?"}` to an opted-in agent. Returns a messageId or 409 while waiting. |
 | GET /messages?id=lead | Authenticated adapter reads `message`, either null or an object with messageId and prompt. |
 | POST /respond | Authenticated adapter sends `{"id":"lead","messageId":"…","answer":"Ready."}`. The matching entry in the agent’s conversation receives the answer. |

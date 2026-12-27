@@ -2,7 +2,7 @@
 import argparse
 from discovery import discover
 from runner import Studio
-from office import Office, COLORS, ITEMS, environment
+from office import Office, COLORS, ITEMS, BOARD_SIZE, environment
 import json
 import os
 from pathlib import Path
@@ -44,7 +44,8 @@ def handle(method, path, data, rows=None):
         if path == "/roster":
             fields = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk")
             team = [{k: a[k] for k in fields if k in a} for a in team]
-        return 200, {"agents": team}
+            return 200, {"agents": team}
+        return 200, {"agents": team, "notes": office.notes.copy()}
     if method == "POST" and path == "/actions":
         return office.act(data, rows)
     if (method, path) in {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")}:
@@ -210,6 +211,10 @@ class Handler(BaseHTTPRequestHandler):
                         rows = studio.merge(rows, local_ui or parts.path == "/environment")
                     seats = seat_local(rows, self.server.order) if scan or (studio and self.command == "GET") else None
                     status, result = handle(self.command, parts.path, data, seats)
+                    # Notes from managed chats have the same local-only scope as their replies.
+                    if studio and local_ui and parts.path == "/agents":
+                        result["notes"] = sorted(studio.notes + result["notes"],
+                                                 key=lambda n: n["created"], reverse=True)[:BOARD_SIZE]
                 body = json.dumps(result).encode()
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "Invalid request"})
@@ -248,6 +253,9 @@ def main():
     commands.add_parser("environment").add_argument("id", nargs="?")
     for action in ("leave", "snack", "water", "return"):
         commands.add_parser(action).add_argument("id")
+    note = commands.add_parser("note", help="Pin a short message to the office bulletin board")
+    note.add_argument("id")
+    note.add_argument("text")
     desk = commands.add_parser("desk")
     desk.add_argument("id")
     desk.add_argument("--color", choices=COLORS)
@@ -278,7 +286,7 @@ def main():
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
     path = "agents" if cmd == "update" else cmd
-    if cmd in ("desk", "meet", "snack", "water", "return"):
+    if cmd in ("desk", "note", "meet", "snack", "water", "return"):
         path = "actions"
         data["action"] = cmd
     payload = None if cmd=="roster" else json.dumps(data).encode()

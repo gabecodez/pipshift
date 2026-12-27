@@ -1647,7 +1647,7 @@ $("#connect").onclick = () => {
   };
 };
 
-if (!preview && location.origin === "http://127.0.0.1:8765") {
+if (!preview && location.search !== "?demo" && location.origin === "http://127.0.0.1:8765") {
   live = { local: true, url: location.origin, status: "Local office", seq: 0 };
   agents = [];
   logs = [];

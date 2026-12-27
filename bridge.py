@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import secrets
+import socket
 from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -284,6 +285,26 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = do_OPTIONS = dispatch
 
 
+class OfficeServer(ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR can give two processes the same listening port.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def create_server(token, *, scan, launch):
+    """Bind before initializing the studio so a second UI can share an existing bridge."""
+    server = OfficeServer((HOST, PORT), Handler)
+    server.token = token.encode()
+    server.scan = scan
+    server.studio = Studio(lock) if launch else None
+    server.order = []
+    return server
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -338,11 +359,7 @@ def main():
     token = os.getenv("PIPSHIFT_TOKEN") or os.getenv("CLUB_TOKEN")
     if cmd == "serve":
         token = token or secrets.token_urlsafe(32)
-        with ThreadingHTTPServer((HOST, PORT), Handler) as server:
-            server.token = token.encode()
-            server.scan = not data["manual"]
-            server.studio = Studio(lock) if data["launch"] else None
-            server.order = []
+        with create_server(token, scan=not data["manual"], launch=data["launch"]) as server:
             print(f"Office: {LOCAL}\nPrivate bridge token: {token}", flush=True)
             server.serve_forever()
         return

@@ -6,6 +6,7 @@ import secrets
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 from threading import Thread
 import time
@@ -22,6 +23,14 @@ def commands():
 
 def invoke(exe, harness, sid, directory, prompt, resume=False):
     env = {k: v for k, v in os.environ.items() if k not in ("PIPSHIFT_TOKEN", "CLUB_TOKEN")}
+    # The frozen desktop app prepends its private libraries. External CLIs
+    # should resolve their normal system libraries instead.
+    if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
+        original = env.pop("LD_LIBRARY_PATH_ORIG", None)
+        if original:
+            env["LD_LIBRARY_PATH"] = original
+        else:
+            env.pop("LD_LIBRARY_PATH", None)
     if harness == "Pi":
         args = [exe, "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
                 "--no-context-files", "--no-approve", "--offline", "--session-id", sid, "-p"]
@@ -35,6 +44,7 @@ def invoke(exe, harness, sid, directory, prompt, resume=False):
     # Use stdin even for prompts beginning with flags, @paths or shell syntax.
     with subprocess.Popen(args, cwd=directory, env=env, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                           start_new_session=True) as process:
         try:
             raw, _ = process.communicate(prompt.encode(), timeout=180)

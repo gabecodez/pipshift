@@ -384,6 +384,7 @@ function panel(title, html = "") {
 }
 $("#close").onclick = () => modal.close();
 modal.onclick = (e) => {
+  if (e.target !== modal) return;
   const r = modal.getBoundingClientRect();
   if (
     e.clientX < r.left ||

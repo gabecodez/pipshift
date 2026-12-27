@@ -4,7 +4,9 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --legal-comments=inline --outfile=docs/club.js",
+    "build": "node scripts/build.mjs",
+    "test": "python3 -m unittest && node --test test_*.mjs",
+    "check": "npm test && node scripts/build.mjs --check",
     "start": "python3 -m http.server 8080 -d docs -b 127.0.0.1"
   },
   "dependencies": {

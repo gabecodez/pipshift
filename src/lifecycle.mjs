@@ -60,3 +60,40 @@ export class Completions {
   }
 }
 export const completions = new Completions();
+
+// Compare by session ID, keeping the old index for the departing mesh. A
+// process-only placeholder can resolve into a session without an exit/entry.
+export function rosterChanges(before, after) {
+  const previous = new Map(before.map((a) => [a.id, a]));
+  const present = new Set(after.map((a) => a.id));
+  const detected = new Set(
+    after.filter((a) => a.detected).map((a) => a.harness),
+  );
+  const placeholders = new Set();
+  const departures = [],
+    arrivals = [],
+    updates = [];
+  for (const [i, agent] of before.entries()) {
+    if (agent.presenceOnly) {
+      placeholders.add(agent.harness);
+      if (detected.has(agent.harness)) continue;
+    }
+    if (!present.has(agent.id))
+      departures.push({ i, agent, mini: agent.parentId != null });
+  }
+  for (const agent of after) {
+    const prev = previous.get(agent.id);
+    if (agent.parentId == null && !prev && !placeholders.has(agent.harness))
+      arrivals.push(agent);
+    // Shell output can change on every poll. It belongs on the monitor only.
+    if (activity(prev) !== activity(agent)) {
+      const question = !!agent.question && agent.requestId !== prev?.requestId;
+      updates.push({ agent, question });
+    }
+  }
+  return { departures, arrivals, updates };
+}
+
+function activity(agent) {
+  return JSON.stringify({ ...agent, terminal: undefined });
+}

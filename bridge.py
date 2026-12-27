@@ -1,19 +1,21 @@
 """Pipshift single-user loopback bridge and agent client. Python 3.9+."""
 import argparse
-from discovery import discover
-from continuity import Continuity
-from terminal_preview import preview
-from runner import Studio
-from office import Office, DESK, LOOK, BOARD_SIZE, environment
 import json
 import os
-from pathlib import Path
 import secrets
+from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Lock
-from urllib.request import urlopen, Request
 from urllib.error import HTTPError
-from urllib.parse import urlencode, urlsplit, parse_qs
+from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.request import Request, urlopen
+
+from continuity import Continuity
+from discovery import discover
+from office import BOARD_SIZE, DESK, LOOK, Office, environment
+from runner import Studio
+from terminal_preview import preview
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -24,6 +26,11 @@ TYPES = {"office.html": "text/html", "club.js": "text/javascript", "style.css": 
          "thought.svg": "image/svg+xml", "thought-tail.svg": "image/svg+xml",
          "logo.svg": "image/svg+xml", "pixelify-sans.woff2": "font/woff2", "nunito.woff2": "font/woff2"}
 STATES = ("active", "working", "thinking", "idle", "done")
+ROSTER_FIELDS = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk", "look")
+INBOX_ROUTES = {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")}
+
+# Only adapter registrations live here. Discovery and Studio produce a separate
+# snapshot for each poll. Serialize mutations and response snapshots with lock.
 agents, answers = {}, {}
 lock = Lock()
 office = Office()
@@ -36,7 +43,93 @@ def field(obj, key, limit=128):
     return value.strip()
 
 
+def adapter_terminal(screen):
+    """Validate an explicitly shared excerpt before applying the display limits."""
+    if not isinstance(screen, dict) or not any(k in screen for k in ("input", "output", "exitCode")):
+        raise ValueError("terminal")
+    code = screen.get("exitCode")
+    if code is not None and (type(code) is not int or not -255 <= code <= 65535):
+        raise ValueError("exitCode")
+    command = field(screen, "input", 500) if "input" in screen else ""
+    output = field(screen, "output", 4000) if "output" in screen else ""
+    return preview(command, output, code, supplied=True)
+
+
+def update_agent(data):
+    """Replace a validated snapshot, carrying over the current question ID and opted-in inbox."""
+    uid = field(data, "id")
+    parent = data.get("parentId")
+    if parent:
+        parent = field(data, "parentId")
+        if parent == uid or parent not in agents or agents[parent].get("parentId"):
+            return 409, {"error": "Unknown manager"}
+    if uid in agents and agents[uid].get("parentId") != parent:
+        return 409, {"error": "Leave before changing managers"}
+    progress = data.get("progress")
+    if type(progress) is not int or not 0 <= progress <= 100 or data.get("state") not in STATES:
+        raise ValueError("progress or state")
+    item = dict(id=uid, name=field(data, "name", 40), task=field(data, "task", 500),
+                progress=progress, state=data["state"])
+    if parent:
+        item["parentId"] = parent
+    for key in ("output", "summary"):
+        if data.get(key):
+            item[key] = field(data, key, 4000)
+    if "terminal" in data:
+        snippet = adapter_terminal(data["terminal"])
+        if snippet:
+            item["terminal"] = snippet
+    for key in ("harness", "meeting", "talkingTo"):
+        if data.get(key):
+            item[key] = field(data, key)
+    old = agents.get(uid, {})
+    if data.get("question"):
+        question = field(data, "question", 1000)
+        rid = old["requestId"] if old.get("question") == question else secrets.token_hex(12)
+        item.update(question=question, requestId=rid, state="help")
+    if data.get("messages", old.get("messages")) is True:
+        item.update(messages=True, conversation=old.get("conversation", []))
+    agents[uid] = item
+    return 200, item
+
+
+def inbox(path, data):
+    """Keep one pending prompt per inbox and correlate replies by message ID."""
+    agent = agents.get(field(data, "id"))
+    if not agent or not agent.get("messages"):
+        return 404, {"error": "This agent has no message inbox."}
+    history = agent["conversation"]
+    pending = history[-1] if history and "answer" not in history[-1] else None
+    if path == "/messages":
+        return 200, {"message": pending}
+    if path == "/respond":
+        if not pending or field(data, "messageId") != pending["messageId"]:
+            return 409, {"error": "No matching message."}
+        pending["answer"] = field(data, "answer", 4000)
+        return 200, {"ok": True}
+    if pending:
+        return 409, {"error": "Waiting for this agent to reply."}
+    entry = dict(messageId=secrets.token_hex(12), prompt=field(data, "prompt", 4000))
+    agent["conversation"] = history[-7:] + [entry]
+    return 202, {"messageId": entry["messageId"]}
+
+
+def reply_to_question(data):
+    """Resolve only the current help request, even if a stale bubble is still open."""
+    uid, rid = field(data, "id"), field(data, "requestId")
+    agent = agents.get(uid)
+    if not agent or agent.get("requestId") != rid:
+        return 409, {}
+    answers[uid, rid] = field(data, "answer", 1500)
+    if len(answers) > 500:
+        del answers[next(iter(answers))]
+    del agent["requestId"], agent["question"]
+    agent["state"] = "active"
+    return 200, {"ok": True}
+
+
 def handle(method, path, data, rows=None):
+    """Route parsed requests under the bridge lock. Rows may include discovered agents."""
     if rows is None:
         rows = list(agents.values())
     if method == "GET" and path == "/environment":
@@ -44,95 +137,27 @@ def handle(method, path, data, rows=None):
     if method == "GET" and path in ("/agents", "/roster"):
         team = office.view(rows)
         if path == "/roster":
-            fields = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk", "look")
-            team = [{k: a[k] for k in fields if k in a} for a in team]
+            # Roster clients never receive prompts, answers, or terminal excerpts.
+            team = [{k: a[k] for k in ROSTER_FIELDS if k in a} for a in team]
             return 200, {"agents": team}
         return 200, {"agents": team, "notes": office.notes.copy()}
     if method == "POST" and path == "/actions":
         return office.act(data, rows)
-    if (method, path) in {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")}:
-        agent = agents.get(field(data, "id"))
-        if not agent or not agent.get("messages"):
-            return 404, {"error": "This agent has no message inbox."}
-        history = agent["conversation"]
-        pending = history[-1] if history and "answer" not in history[-1] else None
-        if path == "/messages":
-            return 200, {"message": pending}
-        if path == "/respond":
-            if not pending or field(data, "messageId") != pending["messageId"]:
-                return 409, {"error": "No matching message."}
-            pending["answer"] = field(data, "answer", 4000)
-            return 200, {"ok": True}
-        if pending:
-            return 409, {"error": "Waiting for this agent to reply."}
-        entry = dict(messageId=secrets.token_hex(12), prompt=field(data, "prompt", 4000))
-        agent["conversation"] = history[-7:] + [entry]
-        return 202, {"messageId": entry["messageId"]}
+    if (method, path) in INBOX_ROUTES:
+        return inbox(path, data)
     if method == "GET" and path == "/answer":
         key = field(data, "id"), field(data, "requestId")
         return 200, {"answer": answers.get(key)}
     if method == "POST" and path == "/reply":
-        uid, rid = field(data, "id"), field(data, "requestId")
-        agent = agents.get(uid)
-        if not agent or agent.get("requestId") != rid:
-            return 409, {}
-        answers[uid, rid] = field(data, "answer", 1500)
-        if len(answers) > 500:
-            del answers[next(iter(answers))]
-        del agent["requestId"], agent["question"]
-        agent["state"] = "active"
-        return 200, {"ok": True}
+        return reply_to_question(data)
     if method == "POST" and path == "/agents":
-        uid = field(data, "id")
-        parent = data.get("parentId")
-        if parent:
-            parent = field(data,"parentId")
-            if parent == uid or parent not in agents or agents[parent].get("parentId"):
-                return 409, {"error": "Unknown manager"}
-        if uid in agents and agents[uid].get("parentId") != parent:
-            return 409, {"error": "Leave before changing managers"}
-        progress = data.get("progress")
-        if type(progress) is not int or not 0 <= progress <= 100 or data.get("state") not in STATES:
-            raise ValueError("progress or state")
-        item = dict(id=uid, name=field(data, "name", 40), task=field(data, "task", 500),
-                    progress=progress, state=data["state"])
-        if parent:
-            item["parentId"] = parent
-        for key in ("output", "summary"):
-            if data.get(key):
-                item[key] = field(data, key, 4000)
-        if "terminal" in data:
-            screen = data["terminal"]
-            if not isinstance(screen, dict) or not any(k in screen for k in ("input","output","exitCode")):
-                raise ValueError("terminal")
-            code = screen.get("exitCode")
-            if code is not None and (type(code) is not int or not -255 <= code <= 65535):
-                raise ValueError("exitCode")
-            command = field(screen, "input", 500) if "input" in screen else ""
-            output = field(screen, "output", 4000) if "output" in screen else ""
-            snippet = preview(command, output, code, supplied=True)
-            if snippet:
-                item["terminal"] = snippet
-        for key in ("harness","meeting"):
-            if data.get(key):
-                item[key] = field(data,key)
-        if data.get("talkingTo"):
-            item["talkingTo"] = field(data, "talkingTo")
-        old = agents.get(uid, {})
-        if data.get("question"):
-            question = field(data, "question", 1000)
-            rid = old["requestId"] if old.get("question") == question else secrets.token_hex(12)
-            item.update(question=question, requestId=rid, state="help")
-        if data.get("messages", old.get("messages")) is True:
-            item.update(messages=True, conversation=old.get("conversation", []))
-        agents[uid] = item
-        return 200, item
+        return update_agent(data)
     if method == "POST" and path == "/leave":
-        uid = field(data,"id")
+        uid = field(data, "id")
         office.leave(uid)
         agents.pop(uid, None)
         for child in list(agents):
-            if agents[child].get("parentId")==uid:
+            if agents[child].get("parentId") == uid:
                 office.leave(child)
                 del agents[child]
         return 200, {"ok": True}
@@ -140,22 +165,35 @@ def handle(method, path, data, rows=None):
 
 
 def seat_local(rows, prior):
-    # Preserve seats between polls even when two active turns alternate writes.
-    local = {a["id"]: a for a in rows if a["id"] not in agents}
-    selected = [k for k,a in local.items() if not a.get("parentId")]
-    order = [uid for uid in prior if uid in selected]
-    order.extend(uid for uid in selected if uid not in order)
-    prior[:] = order
+    """Keep manager seats stable in prior, then number minis in discovery order.
+
+    Explicit registrations win ID collisions and are seated first. Local minis
+    are only visible with their local manager. Never rename the cached rows.
+    """
+    local = {row["id"]: row for row in rows if row["id"] not in agents}
+    counts = Counter(row["name"] for row in local.values())
+    managers = {}
+    children = defaultdict(list)
+    for uid, row in local.items():
+        parent = row.get("parentId")
+        if parent:
+            children[parent].append(row)
+        else:
+            managers[uid] = row
+
+    # Retain the old order for returning managers, appending newcomers once.
+    order = {uid: managers[uid] for uid in prior if uid in managers}
+    order.update(managers)
+    prior[:] = list(order)
     result = list(agents.values())
-    for uid in order:
-        item = local[uid].copy()
-        if sum(a["name"] == item["name"] for a in local.values()) > 1:
+    for uid, manager in order.items():
+        item = manager.copy()
+        if counts[item["name"]] > 1:
             item["name"] += " " + uid[-3:].upper()
         result.append(item)
-    for parent in order:
-        children = [a for a in local.values() if a.get("parentId")==parent]
-        for i, child in enumerate(children,1):
-            result.append({**child, "name": child["harness"] + " · " + str(i)})
+    for uid in prior:
+        for number, child in enumerate(children.get(uid, ()), 1):
+            result.append({**child, "name": f"{child['harness']} · {number}"})
     return result
 
 
@@ -291,7 +329,7 @@ def main():
     meet = commands.add_parser("meet")
     meet.add_argument("id")
     meet.add_argument("invite", nargs="+")
-    meet.add_argument("--seconds",type=int,default=25)
+    meet.add_argument("--seconds", type=int, default=25)
     answer = commands.add_parser("answer")
     answer.add_argument("id")
     answer.add_argument("requestId")
@@ -315,12 +353,12 @@ def main():
         screen = {"input": data.pop("terminal_input"), "output": data.pop("terminal_output"),
                   "exitCode": data.pop("exit_code")}
         if any(value is not None for value in screen.values()):
-            data["terminal"] = {k:v for k,v in screen.items() if v is not None}
+            data["terminal"] = {k: v for k, v in screen.items() if v is not None}
     path = "agents" if cmd == "update" else cmd
     if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "return"):
         path = "actions"
         data["action"] = cmd
-    payload = None if cmd=="roster" else json.dumps(data).encode()
+    payload = None if cmd == "roster" else json.dumps(data).encode()
     if cmd in ("answer", "environment", "messages"):
         path += "?" + urlencode({k: v for k, v in data.items() if v is not None})
         payload = None

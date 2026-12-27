@@ -1,0 +1,128 @@
+// The UI can talk to the loopback bridge or a compatible remote adapter.
+// Reject an invalid roster as a unit so the last good office stays visible.
+import { boardNotes } from "./notes.mjs";
+
+const states = new Set([
+  "active",
+  "working",
+  "thinking",
+  "help",
+  "done",
+  "idle",
+]);
+const hasText = (s) => typeof s === "string" && s.length > 0;
+const optionalText = (s) => s == null || typeof s === "string";
+
+function validTurn(turn) {
+  return typeof turn?.prompt === "string" && optionalText(turn.answer);
+}
+
+function validTerminal(screen) {
+  return (
+    typeof screen === "object" &&
+    !Array.isArray(screen) &&
+    optionalText(screen.input) &&
+    optionalText(screen.output) &&
+    (screen.exitCode == null || Number.isInteger(screen.exitCode))
+  );
+}
+
+function validAgent(a) {
+  if (!a || !hasText(a.id) || !hasText(a.name) || !hasText(a.task))
+    return false;
+  if (!states.has(a.state)) return false;
+  if (a.state === "help" && (!hasText(a.question) || !hasText(a.requestId)))
+    return false;
+  if (
+    a.progress !== null &&
+    (!Number.isFinite(a.progress) || a.progress < 0 || a.progress > 100)
+  )
+    return false;
+  if (![a.output, a.summary, a.question].every(optionalText)) return false;
+  if (
+    a.outing != null &&
+    (!["water", "snack"].includes(a.outing.kind) || !hasText(a.outing.id))
+  )
+    return false;
+  if (
+    a.desk != null &&
+    ![a.desk.color, a.desk.item, a.desk.mug].every(optionalText)
+  )
+    return false;
+  if (a.terminal != null && !validTerminal(a.terminal)) return false;
+  // Chat bubbles read conversation even when the inbox is currently disabled.
+  if (
+    a.conversation != null &&
+    (!Array.isArray(a.conversation) ||
+      !a.conversation.every((t) => validTurn(t) && hasText(t.messageId)))
+  )
+    return false;
+  if (a.managed && (!Array.isArray(a.history) || !a.history.every(validTurn)))
+    return false;
+  return true;
+}
+
+export function parseOffice(json) {
+  const invalid = () => new Error("Unexpected bridge response.");
+  if (!Array.isArray(json?.agents)) throw invalid();
+  const ids = new Set();
+  const managers = [],
+    minis = [];
+  for (const a of json.agents) {
+    if (!validAgent(a) || ids.has(a.id)) throw invalid();
+    ids.add(a.id);
+    if (a.parentId == null) managers.push(a);
+    else minis.push(a);
+  }
+  // Manager indices are seat indices. Parents can arrive after their children
+  // on the wire, but every mini must point directly to a manager.
+  const parents = new Set(managers.map((a) => a.id));
+  if (minis.some((a) => !parents.has(a.parentId))) throw invalid();
+  return { roster: managers.concat(minis), notes: boardNotes(json.notes) };
+}
+
+export function bridgeURL(value) {
+  const url = new URL(value);
+  const loopback = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
+  if (
+    url.search ||
+    url.hash ||
+    url.username ||
+    url.password ||
+    !(url.protocol === "https:" || (url.protocol === "http:" && loopback))
+  )
+    throw Error("Use HTTPS or a loopback URL.");
+  return url.href.replace(/\/+$/, "");
+}
+
+// Only the agents endpoint is polled. Action responses have their own shapes.
+export async function api(link, path, data) {
+  const res = await fetch(link.url + "/" + path, {
+    method: data ? "POST" : "GET",
+    cache: "no-store",
+    credentials: "omit",
+    redirect: "error",
+    headers: {
+      ...(link.local
+        ? { "X-Pipshift": "local" }
+        : { Authorization: "Bearer " + link.token }),
+      "Content-Type": "application/json",
+    },
+    body: data ? JSON.stringify(data) : undefined,
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!res.ok && link.local && data && path !== "reply") {
+    const info = await res.json().catch(() => ({}));
+    throw Error(info.error || "Local bridge unavailable.");
+  }
+  if (!res.ok)
+    throw Error(
+      res.status === 401
+        ? "Check your token."
+        : res.status === 409
+          ? "This request has changed."
+          : "Bridge error " + res.status,
+    );
+  const json = await res.json();
+  return data ? json : parseOffice(json);
+}

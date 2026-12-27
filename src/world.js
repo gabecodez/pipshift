@@ -1,3 +1,4 @@
+import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
 import {
@@ -17,7 +18,24 @@ import {
 import { interiors, savedDesign } from "./interiors.mjs";
 import { deskPose, inProgress } from "./activity.mjs";
 import { snore } from "./sleep.mjs";
-import { look, fabrics } from "./outfits.mjs";
+import palettes from "./harnesses.json";
+import { createRobot } from "./robot.mjs";
+import {
+  mat,
+  mesh,
+  group,
+  box,
+  orb,
+  cyl,
+  lit,
+  soft,
+  shadow,
+  batch,
+  ink,
+  paper,
+  rose,
+  gold,
+} from "./geometry.mjs";
 import { completions } from "./lifecycle.mjs";
 import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage, typeBubble } from "./bubbles.mjs";
@@ -48,72 +66,15 @@ sun.shadow.mapSize.set(shadowSize, shadowSize);
 sun.shadow.normalBias = 0.018;
 sun.shadow.bias = -0.00025;
 scene.add(sun);
-const mats = new Map(),
-  cube = new T.BoxGeometry(),
-  round = new T.CylinderGeometry(1, 1, 1, 12),
-  ball = new T.SphereGeometry(1, 10, 7);
-function mat(c) {
-  if (typeof c === "object") return c;
-  if (!mats.has(c))
-    mats.set(
-      c,
-      new T.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true }),
-    );
-  return mats.get(c);
-}
-function put(parent, o, x, y, z) {
-  parent.add(o);
-  o.position.set(x, y, z);
-  return o;
-}
-function group(p, x = 0, y = 0, z = 0) {
-  return put(p, new T.Group(), x, y, z);
-}
-function mesh(p, geo, c, x, y, z, w, h, d) {
-  const a = put(p, new T.Mesh(geo, mat(c)), x, y, z);
-  a.scale.set(w, h, d);
-  a.receiveShadow = true;
-  a.castShadow = true;
-  return a;
-}
-const box = (p, c, x, y, z, w, h, d) => mesh(p, cube, c, x, y, z, w, h, d);
-const cyl = (p, c, x, y, z, r, h) => mesh(p, round, c, x, y, z, r, h, r);
-const orb = (p, c, x, y, z, w, h, d = w) => mesh(p, ball, c, x, y, z, w, h, d);
-const lit = (color) => new T.MeshBasicMaterial({ color });
-const ink = 0x452e4c,
-  wood = 0xc17858,
-  light = 0xffce91,
-  paper = 0xfff6d9,
-  rose = 0xf88e97,
+const wood = 0xc17858,
   mint = 0x67cbb4,
   blue = 0x6ebce8,
-  gold = 0xffc64d,
   leaf = 0x509854,
   soil = 0x724256;
 let seed = 23;
 function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
-}
-function shadow(p, x, z, r, d = r) {
-  for (let i = 1; i <= 3; i++) {
-    const o = cyl(
-      p,
-      new T.MeshBasicMaterial({
-        color: 0x6f344a,
-        transparent: true,
-        opacity: 0.085,
-        depthWrite: false,
-      }),
-      x,
-      0.009 + i * 0.002,
-      z,
-      r * (0.55 + i * 0.18),
-      0.004,
-    );
-    o.scale.z *= d / r;
-    o.castShadow = false;
-  }
 }
 function plant(p, x, y, z, s = 1, color = paper) {
   const a = group(p, x, y, z);
@@ -631,10 +592,6 @@ for (const [x, z, s] of [
   shadow(room, x, z, 0.75);
   plant(room, x, 0, z, s);
 }
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-function soft(p, c, x, y, z, w, h, d, r = 0.12) {
-  return mesh(p, new RoundedBoxGeometry(w, h, d, 1, r), c, x, y, z, 1, 1, 1);
-}
 const seats = [0, 1].flatMap((row) => columns.map((x) => [x, rowZ(row)]));
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
@@ -959,161 +916,6 @@ function desk(x, z, i, owner = room) {
     part.castShadow = false;
   });
 }
-import palettes from "./harnesses.json";
-// Clothes follow the torso, headgear follows every nod. Reuse each mesh when
-// the same seat is assigned to another worker or a user tries on a new look.
-function wardrobe(body, head, styles) {
-  const fabric = mat(paper).clone(),
-    pieces = new Map();
-  let last, logo;
-  function piece(name) {
-    const g = group(
-      [
-        "Beanie",
-        "Kitty ears",
-        "Crown",
-        "Ribbon",
-        "Headphones",
-        "Glasses",
-      ].includes(name)
-        ? head
-        : body,
-    );
-    if (["Hoodie", "Overalls", "Sailor", "Cardigan"].includes(name)) {
-      soft(
-        g,
-        name === "Overalls" ? paper : fabric,
-        0,
-        1.205,
-        0,
-        1.12,
-        0.84,
-        0.99,
-        0.13,
-      );
-      box(g, paper, 0, 0.89, 0, 1.12, 0.085, 0.97);
-      for (const k of [-1, 1])
-        soft(g, fabric, k * 0.52, 1.32, 0, 0.22, 0.39, 0.7);
-    }
-    if (name === "Hoodie") {
-      soft(g, fabric, 0, 1.55, -0.43, 1.25, 0.57, 0.4, 0.15);
-      soft(g, paper, 0, 1.04, 0.51, 0.64, 0.21, 0.055, 0.03);
-      for (const k of [-1, 1])
-        box(g, paper, k * 0.14, 1.4, 0.52, 0.055, 0.3, 0.04);
-    } else if (name === "Overalls") {
-      box(g, fabric, 0, 1, 0, 1.13, 0.4, 1.02);
-      box(g, fabric, 0, 1.24, 0.5, 0.73, 0.29, 0.05);
-      for (const k of [-1, 1]) {
-        box(g, fabric, k * 0.28, 1.44, 0, 0.16, 0.42, 1.05);
-        box(g, gold, k * 0.28, 1.35, 0.55, 0.105, 0.105, 0.06);
-      }
-      box(g, paper, 0, 1.1, 0.54, 0.31, 0.12, 0.055);
-    } else if (name === "Cardigan") {
-      box(g, paper, 0, 1.29, 0.51, 0.25, 0.66, 0.04);
-      for (const y of [1.03, 1.22, 1.41])
-        box(g, ink, 0, y, 0.55, 0.09, 0.09, 0.06);
-      for (const k of [-1, 1])
-        box(g, paper, k * 0.32, 1.1, 0.51, 0.22, 0.085, 0.06);
-    } else if (name === "Sailor") {
-      for (const k of [-1, 1])
-        box(g, paper, k * 0.19, 1.43, 0.51, 0.54, 0.16, 0.08).rotation.z =
-          k * 0.67;
-      box(g, rose, 0, 1.22, 0.59, 0.19, 0.31, 0.1);
-      box(g, paper, 0, 1.01, 0.5, 1.01, 0.063, 0.035);
-    } else if (name === "Beanie") {
-      soft(g, fabric, 0, 0.81, 0, 1.67, 0.57, 1.36, 0.2);
-      soft(g, paper, 0, 0.61, 0, 1.76, 0.21, 1.43, 0.07);
-      orb(g, fabric, 0, 1.22, 0, 0.24, 0.24);
-    } else if (name === "Kitty ears") {
-      for (const k of [-1, 1]) {
-        for (let j = 0; j < 4; j++)
-          box(
-            g,
-            fabric,
-            k * (0.56 + j * 0.045),
-            0.68 + j * 0.14,
-            0,
-            0.6 - j * 0.135,
-            0.16,
-            0.34,
-          );
-        box(g, 0xffbece, k * 0.58, 0.78, 0.18, 0.24, 0.18, 0.04);
-      }
-    } else if (name === "Crown") {
-      cyl(g, gold, 0, 0.78, 0, 0.68, 0.32);
-      for (let j = 0; j < 6; j++) {
-        const a = (j * Math.PI) / 3;
-        box(
-          g,
-          gold,
-          0.55 * Math.sin(a),
-          1,
-          0.55 * Math.cos(a),
-          0.22,
-          0.3,
-          0.22,
-        );
-      }
-      box(g, 0xf64679, 0, 0.81, 0.68, 0.23, 0.23, 0.08).rotation.z =
-        Math.PI / 4;
-    } else if (name === "Ribbon") {
-      for (const k of [-1, 1])
-        soft(
-          g,
-          fabric,
-          0.42 + 0.25 * k,
-          0.7,
-          0.49,
-          0.42,
-          0.4,
-          0.26,
-          0.08,
-        ).rotation.z = k * 0.3;
-      orb(g, gold, 0.42, 0.7, 0.68, 0.15, 0.15);
-    } else if (name === "Headphones") {
-      box(g, ink, 0, 0.76, 0, 1.96, 0.14, 0.24);
-      for (const k of [-1, 1]) {
-        box(g, ink, k * 0.91, 0.41, 0, 0.14, 0.76, 0.24);
-        soft(g, fabric, k, 0, 0, 0.36, 0.8, 0.86, 0.14);
-        box(g, paper, k * 1.19, 0, 0, 0.04, 0.36, 0.38);
-      }
-    } else if (name === "Glasses") {
-      for (const k of [-1, 1]) {
-        for (const j of [-1, 1]) {
-          box(g, gold, k * 0.34, j * 0.227, 0.81, 0.58, 0.068, 0.08);
-          box(g, gold, k * 0.34 + j * 0.262, 0, 0.81, 0.068, 0.48, 0.08);
-        }
-      }
-      box(g, gold, 0, 0.06, 0.81, 0.17, 0.08, 0.08);
-    } else if (name === "Bow tie") {
-      for (const k of [-1, 1])
-        box(g, gold, k * 0.16, 1.43, 0.59, 0.26, 0.22, 0.12).rotation.z =
-          k * 0.32;
-      box(g, 0xdb444f, 0, 1.43, 0.65, 0.15, 0.15, 0.12);
-    } else if (name === "Scarf") {
-      soft(g, 0xed4f61, 0, 1.52, 0, 1.34, 0.23, 1.22, 0.1);
-      box(g, 0xed4f61, 0.29, 1.23, 0.6, 0.26, 0.56, 0.12);
-      box(g, paper, 0.29, 1.06, 0.67, 0.26, 0.09, 0.05);
-    }
-    g.traverse((o) => (o.castShadow = false));
-    return g;
-  }
-  return (data, style) => {
-    if (data === last && style === logo) return;
-    last = data;
-    logo = style;
-    fabric.color.set(fabrics[data.color]);
-    for (const model of pieces.values()) model.visible = false;
-    for (const name of [data.hat, data.outfit, data.accessory]) {
-      if (name === "Original" || name === "None") continue;
-      if (!pieces.has(name)) pieces.set(name, piece(name));
-      pieces.get(name).visible = true;
-    }
-    for (const key in styles)
-      styles[key].visible =
-        key === style && ["None", "Ribbon"].includes(data.hat);
-  };
-}
 const pats = new Map();
 export function pat(a) {
   pats.set(a.id, performance.now());
@@ -1163,116 +965,9 @@ function affection(worker, a, reduce) {
   for (const e of eyes) e.scale.y = 0.16;
 }
 
-function pet(i) {
-  const [x, z] = seats[i],
-    p = group(scene, x + chairX, 0, z + chairZ),
-    body = group(p),
-    head = group(body, 0, 2.06, 0);
-  // The housing is 80% of the original character head dimensions.
-  head.scale.setScalar(0.8);
-  const shell = mat(0xffffff).clone(),
-    light = new T.MeshBasicMaterial({ color: 0xffffff });
-  const eyes = [],
-    hands = [],
-    feet = [],
-    styles = {};
-  shadow(p, 0, 0, 0.78, 0.68);
-  soft(body, shell, 0, 1.23, 0, 1.02, 0.87, 0.86, 0.2);
-  box(body, ink, 0, 1.25, 0.435, 0.48, 0.29, 0.05);
-  box(body, light, 0, 1.26, 0.467, 0.28, 0.065, 0.02);
-  soft(head, shell, 0, 0, 0, 1.61, 1.31, 1.31, 0.23);
-  for (let j = -1; j <= 1; j++)
-    box(head, ink, 0.18 * j, 0, -0.655, 0.085, 0.32, 0.039);
-  soft(head, 0x26223c, 0, -0.06, 0.62, 1.42, 0.93, 0.23, 0.15);
-  const mouth = group(head, 0, -0.25, 0.755);
-  box(mouth, light, 0, 0, 0, 0.2, 0.055, 0.02);
-  for (const k of [-1, 1]) {
-    box(head, shell, 0.83 * k, 0, 0, 0.21, 0.56, 0.62);
-    box(head, light, 0.95 * k, 0, 0, 0.055, 0.28, 0.34);
-    const eye = group(head, k * 0.33, 0.022, 0.758);
-    box(eye, light, 0, 0, 0, 0.155, 0.3, 0.04);
-    box(head, 0xff8491, k * 0.49, -0.18, 0.748, 0.145, 0.058, 0.02);
-    eyes.push(eye);
-    hands.push(soft(body, shell, k * 0.47, 1.23, 0.49, 0.38, 0.38, 0.38, 0.1));
-    feet.push(soft(p, shell, k * 0.267, 0.69, 0.31, 0.43, 0.39, 0.51, 0.12));
-  }
-  for (const style of new Set(Object.values(palettes).map((s) => s[2]))) {
-    const g = (styles[style] = group(head, 0, 0.65, 0));
-    if (style === "fin") {
-      mesh(
-        g,
-        new T.ConeGeometry(0.35, 0.63, 4),
-        shell,
-        0,
-        0.2,
-        0,
-        0.72,
-        1,
-        1,
-      ).rotation.x = -0.3;
-      for (const k of [-1, 1])
-        orb(g, paper, k * 0.53, -0.165, 0.495, 0.21, 0.105, 0.16);
-    } else if (style === "ears") {
-      for (const k of [-1, 1])
-        box(g, shell, k * 0.48, 0.12, 0, 0.27, 0.42, 0.34).rotation.z =
-          -0.32 * k;
-    } else if (style === "square") {
-      box(g, ink, 0, 0.18, 0, 0.65, 0.51, 0.24);
-      box(g, paper, 0, 0.18, 0.13, 0.34, 0.26, 0.03);
-    } else if (style === "pi") {
-      box(g, ink, 0, 0.39, 0, 0.89, 0.17, 0.18);
-      for (const k of [-1, 1])
-        box(g, ink, k * 0.205, 0.16, 0, 0.14, 0.41, 0.18);
-    } else if (style === "terminal") {
-      for (const k of [-1, 1])
-        box(g, paper, -0.12, 0.22 + k * 0.09, 0, 0.32, 0.105, 0.13).rotation.z =
-          -k * 0.65;
-      box(g, paper, 0.25, 0.07, 0, 0.31, 0.1, 0.14);
-    } else if (style === "goggles") {
-      for (const k of [-1, 1])
-        soft(g, ink, k * 0.29, 0.16, 0, 0.51, 0.42, 0.29, 0.1);
-    } else if (style === "star") {
-      box(g, light, 0, 0.22, 0, 0.21, 0.68, 0.18);
-      box(g, light, 0, 0.22, 0, 0.63, 0.19, 0.18);
-    } else {
-      for (let j = 0; j < 5; j++)
-        box(g, shell, 0, 0.22, 0, 0.72, 0.12, 0.16).rotation.z = j * 0.628;
-    }
-  }
-  const cup = group(body, 0.32, 1.55, 0.64),
-    cookie = group(body, 0.32, 1.55, 0.64);
-  cyl(cup, 0x77caff, 0, 0, 0, 0.17, 0.38);
-  cyl(cookie, 0xeaa951, 0, 0, 0, 0.23, 0.11).rotation.x = Math.PI / 2;
-  for (const x of [-0.09, 0.09])
-    box(cookie, ink, x, x, 0.06, 0.058, 0.058, 0.025);
-  cup.visible = cookie.visible = false;
-  const apply = wardrobe(body, head, styles);
-  let last, style;
-  function dress(agent, data = look(agent)) {
-    const name = agent.harness || agent.name;
-    if (name === last) return apply(data, style);
-    last = name;
-    const [base, glow, logo] = Object.hasOwn(palettes, name)
-      ? palettes[name]
-      : ["#8dded7", "#fef0bc", "terminal"];
-    shell.color.set(base);
-    light.color.set(glow);
-    style = logo;
-    apply(data, style);
-  }
-  return {
-    cup,
-    cookie,
-    p,
-    body,
-    head,
-    eyes,
-    hands,
-    feet,
-    mouth,
-    dress,
-    home: p.position.clone(),
-  };
+function robotAtSeat(i) {
+  const [x, z] = seats[i];
+  return createRobot(scene, x + chairX, z + chairZ, palettes);
 }
 seats.forEach(([x, z], i) => desk(x, z, i));
 // Render the actual dressed model into the wardrobe swatch before the room.
@@ -1287,7 +982,7 @@ function showOutfit() {
   if (!sample.isConnected) return;
   if (!portrait) {
     const studio = new T.Scene(),
-      model = pet(0);
+      model = robotAtSeat(0);
     studio.add(model.p, new T.HemisphereLight(0xfffaff, 0xffdeec, 2.35));
     const lamp = new T.DirectionalLight(0xfff7ed, 1.95);
     lamp.position.set(3, 7, 4);
@@ -1324,7 +1019,7 @@ function showOutfit() {
   gl.setViewport(0, 0, canvas.width, canvas.height);
 }
 
-const pets = seats.map((_, i) => pet(i));
+const pets = seats.map((_, i) => robotAtSeat(i));
 const minis = [];
 const annex = [],
   departures = [];
@@ -1360,7 +1055,7 @@ function fitOffice(count) {
       const i = seats.length;
       seats.push([x, z]);
       desk(x, z, i, row);
-      const worker = pet(i);
+      const worker = robotAtSeat(i);
       worker.p.traverse((o) => (o.castShadow = false));
       pets.push(worker);
     }
@@ -1466,7 +1161,7 @@ export function leave(indices) {
     if (!actor) continue;
     let d = departures.find((d) => !d.active);
     if (!d) {
-      d = pet(0);
+      d = robotAtSeat(0);
       departures.push(d);
     }
     d.active = true;
@@ -1553,23 +1248,25 @@ function breaks(agents, groups, t) {
 }
 
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
-function drawMinis(agents, slots, t, dt, reduce) {
+function drawMinis(agents, { managers, slots, crews }, t, dt, reduce) {
   let used = 0;
-  for (let i = 0; i < agents.length; i++) {
-    const manager = agents[i];
-    if (manager.parentId != null) break;
-    const crew = agents.filter((a) => a.parentId === manager.id);
+  const included = pets.slice(0, managers.length);
+  for (const manager of managers) {
+    const crew = crews.get(manager.id);
+    if (!crew) continue;
+    const members = [manager, ...crew];
     crew.forEach((a) => {
       if (!minis[used]) {
-        const m = pet([3, 1, 2, 0][used % 4]);
+        const m = robotAtSeat([3, 1, 2, 0][used % 4]);
         m.p.scale.setScalar(0.52);
         m.p.traverse((o) => (o.castShadow = false));
         minis.push(m);
       }
       const m = minis[used++];
-      m.index = agents.indexOf(a);
+      const { index, bay, slot } = slots.get(a.id);
+      m.index = index;
+      included[index] = m;
       m.dress(a);
-      const { bay, slot } = slots.get(a.id);
       const home = miniHome(seats[bay], slot);
       const actor =
         movement.actors.get(a.id) ??
@@ -1578,23 +1275,16 @@ function drawMinis(agents, slots, t, dt, reduce) {
         movement.update(actor, home, null, dt, reduce);
       place(m, actor, dt, reduce);
       const s = reduce ? 0 : t + used * 1.2;
-      const members = [manager, ...crew];
-      const peers = members.filter(
-        (b) =>
-          b !== a &&
-          (a.talkingTo === b.id ||
-            b.talkingTo === a.id ||
-            (a.meeting && a.meeting === b.meeting)),
-      );
+      const chatting = members.some((b) => b !== a && talkingTogether(a, b));
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
       const wave = m.p.visible && !actor.leg ? completions.wave(a, t) : null;
       const sleeping =
         m.p.visible &&
         !actor.leg &&
         wave == null &&
-        !peers.length &&
+        !chatting &&
         (a.state === "idle" || a.state === "done");
-      const pose = deskPose(a, peers.length > 0 || pats.has(a.id));
+      const pose = deskPose(a, chatting || pats.has(a.id));
       if (!actor.leg)
         m.p.rotation.y =
           pose === "typing"
@@ -1637,9 +1327,7 @@ function drawMinis(agents, slots, t, dt, reduce) {
   for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
   // Mini conversations use their actual positions in the aisle.
   const family = new Map();
-  const included = agents.map((a, i) =>
-    a.parentId == null ? pets[i] : minis.find((m) => m.index === i),
-  );
+  if (!used) return family;
   const celebrated =
     included[agents.findIndex((a) => a.id === completions.cheer?.id)];
   for (const [i, a] of agents.entries()) {
@@ -1662,9 +1350,7 @@ function drawMinis(agents, slots, t, dt, reduce) {
           i !== j &&
           b.state !== "done" &&
           (a.parentId != null || b.parentId != null) &&
-          (a.talkingTo === b.id ||
-            b.talkingTo === a.id ||
-            (a.meeting && a.meeting === b.meeting))
+          talkingTogether(a, b)
         );
       });
     if (!meeting.length) continue;
@@ -1680,32 +1366,6 @@ function drawMinis(agents, slots, t, dt, reduce) {
 }
 // Only the stationary room casts into the baked shadow map.
 for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
-// Batch repeated geometry so the little details cost very few draw calls.
-function batch(root) {
-  root.updateWorldMatrix(true, true);
-  const inverse = root.matrixWorld.clone().invert();
-  const batches = new Map();
-  root.traverse((o) => {
-    if (!o.isMesh || o.material.transparent || o.userData.personal) return;
-    const key = o.geometry.uuid + o.material.uuid;
-    if (!batches.has(key)) batches.set(key, []);
-    batches.get(key).push(o);
-  });
-  for (const objects of batches.values()) {
-    if (objects.length < 2) continue;
-    const b = new T.InstancedMesh(
-      objects[0].geometry,
-      objects[0].material,
-      objects.length,
-    );
-    objects.forEach((o, i) => {
-      b.setMatrixAt(i, o.matrixWorld.clone().premultiply(inverse));
-      o.removeFromParent();
-    });
-    b.castShadow = b.receiveShadow = true;
-    root.add(b);
-  }
-}
 batch(room);
 if (!preview) changeDesign(savedDesign());
 gl.shadowMap.autoUpdate = false;
@@ -1786,26 +1446,13 @@ function position(el, p, y, rise = 0) {
 }
 const visits = new Map();
 export function reset() {
+  pats.clear();
   arrivals.clear();
   visits.clear();
   outing = null;
   seenBreaks.clear();
   movement = new OfficeTraffic();
   for (const d of departures) d.active = d.p.visible = false;
-}
-// Collect conversation links into groups, including many people addressing one peer.
-function meetings(agents) {
-  const groups = agents.map((a, i) => new Set([i]));
-  for (const [i, a] of agents.entries()) {
-    for (const [j, b] of agents.entries()) {
-      if (a.state === "done" || b.state === "done") continue;
-      if (a.talkingTo !== b.id && !(a.meeting && a.meeting === b.meeting))
-        continue;
-      const members = new Set([...groups[i], ...groups[j]]);
-      for (const k of members) groups[k] = members;
-    }
-  }
-  return groups.map((set) => Array.from(set).sort((a, b) => a - b));
 }
 function face(model, target, dt, reduce) {
   const d = target - model.rotation.y;
@@ -1816,7 +1463,8 @@ function face(model, target, dt, reduce) {
 export function draw(all, t, dt, labels, reduce, demo) {
   kettle(reduce ? 0 : t);
   animateItems(reduce);
-  const { managers: agents, slots, desks } = layout(all);
+  const seating = layout(all);
+  const { managers: agents, slots, desks } = seating;
   // Keep the floor beneath the last traveler until their row is empty.
   let needed = desks;
   const ids = new Set(all.map((a) => a.id));
@@ -1856,27 +1504,19 @@ export function draw(all, t, dt, labels, reduce, demo) {
     } else arrivals.delete(a.id);
     if (actor.visit) visits.set(i, actor.visit);
   }
-  const talking = drawMinis(all, slots, t, dt, reduce);
+  const talking = drawMinis(all, seating, t, dt, reduce);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t);
   terminals.forEach((fn, i) => {
     if (!agents[i]) fn(false, 0, screens.get(i), demo);
   });
   furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
-  const groups = meetings(agents);
+  const groups = meetingGroups(agents);
   breaks(agents, groups, t);
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
     const gathering = group.length > 2;
-    const visitor =
-      gathering ||
-      (other != null &&
-        agents[i].talkingTo === agents[other].id &&
-        (agents[other].talkingTo !== agents[i].id || i < other)) ||
-      (other != null &&
-        agents[i].meeting &&
-        i < other &&
-        agents[other].talkingTo !== agents[i].id);
+    const visitor = walksToMeeting(agents, group, i);
     const resting = outing?.i === i;
     const home = pets[i].home;
     const key = resting
@@ -1907,13 +1547,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!actor.visit && !arriving.has(i)) completions.wave(agents[i], t);
   }
   for (const [i, group] of groups.entries()) {
-    const ready =
-      group.length > 1 &&
-      group.every((k) => movement.actors.get(agents[k].id).ready);
-    if (ready) {
+    // Each group shares its center. Calculate it once after everyone arrives.
+    if (group[0] !== i || group.length < 2) continue;
+    if (group.every((k) => movement.actors.get(agents[k].id).ready)) {
       const center = new T.Vector3();
       for (const k of group) center.add(pets[k].p.position);
-      talking.set(i, center.multiplyScalar(1 / group.length));
+      center.multiplyScalar(1 / group.length);
+      for (const k of group) talking.set(k, center);
     }
   }
   const applauded = all.findIndex((a) => a.id === completions.cheer?.id);

@@ -124,20 +124,26 @@ export class Traffic {
 export function layout(agents) {
   const managers = agents.filter((a) => a.parentId == null);
   const slots = new Map();
+  const crews = new Map();
+  for (const [index, a] of agents.entries()) {
+    if (a.parentId == null) continue;
+    if (!crews.has(a.parentId)) crews.set(a.parentId, []);
+    crews.get(a.parentId).push(a);
+    slots.set(a.id, { index });
+  }
   let desks = managers.length;
   for (const [seat, manager] of managers.entries()) {
     let bay = seat,
       index = 0;
-    for (const a of agents) {
-      if (a.parentId !== manager.id) continue;
+    for (const a of crews.get(manager.id) ?? []) {
       if (index === 2) {
         bay = desks++;
         index = 0;
       }
-      slots.set(a.id, { bay, slot: index++ });
+      Object.assign(slots.get(a.id), { bay, slot: index++ });
     }
   }
-  return { managers, slots, desks };
+  return { managers, slots, desks, crews };
 }
 
 export function relocate(home, dest) {

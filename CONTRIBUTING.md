@@ -1,0 +1,55 @@
+# Contributing to Pipshift
+
+## Run a checkout
+
+Use Python 3.9+ and Node.js 18+ with npm. The browser needs WebGL 2. The Python bridge uses the standard library. You can work on the demo and run the tests without a provider account or a running agent.
+
+```sh
+npm ci
+npm run check
+npm start
+```
+
+Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office.html). The demo starts with simulated agents. The homepage embeds the same office in preview mode.
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Bundles the browser entry point into `docs/club.js`. Rebuild after changing imported JavaScript or the harness registry. |
+| `npm test` | Runs Python and JavaScript tests. The HTTP tests bind temporary loopback ports. |
+| `npm run check` | Runs both suites, then checks that the committed bundle matches a fresh in-memory build. It leaves the working tree alone. |
+| `python3 -m unittest test_discovery test_continuity` | Runs just the session reader and handoff tests. |
+| `node --test test_navigation.mjs test_meetings.mjs` | Runs just the route and meeting tests. |
+
+To test the bridge with synthetic data, run `python3 bridge.py serve --manual` and open [the local office](http://127.0.0.1:8765/). This disables discovery and leaves launching off. Use the [adapter examples](README.md#explicit-integrations) in another terminal. Port 8765 must be free. If an installed service already owns that port, the static demo and automated tests can run alongside it.
+
+## Follow a live update
+
+1. [discovery.py](discovery.py) reads recent local sessions. Each reader yields a timestamp in milliseconds and a snapshot. `discover()` resolves parent links, flattens nested teams and adds process placeholders for unrepresented harnesses on Linux.
+2. [bridge.py](bridge.py) scans outside the lock. Under the lock, [continuity.py](continuity.py) reconciles replacements with previous identities. [runner.py](runner.py) merges locally created chats when appropriate. `seat_local()` merges explicit registrations and preserves manager order. [office.py](office.py) applies clothing, desk preferences and temporary actions.
+3. [src/bridge.mjs](src/bridge.mjs) fetches and validates a complete roster. [src/main.js](src/main.js) applies only the latest poll for the current connection. Invalid data leaves the previous office visible. [src/notes.mjs](src/notes.mjs) filters malformed notes independently.
+4. [src/lifecycle.mjs](src/lifecycle.mjs) retains unacknowledged results and compares sessions by ID. The UI updates the inbox, activity log and speech labels. [src/world.js](src/world.js) then animates the roster on each frame.
+
+### Identity, state and privacy
+
+- **Session identity** stays with the job. Use `local_id(harness, key)` for detected sessions and parent references. An explicit predecessor means the same job continued. A parent means a separate worker. Only the bridge sees internal fields such as `_compacting` and `_continues`.
+- **Seat order** can change while a session is active. The browser puts managers first and groups each mini with its manager by `parentId`. Keep movement, acknowledgments and personal choices keyed by ID. Rendered meshes can be reused for another occupant.
+- **Activity** comes from structured events. Use `active` for an open turn, `thinking` for a reported thinking phase and `working` for tool use. Use `done` for a completed task. A repeated snapshot must leave the current celebration and acknowledgment intact.
+- **Text** sent to clients must be suitable for those viewers. Keep prompts, reasoning, raw tool output and compaction summaries out of discovered speech. [terminal_preview.py](terminal_preview.py) limits shell excerpts. The bridge restricts automatically detected excerpts and managed conversations to the local UI. See the [HTTP API](README.md#http-and-cloud-integration) for adapter fields.
+- **Concurrency** matters for the threaded server. Keep shared mutations and serialization under the bridge lock. Run provider commands outside it. The managed chat worker takes the lock again to store the response.
+
+## Find the right code
+
+| Change | Start here |
+| --- | --- |
+| Add a harness | [src/harnesses.json](src/harnesses.json) maps names to shell color, glow color, head style and executable aliases. Add a reader in [discovery.py](discovery.py) for session activity. Launch support is a separate integration in [runner.py](runner.py) and the creation form in [src/main.js](src/main.js). |
+| Change a robot or outfit | [src/robot.mjs](src/robot.mjs) constructs the model and reusable wardrobe. [src/outfits.mjs](src/outfits.mjs) resolves saved overrides. Keep the catalogs aligned with [office.py](office.py). |
+| Edit furniture or a room | [src/geometry.mjs](src/geometry.mjs) supplies shared materials and mesh helpers. [src/interiors.mjs](src/interiors.mjs) defines room designs. [src/world.js](src/world.js) places desks, kitchen fixtures and click targets. Clone shared materials before recoloring one object. |
+| Change movement | [src/navigation.mjs](src/navigation.mjs) assigns bays and reserves paths. [src/meetings.mjs](src/meetings.mjs) groups conversations. [src/chair.mjs](src/chair.mjs) coordinates seat height, feet and swivels. Update the obstacle tests when furniture moves. |
+| Change a reaction | [src/activity.mjs](src/activity.mjs) selects the desk pose. [src/sleep.mjs](src/sleep.mjs), [src/bubbles.mjs](src/bubbles.mjs) and [src/monitor.mjs](src/monitor.mjs) handle snores, dialogue and screens. [src/voice.mjs](src/voice.mjs) manages voice turns. |
+| Edit the demo or homepage | [src/choices.mjs](src/choices.mjs) drives simulated decisions. [src/showcase.mjs](src/showcase.mjs) scripts the preview. [docs/preview.js](docs/preview.js) controls the homepage embed. Edit HTML and CSS directly in [docs](docs/). |
+
+## Before opening a pull request
+
+Add a regression test using synthetic data. For a reader, include a partial record or missing field and check what stays private. For animation changes, check the demo with motion enabled and reduced. Try creating a fifth manager to exercise the extra row. Confirm that a meeting ends, workers return to their seats and a completion can be acknowledged once.
+
+Run `npm run build` if needed, then `npm run check`. Commit the generated `docs/club.js` with its source changes. GitHub Pages serves `docs/` from `main`, and the local bridge serves the same bundle. Include test steps and screenshots for visual changes. Use simulated offices in screenshots and omit personal transcripts, provider details and tokens.

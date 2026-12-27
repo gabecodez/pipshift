@@ -1,8 +1,10 @@
 # Pipshift
 
-[Project site](https://gabecodez.github.io/pipshift/) · [Try the interactive demo](https://gabecodez.github.io/pipshift/office.html) · [MIT license](LICENSE)
+[Project site](https://gabecodez.github.io/pipshift/) · [Try the interactive demo](https://gabecodez.github.io/pipshift/office.html) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
 **An open-source visual workspace for AI agents.** Start an OpenCode, Pi or Claude Code conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
+
+[Start your office](#start-your-office) · [Supported sessions](#what-gets-detected) · [Connect an adapter](#explicit-integrations) · [HTTP API](#http-and-cloud-integration) · [Development](#development)
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
@@ -191,7 +193,9 @@ External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodi
 {"id":"writer","name":"Codex","task":"Discuss changes","state":"working","progress":56,"talkingTo":"reviewer"}
 ```
 
-Use integer progress from 0 to 100 and state active, working, thinking, idle, or done. Omit talkingTo for solo work. Send a question string to request help.
+For `POST /agents`, send a unique string `id`, a nonempty `name` and `task`, integer `progress` from 0 to 100 and a `state` of active, working, thinking, idle or done. Omit `talkingTo` for solo work. Send a `question` string to request help.
+
+For a compatible `GET /agents` feed, include `progress` on every snapshot. Use `null` when it is unknown. Each `parentId` must refer to a manager in the same response. A help snapshot needs both a question and a nonempty string `requestId`. If you include `conversation`, each entry needs a string `prompt` and a nonempty string `messageId`. Add a string `answer` when the reply arrives. The browser keeps the last valid roster if a poll fails validation.
 
 For cloud agents, connect a trusted HTTPS service implementing this API via **Demo office**. Allow the UI origin to send GET, POST, OPTIONS and the Authorization and Content-Type headers. Alternatively, run a local adapter that consumes your provider's events and posts them to the loopback bridge. No cloud service is bundled.
 
@@ -199,18 +203,16 @@ The example server binds only to 127.0.0.1. Keep it local. Anyone using the loca
 
 ## Development
 
-Open `pipshift.code-workspace` or use any editor. Node.js 18+ and Python 3 are sufficient.
+Use Python 3.9+ and Node.js 18+ with npm. Open `pipshift.code-workspace` or use any editor.
 
 ```sh
 npm ci
-npm run build
-python3 -m unittest
-node --test test_*.mjs
+npm run check
 npm start
 ```
 
-Visit http://127.0.0.1:8080 for the project site or /office.html for the demo. Edit the 3D scene in src/world.js, interactions in src/main.js, and markup or styles in docs. Rebuild after JavaScript changes. Commit the generated docs/club.js alongside source changes. GitHub Pages serves main's /docs directory.
+Visit the [local homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office.html). Run `npm run build` after editing the bundled source. Both GitHub Pages and the local bridge serve `docs/club.js`. Commit that generated file alongside its source.
 
-Contributions are welcome. Include steps for testing behavior changes and screenshots for visual changes. Use simulated data in reports.
+The [contributor guide](CONTRIBUTING.md) walks through the live update path, explains how to add a harness and maps the office features to their source files. It also covers focused tests and ways to try changes without real agent data.
 
 Original code and art are MIT licensed. [Three.js](docs/three-LICENSE.txt) is MIT licensed. [Pixelify Sans](docs/pixelify-sans-LICENSE.txt) and [Nunito](docs/nunito-LICENSE.txt) are bundled under the SIL Open Font License.

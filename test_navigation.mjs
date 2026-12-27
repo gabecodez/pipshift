@@ -166,3 +166,16 @@ test("roster swaps and counter trips can finish without crossing occupied chairs
   run(10);
   assert(people[0].position.equals(positions[0]));
 });
+
+test("mixed crews retain roster indices and allocate overflow by manager order", () => {
+  const lead = { id: 0 },
+    peer = { id: 1 };
+  const minis = [1, 0, 1, 0, 1, 0].map((parentId, i) => ({
+    id: 2 + i,
+    parentId,
+  }));
+  const { crews, slots } = layout([lead, peer, ...minis]);
+  assert.deepEqual(crews.get(0), [minis[1], minis[3], minis[5]]);
+  assert.deepEqual(slots.get(7), { index: 7, bay: 2, slot: 0 });
+  assert.deepEqual(slots.get(6), { index: 6, bay: 3, slot: 0 });
+});

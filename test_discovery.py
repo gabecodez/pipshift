@@ -28,6 +28,31 @@ class Readers(unittest.TestCase):
         self.assertIn("parentId",item)
         self.assertFalse(list(discovery.pi(self.root,self.now+310000)))
 
+    def test_pi_reads_other_sessions_while_a_log_is_rotating(self):
+        bad = self.root / "bad.jsonl"
+        bad.write_text('{"type":"session"}\n{"type":"message","message":null}\n')
+        self.write({"type": "session", "id": "good", "parentSessionId": "manager"},
+                   {"type": "message", "message": {"role": "assistant", "content": self.blocks}})
+        with self.file.open("a") as stream:
+            stream.write('{"type":"mess')
+        rows = list(discovery.transcripts("Pi", [bad, self.file], self.now))
+        self.assertEqual(len(rows), 1)
+        _, agent = rows[0]
+        self.assertEqual(agent["id"], discovery.local_id("Pi", "good"))
+        self.assertEqual(agent["parentId"], discovery.local_id("Pi", "manager"))
+        self.assertEqual(agent["output"], "shown")
+
+    def test_new_tool_after_compaction_cannot_reuse_old_speech_or_screen(self):
+        self.write({"type": "session_meta", "payload": {"id": "test"}},
+                   {"type": "event_msg", "payload": {"type": "agent_message", "message": "old"}},
+                   {"type": "event_msg", "payload": {"type": "exec_command_end", "command": "npm test"}},
+                   {"type": "compacted", "payload": {"message": "summary"}},
+                   {"type": "event_msg", "payload": {"type": "skill_started"}})
+        _, agent = discovery.transcript("Codex", self.file, self.now)
+        self.assertEqual(agent["state"], "working")
+        self.assertEqual(agent["output"], "")
+        self.assertNotIn("terminal", agent)
+
     def test_claude(self):
         self.write({"message":{"role":"assistant","content":self.blocks}})
         item = discovery.transcript("Claude Code", self.file,self.now)[1]

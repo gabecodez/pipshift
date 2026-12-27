@@ -70,6 +70,32 @@ class BridgeTest(unittest.TestCase):
             self.assertEqual(200, self.update(id=str(i))[0])
         self.assertEqual(15,len(bridge.agents))
 
+    def test_manager_seats_and_mini_names_survive_reordered_polls(self):
+        self.update()
+        prior = ["lead", "departed", "next"]
+        rows = [
+            dict(id="next", name="Pi"),
+            dict(id="a", name="Collision"),
+            dict(id="mini", parentId="lead", name="First", harness="Codex"),
+            dict(id="lead", name="Pi"),
+            dict(id="mini2", parentId="lead", name="Second", harness="Codex"),
+            dict(id="new", name="Orca"),
+            dict(id="orphan", parentId="departed", name="Left", harness="Orca"),
+        ]
+        seated = bridge.seat_local(rows, prior)
+        self.assertEqual(prior, ["lead", "next", "new"])
+        self.assertEqual([agent["id"] for agent in seated], ["a", "lead", "next", "new", "mini", "mini2"])
+        self.assertEqual([agent["name"] for agent in seated],
+                         ["Bean", "Pi EAD", "Pi EXT", "Orca", "Codex · 1", "Codex · 2"])
+        self.assertEqual((rows[2]["name"], rows[3]["name"]), ("First", "Pi"))
+
+    def test_invalid_replacement_keeps_question_and_inbox(self):
+        _, before = self.update(question="Ship?", messages=True)
+        with self.assertRaises(ValueError):
+            self.update(terminal={"exitCode": False}, messages=False)
+        self.assertEqual(bridge.agents["a"]["requestId"], before["requestId"])
+        self.assertTrue(bridge.agents["a"]["messages"])
+
     def test_team(self):
         self.update(harness="Codex",output="Public",summary="Reviewing",meeting="review")
         child=self.update(id="b",parentId="a",question="Ready?")[1]

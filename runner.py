@@ -11,7 +11,7 @@ from threading import Thread
 import time
 import uuid
 
-from discovery import snapshot
+from discovery import local_id
 from office import environment, pin_note, NOTE_LIMIT, STYLE, style_change
 
 
@@ -150,7 +150,7 @@ class Studio:
             if len(self.sessions) >= 24:
                 return 409, {"error": "Close an unused desk before creating another."}
             sid = "ses_" + secrets.token_hex(14) if harness == "OpenCode" else str(uuid.uuid4())
-            uid = snapshot(harness, sid, 0, "active", "")[1]["id"]
+            uid = local_id(harness, sid)
             agent = dict(id=uid, name=harness+" "+uid[-3:].upper(), harness=harness,
                          managed=True, progress=None, history=[])
             session = dict(sid=sid, agent=agent, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))

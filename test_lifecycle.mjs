@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Completions } from "./src/lifecycle.mjs";
+import { Completions, rosterChanges } from "./src/lifecycle.mjs";
 
 const a = { id: 0, state: "done", task: "Build", output: "Ready" };
 
@@ -54,4 +54,28 @@ test("an idle poll preserves the result until acknowledged or new work arrives",
   assert.equal(held.closed, false);
   inbox.acknowledge(held);
   assert.deepEqual(inbox.retain([held], [idle]), [idle]);
+});
+
+test("changes use identities across reordering and old indices for departures", () => {
+  const lead = { id: "lead" };
+  const mini = { id: "child", parentId: "lead" };
+  const newcomer = { id: "new" };
+  const changes = rosterChanges([lead, mini], [newcomer, lead]);
+  assert.deepEqual(changes.arrivals, [newcomer]);
+  assert.deepEqual(changes.departures, [{ agent: mini, i: 1, mini: true }]);
+  assert.deepEqual(changes.updates, [{ agent: newcomer, question: false }]);
+});
+
+test("process discovery and terminal output avoid spurious activity", () => {
+  const process = { id: "proc", harness: "Pi", presenceOnly: true };
+  const session = { id: "chat", harness: "Pi", detected: true };
+  const changes = rosterChanges([process], [session]);
+  assert.deepEqual(changes.departures, []);
+  assert.deepEqual(changes.arrivals, []);
+  const screen = { ...session, terminal: { exitCode: 0 } };
+  assert.deepEqual(rosterChanges([session], [screen]).updates, []);
+  const ask = { ...screen, question: "Which branch?", requestId: "1" };
+  assert.equal(rosterChanges([screen], [ask]).updates[0].question, true);
+  const repeat = { ...ask, progress: 80 };
+  assert.equal(rosterChanges([ask], [repeat]).updates[0].question, false);
 });

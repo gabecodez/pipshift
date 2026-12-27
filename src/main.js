@@ -9,9 +9,17 @@ import {
   outfit,
   fabrics,
 } from "./outfits.mjs";
-import { boardNotes, demoNote } from "./notes.mjs";
+import { api, bridgeURL } from "./bridge.mjs";
+import { demoNote } from "./notes.mjs";
 import { designs, saveDesign } from "./interiors.mjs";
 import {
+  draw,
+  hit,
+  reset,
+  resize,
+  leave,
+  enter,
+  preview,
   showPins,
   playItem,
   officeItems,
@@ -23,9 +31,9 @@ import {
 import { Voice } from "./voice.mjs";
 import { demoMind, demoStyle, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
-import { completions } from "./lifecycle.mjs";
+import { completions, rosterChanges } from "./lifecycle.mjs";
 import { previewLooks, showcase } from "./showcase.mjs";
-import { draw, hit, reset, resize, leave, enter, preview } from "./world";
+
 const $ = (s) => document.querySelector(s),
   canvas = $("#world"),
   modal = $("dialog"),
@@ -1545,131 +1553,23 @@ $("#settings").onclick = () => {
   $("#pause").checked = paused;
   $("#pause").onchange = (e) => (paused = e.target.checked);
 };
-async function api(link, path, data) {
-  const res = await fetch(link.url + "/" + path, {
-    method: data ? "POST" : "GET",
-    cache: "no-store",
-    credentials: "omit",
-    redirect: "error",
-    headers: {
-      ...(link.local
-        ? { "X-Pipshift": "local" }
-        : { Authorization: "Bearer " + link.token }),
-      "Content-Type": "application/json",
-    },
-    body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(7000),
-  });
-  if (!res.ok && link.local && data && path !== "reply") {
-    const info = await res.json().catch(() => ({}));
-    throw Error(info.error || "Local bridge unavailable.");
-  }
-  if (!res.ok)
-    throw Error(
-      res.status === 401
-        ? "Check your token."
-        : res.status === 409
-          ? "This request has changed."
-          : "Bridge error " + res.status,
-    );
-  const json = await res.json();
-  if (data) return json;
-  if (
-    !Array.isArray(json.agents) ||
-    new Set(json.agents.map((a) => a?.id)).size !== json.agents.length ||
-    json.agents.some(
-      (a) =>
-        a?.parentId != null &&
-        !json.agents.some((b) => b?.id === a.parentId && b.parentId == null),
-    ) ||
-    json.agents.some(
-      (a) =>
-        !a ||
-        !["id", "name", "task", "state"].every(
-          (k) => typeof a[k] === "string" && a[k],
-        ) ||
-        !["active", "working", "thinking", "help", "done", "idle"].includes(
-          a.state,
-        ) ||
-        (a.outing != null &&
-          (!["water", "snack"].includes(a.outing.kind) ||
-            typeof a.outing.id !== "string")) ||
-        (a.desk != null &&
-          ["color", "item", "mug"].some(
-            (k) => a.desk[k] != null && typeof a.desk[k] !== "string",
-          )) ||
-        (a.terminal != null &&
-          (typeof a.terminal !== "object" ||
-            ["input", "output"].some(
-              (k) => a.terminal[k] != null && typeof a.terminal[k] !== "string",
-            ) ||
-            (a.terminal.exitCode != null &&
-              !Number.isInteger(a.terminal.exitCode)))) ||
-        (a.messages === true &&
-          a.conversation != null &&
-          (!Array.isArray(a.conversation) ||
-            a.conversation.some(
-              (t) =>
-                typeof t?.prompt !== "string" ||
-                typeof t.messageId !== "string" ||
-                (t.answer != null && typeof t.answer !== "string"),
-            ))) ||
-        (a.progress !== null && !Number.isFinite(a.progress)) ||
-        ["output", "summary", "question"].some(
-          (k) => a[k] != null && typeof a[k] !== "string",
-        ) ||
-        a.progress < 0 ||
-        a.progress > 100 ||
-        (a.state === "help" && (!a.question || !a.requestId)),
-    )
-  )
-    throw Error("Unexpected bridge response.");
-  const roster = json.agents.sort(
-    (a, b) => Number(a.parentId != null) - Number(b.parentId != null),
-  );
-  return { roster, notes: boardNotes(json.notes) };
-}
 function receive(next) {
   next = completions.retain(agents, next);
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
-  const gone = [];
-  agents.forEach((a, i) => {
-    // A process placeholder becomes a detected session without walking out.
-    if (
-      a.presenceOnly &&
-      next.some((b) => b.detected && b.harness === a.harness)
-    )
-      return;
-    if (!next.some((b) => b.id === a.id)) {
-      gone.push({ i, agent: a, mini: a.parentId != null });
-      log(a.name + " left the office.");
-    }
-  });
-  if (gone.length) leave(gone);
-  enter(
-    next.filter(
-      (a) =>
-        a.parentId == null &&
-        !agents.some(
-          (b) => b.id === a.id || (b.presenceOnly && b.harness === a.harness),
-        ),
-    ),
-  );
-  next.forEach((a) => {
-    const prev = agents.find((b) => b.id === a.id);
-    if (a.question && a.requestId !== prev?.requestId) beep();
-    if (
-      JSON.stringify({ ...prev, terminal: undefined }) !==
-      JSON.stringify({ ...a, terminal: undefined })
-    )
-      log(
-        a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""),
-      );
-  });
+  const { departures, arrivals, updates } = rosterChanges(agents, next);
+  for (const { agent } of departures) log(agent.name + " left the office.");
+  if (departures.length) leave(departures);
+  enter(arrivals);
+  for (const { agent: a, question } of updates) {
+    if (question) beep();
+    log(a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""));
+  }
   agents = next;
   sync();
   refresh?.();
 }
+// An action can force a poll while a scheduled one is in flight. Only the
+// latest request for the current connection may update the visible office.
 async function poll(link) {
   const seq = ++link.seq;
   link.pending = true;
@@ -1711,7 +1611,7 @@ $("#connect").onclick = () => {
   }
   panel(
     "Connect agents",
-    '<p>Run python3 bridge.py serve and open the local office to detect active local harnesses. Or connect here with your bridge token.</p><form><label>Bridge URL<input required type="url" value="http://127.0.0.1:8765"></label><label>Bridge token<input type="password" required autocomplete="off" placeholder="Only use a Pipshift token"></label><button class="primary">Connect</button><p role="alert"></p></form><a href="https://github.com/gabecodez/pipshift#live-agents" target="_blank" rel="noopener">Bridge setup ↗</a>',
+    '<p>Run python3 bridge.py serve and open the local office to detect active local harnesses. Or connect here with your bridge token.</p><form><label>Bridge URL<input required type="url" value="http://127.0.0.1:8765"></label><label>Bridge token<input type="password" required autocomplete="off" placeholder="Only use a Pipshift token"></label><button class="primary">Connect</button><p role="alert"></p></form><a href="https://github.com/gabecodez/pipshift#start-your-office" target="_blank" rel="noopener">Bridge setup ↗</a>',
   );
   const form = $("form"),
     submit = $("form button");
@@ -1719,21 +1619,8 @@ $("#connect").onclick = () => {
     e.preventDefault();
     submit.disabled = true;
     try {
-      const url = new URL(form.elements[0].value);
-      if (
-        url.search ||
-        url.hash ||
-        url.username ||
-        url.password ||
-        !(
-          url.protocol === "https:" ||
-          (url.protocol === "http:" &&
-            ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
-        )
-      )
-        throw Error("Use HTTPS or a loopback URL.");
       const link = {
-        url: url.href.replace(/\/+$/, ""),
+        url: bridgeURL(form.elements[0].value),
         token: form.elements[1].value,
         status: "Live office",
         seq: 0,

@@ -1,5 +1,6 @@
 import { interiors, savedDesign } from "./interiors.mjs";
 import { deskPose, inProgress } from "./activity.mjs";
+import { snore } from "./sleep.mjs";
 import { look, fabrics } from "./outfits.mjs";
 import { completions } from "./lifecycle.mjs";
 import { colors as deskColors, styleFor } from "./choices.mjs";
@@ -1590,13 +1591,19 @@ function drawMinis(agents, t, reduce) {
             (a.meeting && a.meeting === b.meeting)),
       );
       const dest = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
+      const wave = m.p.visible ? completions.wave(a, t) : null;
+      const sleeping =
+        m.p.visible &&
+        wave == null &&
+        !peers.length &&
+        (a.state === "idle" || a.state === "done");
       const pose = deskPose(a, peers.length > 0 || pats.has(a.id));
       m.p.rotation.y =
         pose === "typing"
           ? Math.atan2(dest.x - m.p.position.x, dest.z - m.p.position.z)
           : 0.52;
       m.body.position.y =
-        -0.58 + (a.state === "done" ? 0 : 0.08 * Math.sin(s * 5));
+        -0.58 + (sleeping ? 0.045 * Math.sin(s * 1.8) : 0.08 * Math.sin(s * 5));
       m.head.rotation.z = (pose === "thinking" ? 0.21 : 0.04) * Math.sin(s * 2);
       m.feet.forEach((f) => (f.position.y = 0.2));
       m.head.rotation.x = pose === "thinking" ? -0.14 : 0;
@@ -1613,14 +1620,7 @@ function drawMinis(agents, t, reduce) {
           0.49,
         ),
       );
-      m.eyes.forEach(
-        (e) =>
-          (e.scale.y =
-            a.state === "idle" || a.state === "done" || s % 3.8 > 3.66
-              ? 0.1
-              : 1),
-      );
-      const wave = m.p.visible ? completions.wave(a, t) : null;
+      m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
       if (wave != null) m.p.rotation.y = 0.62;
       cheerPose(
         m,
@@ -1630,6 +1630,7 @@ function drawMinis(agents, t, reduce) {
         true,
       );
       affection(m, a, reduce);
+      snore(m, sleeping, s, reduce);
     });
   }
   for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
@@ -1931,12 +1932,14 @@ export function draw(all, t, dt, labels, reduce) {
     const away = visits.has(i) || arriving.has(i);
     const wave = away ? null : completions.wave(agent, t);
     const clap = !away && !reduce && target && applauseFor(agent, t);
+    const other = talking.get(i);
     const sleeping =
       !away &&
+      other === undefined &&
       wave == null &&
       (agent.state === "idle" || agent.state === "done");
-    const other = talking.get(i),
-      walk = arriving.has(i) || (visits.has(i) && !stop && other === undefined),
+    const walk =
+        arriving.has(i) || (visits.has(i) && !stop && other === undefined),
       pose = deskPose(
         agent,
         away ||
@@ -1988,20 +1991,17 @@ export function draw(all, t, dt, labels, reduce) {
       (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
     head.rotation.x =
-      sleeping && !walk && other === undefined
-        ? 0.35 + 0.08 * Math.sin(s * 2)
-        : other !== undefined
-          ? 0.15 * Math.sin(s * 10)
-          : think
-            ? -0.14 + 0.055 * Math.sin(s * 2)
-            : work
-              ? 0.058 * beat
-              : 0;
+      other !== undefined
+        ? 0.15 * Math.sin(s * 10)
+        : think
+          ? -0.14 + 0.055 * Math.sin(s * 2)
+          : work
+            ? 0.058 * beat
+            : 0;
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
-      eyes[j].scale.y =
-        (sleeping && !walk && other === undefined) || s % 4.1 > 3.95 ? 0.08 : 1;
+      eyes[j].scale.y = sleeping || s % 4.1 > 3.95 ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
         away ? 0.206 + Math.max(0, k * beat) * 0.15 : 0.695,
@@ -2049,9 +2049,9 @@ export function draw(all, t, dt, labels, reduce) {
         (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
-    if (sleeping) head.rotation.x = 0.33 + 0.1 * Math.sin(s * 1.8);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
+    snore(pets[i], sleeping, s, reduce);
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];
     const onBreak = visits.get(i)?.key === "break";

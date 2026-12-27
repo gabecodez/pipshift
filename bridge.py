@@ -1,0 +1,170 @@
+"""Cubicle Club single-user loopback bridge and agent client. Python 3.9+."""
+import argparse
+import json
+import os
+from pathlib import Path
+import secrets
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock
+from urllib.request import urlopen, Request
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit, parse_qs
+
+HOST = "127.0.0.1"
+PORT = 8765
+LOCAL = f"http://{HOST}:{PORT}"
+ORIGINS = {LOCAL, "http://127.0.0.1:8080", "https://gabecodez.github.io"}
+ASSETS = Path(__file__).resolve().parent / "docs"
+TYPES = {"index.html": "text/html", "club.js": "text/javascript", "style.css": "text/css",
+         "logo.svg": "image/svg+xml", "pixelify-sans.woff2": "font/woff2", "nunito.woff2": "font/woff2"}
+STATES = ("working", "thinking", "idle", "done")
+agents, answers = {}, {}
+lock = Lock()
+
+
+def field(obj, key, limit=128):
+    value = obj.get(key)
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise ValueError(key)
+    return value.strip()
+
+
+def handle(method, path, data):
+    if method == "GET" and path == "/agents":
+        return 200, {"agents": list(agents.values())}
+    if method == "GET" and path == "/answer":
+        key = field(data, "id"), field(data, "requestId")
+        return 200, {"answer": answers.get(key)}
+    if method == "POST" and path == "/reply":
+        uid, rid = field(data, "id"), field(data, "requestId")
+        agent = agents.get(uid)
+        if not agent or agent.get("requestId") != rid:
+            return 409, {}
+        answers[uid, rid] = field(data, "answer", 1500)
+        if len(answers) > 500:
+            del answers[next(iter(answers))]
+        del agent["requestId"], agent["question"]
+        agent["state"] = "working"
+        return 200, {"ok": True}
+    if method == "POST" and path == "/agents":
+        uid = field(data, "id")
+        if uid not in agents and len(agents) >= 4:
+            return 409, {"error": "All four seats are taken"}
+        progress = data.get("progress")
+        if type(progress) is not int or not 0 <= progress <= 100 or data.get("state") not in STATES:
+            raise ValueError("progress or state")
+        item = dict(id=uid, name=field(data, "name", 40), task=field(data, "task", 500),
+                    progress=progress, state=data["state"])
+        if data.get("talkingTo"):
+            item["talkingTo"] = field(data, "talkingTo")
+        if data.get("question"):
+            question = field(data, "question", 1000)
+            old = agents.get(uid, {})
+            rid = old["requestId"] if old.get("question") == question else secrets.token_hex(12)
+            item.update(question=question, requestId=rid, state="help")
+        agents[uid] = item
+        return 200, item
+    if method == "POST" and path == "/leave":
+        agents.pop(field(data, "id"), None)
+        return 200, {"ok": True}
+    return 404, {}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass  # Avoid recording private query strings.
+
+    def reply(self, status, obj, mime="application/json"):
+        body = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
+        self.send_response(status)
+        origin = self.headers.get("Origin")
+        if origin in ORIGINS:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def dispatch(self):
+        if self.headers.get("Host") != f"{HOST}:{PORT}" or self.headers.get("Origin", LOCAL) not in ORIGINS:
+            return self.reply(403, {})
+        if self.command == "OPTIONS":
+            return self.reply(200, {})
+        parts = urlsplit(self.path)
+        name = parts.path[1:] or "index.html"
+        if self.command == "GET" and name in TYPES:
+            return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
+        auth = self.headers.get("Authorization", "").encode()
+        if not secrets.compare_digest(auth, b"Bearer " + self.server.token):
+            return self.reply(401, {})
+        try:
+            if self.command == "GET":
+                data = {k: v[0] for k, v in parse_qs(parts.query).items()}
+            else:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 32768:
+                    raise ValueError("body size")
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict):
+                    raise ValueError("body")
+            with lock:
+                status, result = handle(self.command, parts.path, data)
+                body = json.dumps(result).encode()
+        except (ValueError, RecursionError):
+            return self.reply(400, {"error": "Invalid request"})
+        self.reply(status, body)
+
+    do_GET = do_POST = do_OPTIONS = dispatch
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("serve")
+    update = commands.add_parser("update")
+    update.add_argument("id")
+    update.add_argument("--name")
+    update.add_argument("--task", required=True)
+    update.add_argument("--state", choices=STATES, default="working")
+    update.add_argument("--progress", type=int, default=0)
+    update.add_argument("--question")
+    update.add_argument("--talking-to", dest="talkingTo")
+    commands.add_parser("leave").add_argument("id")
+    answer = commands.add_parser("answer")
+    answer.add_argument("id")
+    answer.add_argument("requestId")
+    data = vars(parser.parse_args())
+    cmd = data.pop("command")
+    token = os.getenv("CLUB_TOKEN")
+    if cmd == "serve":
+        token = token or secrets.token_urlsafe(32)
+        with ThreadingHTTPServer((HOST, PORT), Handler) as server:
+            server.token = token.encode()
+            print(f"Office: {LOCAL}\nPrivate bridge token: {token}", flush=True)
+            server.serve_forever()
+        return
+    if not token:
+        parser.error("Set CLUB_TOKEN to the bridge token")
+    if cmd == "update":
+        data["name"] = data.get("name") or data["id"]
+    path = {"update": "agents", "leave": "leave", "answer": "answer"}[cmd]
+    payload = json.dumps(data).encode()
+    if cmd == "answer":
+        path += "?" + urlencode(data)
+        payload = None
+    req = Request(LOCAL + "/" + path, data=payload,
+                  headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    try:
+        with urlopen(req, timeout=5) as res:
+            print(res.read().decode())
+    except HTTPError as exc:
+        parser.error(f"{exc.code} {exc.read().decode()}")
+
+
+if __name__ == "__main__":
+    main()

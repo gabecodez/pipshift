@@ -794,3 +794,96 @@ button:focus-visible {
     gap: 14px;
   }
 }
+
+/* Logos are drawn on a 20 × 20 grid. Each group stays intact as it wraps. */
+#harnesses {
+  width: min(92%, 1240px);
+  margin: auto;
+  padding: 32px 0 50px;
+  border-top: 3px solid #e9e2f7;
+  text-align: center;
+}
+#harnesses h2 {
+  font-size: clamp(27px, 3vw, 40px);
+}
+.tools {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 3%;
+  margin-top: 28px;
+}
+.tools h3 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 18px var(--pix);
+  color: #59447d;
+  margin: 0 0 22px;
+}
+.tools h3::before,
+.tools h3::after {
+  content: "";
+  flex: 1;
+  height: 3px;
+  background: #b1eddc;
+}
+.tools > div + div h3::before,
+.tools > div + div h3::after {
+  background: #dfd4ff;
+}
+.tools ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(3, 1fr);
+  row-gap: 24px;
+}
+.tools > div + div ul {
+  grid-template-columns: repeat(6, 1fr);
+}
+.tools li {
+  font: clamp(14px, 1.25vw, 17px) / 1.2 var(--pix);
+  text-wrap: balance;
+}
+.tools img {
+  display: block;
+  margin: 0 auto 12px;
+  image-rendering: pixelated;
+}
+@media (max-width: 1050px) {
+  .tools img {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (max-width: 880px) {
+  #harnesses {
+    width: min(90%, 650px);
+  }
+  .tools {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .tools > div:first-child {
+    width: max(50%, 310px);
+    max-width: 100%;
+    margin: auto;
+  }
+  .tools li {
+    font-size: 16px;
+  }
+}
+@media (max-width: 680px) {
+  #harnesses {
+    max-width: 440px;
+    padding-bottom: 38px;
+  }
+  .tools > div:first-child {
+    width: 100%;
+  }
+  .tools > div + div ul {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

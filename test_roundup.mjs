@@ -115,6 +115,22 @@ test("minis explore, react to their manager, and settle before the chair is recl
   assert.equal(JSON.stringify(o.rows), before);
 });
 
+test("one manager call and one staggered reply per returning baby", () => {
+  const o = office([2]);
+  const cues = [];
+  const observe = (plans) => {
+    for (const [id, plan] of plans) {
+      if (plan.call || plan.reply) cues.push([id, plan.sinceCall]);
+    }
+  };
+  o.run(10, { observe });
+  assert.deepEqual(cues.map(([id]) => id), [0, "0.0", "0.1"]);
+  assert.equal(cues[0][1], 0);
+  assert(cues[1][1] >= 0.55 && cues[2][1] - cues[1][1] > 0.3);
+  o.run(40, { observe, reduce: true });
+  assert.equal(cues.length, 3);
+});
+
 test("crowded rows and overflow bays take turns without collisions", () => {
   const o = office([5, 2, 2, 2, 2, 2]);
   const active = new Set();

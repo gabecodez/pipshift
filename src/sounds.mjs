@@ -27,9 +27,11 @@ const levels = {
   drink: 0.185,
   complete: 0.25,
   applause: 0.52,
-  step: 0.09,
+  step: 0.045,
   babble: 0.028,
-  keys: 0.038,
+  call: 0.055,
+  reply: 0.046,
+  keys: 0.019,
   bite: 0.16,
   snore: 0.1,
   door: 0.1,
@@ -64,11 +66,28 @@ export async function effect(key, interval = 0, delay = 0, volume = 1) {
   const now = context.currentTime;
   if (now < (cooldown.get(key) || 0)) return;
   cooldown.set(key, now + interval);
-  const clip = await buffers.get(key);
+  const voice = key === "call" || key === "reply";
+  const clip = await buffers.get(voice ? "babble" : key);
   if (!clip || !audioEnabled() || document.hidden) return;
   const sound = context.createBufferSource(),
     gain = context.createGain();
   sound.buffer = clip;
+  sound.connect(gain).connect(master);
+  // Cut short calls from the regular voice, with a tiny fade at each end.
+  // The babies answer in a higher register as each starts the return trip.
+  if (voice) {
+    const start = context.currentTime + delay;
+    const manager = key === "call";
+    const length = manager ? 0.44 : 0.19;
+    sound.playbackRate.value = manager ? 1.04 : 1.49 + Math.random() * 0.15;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(levels[key] * volume, start + 0.012);
+    gain.gain.setValueAtTime(levels[key] * volume, start + length - 0.03);
+    gain.gain.linearRampToValueAtTime(0, start + length);
+    sound.start(start, manager ? 0.2 : 1.62);
+    sound.stop(start + length);
+    return;
+  }
   sound.playbackRate.value =
     key === "applause" ||
     key === "complete" ||
@@ -79,7 +98,6 @@ export async function effect(key, interval = 0, delay = 0, volume = 1) {
         ? 0.88 + Math.random() * 0.28
         : (key === "bite" ? 1.36 : 1.04) + Math.random() * 0.12;
   gain.gain.value = levels[key] * volume;
-  sound.connect(gain).connect(master);
   sound.start(context.currentTime + delay);
 }
 

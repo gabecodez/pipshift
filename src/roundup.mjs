@@ -140,7 +140,8 @@ export function runRoundups(
       continue;
     }
     const calling = parent.visit === trip.request && !parent.leg;
-    if (calling) trip.called ??= t;
+    const call = calling && trip.called == null;
+    if (call) trip.called = t;
     const sinceCall = calling ? t - trip.called : -1;
     if (sinceCall >= 1 && trip.kids.every(({ actor }) => atDesk(actor))) {
       trip.settled ??= t;
@@ -156,6 +157,7 @@ export function runRoundups(
       const focus = trip.kids.find(({ actor }) => actor.visit) ?? trip.kids[0];
       plans.set(lead.id, {
         request: trip.request,
+        call,
         target: focus.actor.position,
         sinceCall,
       });
@@ -163,7 +165,10 @@ export function runRoundups(
     for (const kid of trip.kids) {
       if (age < kid.delay) continue;
       const release = sinceCall >= 0.55 + kid.delay;
+      const reply = release && !kid.released && kid.actor.visit === kid.request;
+      if (release) kid.released = true;
       plans.set(kid.id, {
+        reply,
         request: release ? null : kid.request,
         target: parent.position,
         sinceCall,

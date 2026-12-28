@@ -1,6 +1,6 @@
 import { box, group, lit } from "./geometry.mjs";
 
-// Screen-facing pixel rays make the silent call and the startled hop readable
+// Screen-facing pixel rays make the call and the startled hop readable
 // even at the default zoom. Each reused model owns just one set.
 function rays(worker, pulse, mini) {
   if (!worker.rays) {

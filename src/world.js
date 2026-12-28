@@ -1615,6 +1615,7 @@ function drawMinis(
       affection(m, a, reduce);
       snore(m, sleeping, s, reduce);
       if (dt > 0 && actor.visible) {
+        if (play?.reply) effect("reply", 0.2, 0, loudness(m.p.position));
         if (sleeping)
           audio.snoring = Math.max(audio.snoring, loudness(m.p.position));
         if (pose === "typing" && !playing)
@@ -2238,6 +2239,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
+      if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));
       if (work) audio.typing = Math.max(audio.typing, loudness(p.position));
 
       if (sleeping)

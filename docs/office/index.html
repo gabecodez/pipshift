@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <base href="../" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="canonical" href="https://pipshift.tech/office/" />
+    <script>
+      if (location.hostname === "pipshift.tech" && location.pathname === "/office.html")
+        location.replace("/office/" + location.search + location.hash);
+    </script>
+    <title>Pipshift · Agent office</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="style.css?v=612d965c4974" />
+  </head>
+  <body>
+    <canvas
+      id="world"
+      aria-label="3D agent office. Drag to pan. Select a coworker or use Agents."
+    ></canvas>
+    <main id="labels"></main>
+    <div id="empty" hidden>Waiting for agents…</div>
+    <header>
+      <h1><img src="logo.svg" alt="" />Pipshift</h1>
+      <div class="controls">
+        <button id="connect"><i></i><span>Demo office</span><b>⌄</b></button
+        ><button
+          id="talk"
+          title="Messages and voice mode"
+          aria-label="Talk to an agent"
+        >
+          Talk</button
+        ><button
+          id="sound"
+          title="Enable sounds"
+          aria-label="Enable sounds"
+        ></button
+        ><button id="settings" aria-label="Settings" title="Settings"></button>
+      </div>
+    </header>
+    <nav>
+      <button id="create" aria-label="Create agent · Start a harness">
+        <b>+</b>Create
+      </button>
+      <button id="agents">Agents <strong>4</strong></button
+      ><button id="inbox">Inbox <strong>1</strong></button
+      >
+    </nav>
+    <button id="activity" aria-controls="activity-drawer" aria-expanded="false" aria-label="Activity" title="Activity"><span>Activity</span></button>
+    <div id="activity-drawer" hidden role="region" aria-label="Activity">
+      <div class="activity-heading">Activity<button aria-label="Close activity">×</button></div>
+      <div class="activity-cards" tabindex="0" aria-label="Recent activity, newest first"></div>
+    </div>
+    <aside>
+      <button id="reception" hidden title="Lobby · Secretary" aria-label="Office secretary" aria-haspopup="dialog"></button>
+      <button
+        id="board"
+        title="Bulletin board"
+        aria-label="Bulletin board"
+        aria-haspopup="dialog"
+      ></button>
+      <button
+        id="design"
+        title="Office design &amp; upgrades"
+        aria-label="Office design &amp; upgrades"
+        aria-haspopup="dialog"
+      ></button>
+      <button id="turnLeft" title="Turn left (←)" aria-label="Turn camera left"></button>
+      <button id="cinema" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="false"></button>
+      <button id="turnRight" title="Turn right (→)" aria-label="Turn camera right"></button>
+      <button id="minus" title="Zoom out" aria-label="Zoom out">−</button
+      ><button id="plus" title="Zoom in" aria-label="Zoom in">+</button
+      ><button id="fit" title="Reset view" aria-label="Reset view"></button>
+    </aside>
+    <dialog>
+      <button id="close" aria-label="Close">×</button>
+      <section></section>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <script src="club.js?v=f3a9f59a35ae" defer></script>
+  </body>
+</html>

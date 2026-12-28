@@ -11,11 +11,12 @@ import screen from "./fx/screen.wav";
 import sink from "./fx/sink.wav";
 import weights from "./fx/weights.wav";
 import drink from "./fx/drink.wav";
-import complete from "./fx/complete.wav";
-import applause from "./fx/applause.wav";
+import hey from "./fx/hey.wav";
+import yay from "./fx/yay.wav";
 import step from "./fx/step.wav";
 import babble from "./fx/babble.wav";
 import bite from "./fx/bite.wav";
+import mouse from "./fx/mouse.wav";
 import keys from "./fx/keys.wav";
 import door from "./fx/door.wav";
 import bell from "./fx/bell.wav";
@@ -26,10 +27,11 @@ import snore from "./fx/snore.wav";
 const clips = {
   arcade, clock, cooler, espresso, fridge, fruit, meeting, paper, pet, screen, sink, weights,
   drink,
-  complete,
-  applause,
+  hey,
+  yay,
   bite,
   keys,
+  mouse,
   door,
   bell,
   snore,
@@ -40,13 +42,14 @@ const levels = {
   arcade: 0.088, clock: 0.07, cooler: 0.13, espresso: 0.084, fridge: 0.1,
   fruit: 0.08, meeting: 0.06, paper: 0.06, pet: 0.085, screen: 0.06, sink: 0.104, weights: 0.12,
   drink: 0.185,
-  complete: 0.25,
-  applause: 0.52,
+  hey: 0.15,
+  yay: 0.23,
   step: 0.045,
   babble: 0.028,
   call: 0.055,
   reply: 0.046,
   keys: 0.019,
+  mouse: 0.035,
   bite: 0.16,
   snore: 0.078,
   door: 0.1,
@@ -110,8 +113,8 @@ export async function effect(
     return;
   }
   sound.playbackRate.value =
-    key === "applause" ||
-    key === "complete" ||
+    key === "yay" ||
+    key === "hey" ||
     key === "snore" ||
     key === "drink"
       ? 1

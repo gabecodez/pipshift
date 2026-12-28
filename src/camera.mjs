@@ -1,6 +1,5 @@
 import { MathUtils } from "three";
 
-export const directions = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const step = Math.PI / 4;
 export const bearing = index => (4 - index) * step;
 export const wrap = index => ((index % 8) + 8) % 8;
@@ -49,65 +48,23 @@ export function panVector(keys) {
   return [x / length, y / length];
 }
 
-export function cameraControls(button, panel, orbit, pan, blocked) {
+export function cameraControls({turn, pan, stop, blocked}) {
   const keys = new Set();
-  const pad = panel.querySelector(".directions");
-  const modes = panel.querySelectorAll("[data-mode]");
-  let panning = false;
-  function select(index) {
-    orbit.index = wrap(index);
-    for (const key of pad.querySelectorAll("[data-index]")) {
-      const i = +key.dataset.index;
-      key.setAttribute("aria-label", (panning ? "Pan " : "View from ") + directions[i]);
-      if (panning) key.removeAttribute("aria-pressed");
-      else key.setAttribute("aria-pressed", String(i === orbit.index));
-    }
-  }
-  function toggle(open) {
-    panel.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-    if (open) select(orbit.index);
-  }
-  button.onclick = () => toggle(panel.hidden);
-  for (const mode of modes) mode.onclick = () => {
-    panning = mode.dataset.mode === "pan";
-    for (const tab of modes) tab.setAttribute("aria-pressed", String(tab === mode));
-    select(orbit.index);
-  };
-  directions.forEach((name, i) => {
-    const key = document.createElement("button");
-    key.dataset.index = i;
-    key.textContent = name;
-    key.style.gridArea = String(2 - Math.round(Math.cos(i * step))) + " / " +
-      (2 + Math.round(Math.sin(i * step)));
-    key.onclick = () => {
-      if (!panning) select(i);
-      else pan(-Math.sin(i * step) * 90, Math.cos(i * step) * 90);
-    };
-    pad.append(key);
-  });
-  document.addEventListener("pointerdown", e => {
-    if (!panel.hidden && !panel.contains(e.target) && !button.contains(e.target)) toggle(false);
-  });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !panel.hidden) {
-      toggle(false);
-      button.focus();
-      return;
-    }
-    if (e.defaultPrevented || !e.key.startsWith("Arrow") || e.altKey || e.metaKey ||
-        e.ctrlKey || blocked() || e.target.closest("input,select,textarea,[contenteditable],dialog")) return;
+    if (e.defaultPrevented || e.altKey || e.metaKey || e.ctrlKey || blocked() ||
+        e.target.closest("input,select,textarea,[contenteditable],dialog")) return;
+    if (e.key === "Escape") return stop();
+    if (!e.key.startsWith("Arrow")) return;
     e.preventDefault();
-    if (e.shiftKey || (!panel.hidden && panning)) {
+    if (e.shiftKey) {
       if (!keys.has(e.key)) {
         keys.add(e.key);
         const [x, y] = panVector(keys);
         pan(x * 24, y * 24);
       }
     } else if (!e.repeat) {
-      if (e.key === "ArrowUp") select(0);
-      else if (e.key === "ArrowDown") select(4);
-      else select(orbit.index + (e.key === "ArrowRight" ? 1 : -1));
+      turn(e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0,
+        e.key === "ArrowUp" ? 0 : 4);
     }
   });
   document.addEventListener("keyup", e => {
@@ -123,6 +80,49 @@ export function cameraControls(button, panel, orbit, pan, blocked) {
   };
 }
 
+// A shot belongs to a session, never to a reusable seat. Keep tracking a
+// moving subject until the next shot, even if the roster order changes.
+export class OfficeTour {
+  elapsed = 0;
+  shot = 0;
+  seen = new Set();
+  constructor(initial) {
+    this.current = initial;
+  }
+  advance(people, dt, reduce) {
+    if (!people.length) return null;
+    let subject = people.find(p => p.id === this.id);
+    if (!subject || this.elapsed >= 9) {
+      const active = people.filter(p => p.working);
+      const cast = active.length ? active : people;
+      if (cast.every(p => this.seen.has(p.id))) this.seen.clear();
+      subject = cast.find(p => !this.seen.has(p.id) && p.id !== this.id) ?? cast[0];
+      this.seen.add(subject.id);
+      this.id = subject.id;
+      this.start = this.current;
+      this.elapsed = 0;
+      this.shot++;
+    }
+    this.elapsed += dt;
+    const phase = reduce ? 0.5 : Math.min(1, this.elapsed / 9);
+    const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 2.8);
+    // A gentle sideways dolly and push in. Alternating the direction keeps
+    // consecutive shots continuous, including in single-agent offices.
+    const sweep = (this.shot % 2 ? 1 : -1) * Math.cos(phase * Math.PI);
+    const target = 0.72 + sweep * 0.52;
+    const delta = target - this.start.yaw;
+    const yaw = this.start.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
+    const span = MathUtils.lerp(this.start.span, (subject.mini ? 7.1 : 10.6) + sweep * 0.74, blend);
+    const position = subject.position.clone();
+    position.y += subject.mini ? 0.79 : 1.39;
+    position.x -= 0.36;
+    const center = this.start.center.clone().lerp(position, blend);
+    return this.current = {center, yaw, span};
+  }
+}
+
 export function wallAlpha(axis, yaw) {
-  return MathUtils.smoothstep(axis === "west" ? Math.sin(yaw) : Math.cos(yaw), 0.01, 0.58);
+  const dot = { north: Math.cos(yaw), south: -Math.cos(yaw),
+    west: Math.sin(yaw), east: -Math.sin(yaw) };
+  return MathUtils.smoothstep(dot[axis], 0.01, 0.58);
 }

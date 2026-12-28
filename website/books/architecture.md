@@ -221,7 +221,7 @@ npm run build
 npm start
 ```
 
-Open [the local demo](http://127.0.0.1:8080/office.html?demo). Watch a thinking worker, then a typing one. Try Reduce motion. Stop the local server with Ctrl+C.
+Open [the local demo](http://127.0.0.1:8080/office/?demo). Watch a thinking worker, then a typing one. Try Reduce motion. Stop the local server with Ctrl+C.
 
 ### 3. Test the result
 
@@ -232,4 +232,4 @@ npm run check
 
 The first command tests decisions about activity. The second runs the wider Python and JavaScript suites and checks the generated files. Neither test can judge how cute the animation looks. That is why the visual check matters.
 
-> Next exercise. Trace a single completed task through `src/lifecycle.mjs`. Explain why a repeated poll does not restart the applause.
+> Next exercise. Trace a single completed task through `src/lifecycle.mjs`. Explain why a repeated poll does not restart the cheer.

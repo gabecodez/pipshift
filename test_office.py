@@ -103,7 +103,7 @@ class OfficeTest(unittest.TestCase):
         self.assertNotIn("look", self.view()[0])
 
     def test_only_idle_agents_take_breaks_and_new_work_cancels_them(self):
-        for kind in ("snack", "water", "gym"):
+        for kind in ("snack", "water", "sofa", "gym"):
             for state in ("active", "working", "thinking", "help", "done"):
                 self.team[0]["state"] = state
                 self.assertEqual(self.act(kind), 409)

@@ -208,6 +208,7 @@ python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
 python3 bridge.py update lead --name Codex --task "Between tasks" --state idle
 python3 bridge.py gym lead
+python3 bridge.py sofa lead
 ```
 
 ### Translate to HTTP

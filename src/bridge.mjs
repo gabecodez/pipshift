@@ -46,7 +46,7 @@ function validAgent(a) {
     return false;
   if (
     a.outing != null &&
-    (!["water", "snack", "gym"].includes(a.outing.kind) ||
+    (!["water", "snack", "sofa", "gym"].includes(a.outing.kind) ||
       !hasText(a.outing.id))
   )
     return false;

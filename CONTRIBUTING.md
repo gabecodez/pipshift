@@ -10,7 +10,7 @@ npm run check
 npm start
 ```
 
-Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office.html). The demo starts with simulated agents. The homepage embeds the same office in preview mode.
+Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office/). The demo starts with simulated agents. The homepage embeds the same office in preview mode.
 
 | Command | What it does |
 | --- | --- |

@@ -48,9 +48,9 @@ export function roundupPath(home) {
 
 export const entranceX = 10.05;
 export const entranceZ = floorEnd;
-export function exitPath(home) {
+export function exitPath(home, doorZ = entranceZ) {
   // Even an overflow row connects to the same front door via the center aisle.
-  return [...cross(home, 1, entranceX), point(entranceX, entranceZ)];
+  return [...cross(home, 1, entranceX), point(entranceX, doorZ)];
 }
 export function disputePath(home, venue) {
   const row = venueRow(venue);
@@ -74,7 +74,12 @@ export function conferencePath(home, venue, index, size) {
   const slot = [0, 3, 1, 2][index];
   const center = tableCenter(venue).x;
   const x = size === 3 && index === 2 ? center : center + (slot - 1.5) * 2.3;
-  const z = aisle(row) - (index < 2 ? 4.45 : 2.26);
+  const z = aisle(row) - (index < 2 ? 4.45 : row === 0 ? 2.36 : 2.26);
+  if (row === 0 && index >= 2) {
+    // Enter through the opening on the same side of the glass as the seat.
+    const entry = center + (index === 2 ? -3.45 : 3.45);
+    return [...cross(home, row, entry), point(entry, z), point(x, z)];
+  }
   return [...cross(home, row, x), point(x, z)];
 }
 export function tableCenter(venue) {
@@ -120,14 +125,16 @@ export function hallPath(home, group, i, lastRow) {
 export const gymX = 20.25,
   gymZ = -1.15;
 export function gymPath(home) {
-  return [...cross(home, 0, gymX), point(gymX, gymZ)];
+  // Take the separate corridor along the south face of conference A.
+  const z = aisle(0) + 0.35;
+  return [...cross(home, 0, 6.48), point(6.48, z), point(gymX, z), point(gymX, gymZ)];
 }
 // The center aisle continues through the opening in the back wall.
 // Turn toward the cooler only after clearing the hallway.
 export const kitchenX = -2.42,
   kitchenZ = -10.95;
 export function kitchenPath(home, snack) {
-  const z = kitchenZ + 0.31;
+  const z = kitchenZ - 0.34;
   const path = [
     home,
     point(home.x, aisle(rowOf(home))),
@@ -138,14 +145,16 @@ export function kitchenPath(home, snack) {
   return path;
 }
 // Pass in front of the island and stools before turning up to the cabinet.
-export const arcadeX = 13.65, arcadeZ = -13.1;
-export function loungePath(home) {
+export const arcadeX = 20.15, arcadeZ = -16.03;
+export const sofaX = [12.08, 16.46], sofaZ = -17.44;
+export function loungePath(home, couch = null) {
+  const x = couch == null ? arcadeX : sofaX[couch];
   return [
     ...kitchenPath(home, true),
-    point(3.5, kitchenZ + 0.31),
-    point(3.5, -10.86),
-    point(arcadeX, -10.86),
-    point(arcadeX, arcadeZ),
+    point(3.5, kitchenZ - 0.34),
+    point(3.5, -11.07),
+    point(x, -11.07),
+    point(x, couch == null ? arcadeZ : sofaZ + 2.03),
   ];
 }
 export function visitPath(home, host) {
@@ -373,7 +382,7 @@ export class OfficeTraffic {
       let path, leg;
       if (!a.visible) {
         a.home = home;
-        path = exitPath(home).reverse();
+        path = exitPath(home, this.door?.z).reverse();
         leg = "in";
       } else if (a.visit) {
         if (!a.exiting && a.home.equals(home) && a.visit.key === visit?.key)
@@ -391,7 +400,7 @@ export class OfficeTraffic {
             a.rest -= dt;
             return;
           }
-          path = exitPath(a.home);
+          path = exitPath(a.home, this.door?.z);
           if (a.rest != null) path[0] = a.position.clone();
           leg = "out";
         }
@@ -443,7 +452,7 @@ export class OfficeTraffic {
     if (
       this.door &&
       (a.leg === "in" || a.leg === "out") &&
-      Math.hypot(a.position.x - entranceX, a.position.z - entranceZ) < 4 &&
+      Math.hypot(a.position.x - entranceX, a.position.z - (this.door.z ?? entranceZ)) < 4 &&
       !this.door.request()
     )
       return;

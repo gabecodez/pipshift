@@ -1,6 +1,6 @@
 # Pipshift
 
-[Project site](https://pipshift.tech/) · [Documentation](https://pipshift.tech/guide.html) · [Open the web demo](https://pipshift.tech/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
+[Project site](https://pipshift.tech/) · [Documentation](https://pipshift.tech/guide.html) · [Open the web demo](https://pipshift.tech/office/) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
 **An open-source visual workspace for AI agents.** Choose an installed harness, start a conversation and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
@@ -26,13 +26,13 @@ The [homepage](https://pipshift.tech/) shows a 20-second loop at one cubicle wit
 
 [Preview the rooms](https://pipshift.tech/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
 
-The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Turn with the arrows or tap the film button for a tour of working desks. Drag to pan and scroll to zoom. Exterior walls fade as you turn.
 
 Working minis hop onto the edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Occasionally a mini loses its balance, lands beside the desk and hops back up if it still has work. Typing sounds start when its hands reach the keys.
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, follow the central aisle to the next row or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
-When a task completes, the robot hops onto its chair to wave. Idle teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager and speak in a higher register. Speech and thought previews grow to five lines on desktop and four on small screens.
+When a task completes, the robot hops onto its chair to wave. A short “hey” calls for attention. Idle teammates and the receptionist raise their hands with a “yay”. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager and speak in a higher register. Speech and thought previews grow to five lines on desktop and four on small screens.
 
 The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects. Zoom toward a worker to hear it more clearly. Water breaks include a sip as the cup lifts. Brief dance parties bring out pixel confetti. [Sound credits](src/fx/README.md) list the recordings and original effects.
 
@@ -60,7 +60,7 @@ During a conversation, minis turn toward the speaker and take turns talking with
 
 ### Thinking and workout breaks
 
-Agents with a public thinking summary tilt their heads and tap their chins. When no summary is available, they face their monitors and type. The first conference room occupies the space behind reception. Follow the same aisle past the table to reach the shared gym. Idle agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. Agents head back to their desks when work resumes. A timed tool wait can also allow one break. The worker types for two seconds first. Pipshift budgets the round trip at the slowest walking speed, a complete activity and a three-second margin. A blocked path or an unknown duration keeps the worker at the desk. An early result recalls the worker. **Reduce motion** uses a still pose.
+Agents with a public thinking summary tilt their heads and tap their chins. When no summary is available, they face their monitors and type. The first conference room occupies the space behind reception. A separate corridor outside the conference room leads to the gym. Idle agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. Agents head back to their desks when work resumes. A timed tool wait can also allow one break. The worker types for two seconds first. Pipshift budgets the round trip at the slowest walking speed, a complete activity and a three-second margin. A blocked path or an unknown duration keeps the worker at the desk. An early result recalls the worker. **Reduce motion** uses a still pose.
 
 ### Activity, bulletin board and kitchen
 
@@ -70,7 +70,7 @@ Click the board behind reception or the yellow note button beside the paint roll
 
 In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
 
-Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Walk past the fruit bowl to the break room. Click the arcade to invite an idle agent to play. The kitchen upgrade includes this room. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Walk past the fruit bowl to the break room. Click either couch to invite an idle agent to sit or the arcade to invite one to play. The kitchen upgrade includes this room. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
 
 ### Talk to a robot
 
@@ -128,7 +128,7 @@ The included Python server listens on computer loopback. A phone needs a separat
 
 ### Web and command line
 
-The [public web office](https://pipshift.tech/office.html) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.
+The [public web office](https://pipshift.tech/office/) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
 
@@ -281,7 +281,7 @@ The HTTP equivalent is `"terminal":{"input":"npm test","output":"24 passed","exi
 - **Active** is a neutral, awake pose. A prompt, a chat response, progress updates and an open turn alone do not trigger typing. This is the default for CLI updates.
 - **Thinking** shows the chin tap and expandable cloud only with a public summary. Without one, the agent types. During a running Codex turn, Pipshift also uses this fallback between steps after five quiet seconds.
 - **Working** faces the computer, moves the hands and animates the terminal. The readers look for active tool calls, commands, file edits and skill events. Adapters should report `--state working` during actual work, then send the next state when that action ends.
-- **Idle** allows sleep, snack runs, water, workouts, parties, applause and baby-agent play. New work ends a break. **Done** triggers the completion wave. Questions, conversations and breaks interrupt the desk animations.
+- **Idle** allows sleep, snack runs, water, workouts, parties, cheers and baby-agent play. New work ends a break. **Done** triggers the completion wave. Questions, conversations and breaks interrupt the desk animations.
 
 The same rules apply to minis. Some harnesses expose only a turn’s start and finish. Short actions between polls can go unseen. Pipshift uses event types and status flags to select a pose and never shows private reasoning.
 
@@ -336,6 +336,7 @@ python3 bridge.py update lead --name Codex --task "Between tasks" --state idle
 python3 bridge.py snack lead
 python3 bridge.py water review
 python3 bridge.py gym lead
+python3 bridge.py sofa lead
 ```
 
 The bridge returns HTTP 409 for trips to disabled amenities. Automatic meetings use the hall when conference rooms are off. Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
@@ -392,7 +393,7 @@ npm run check
 npm start
 ```
 
-Visit the [local homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office.html). Run `npm run build` after editing the bundled source. Both GitHub Pages and the local bridge serve `docs/club.js`. Commit that generated file alongside its source.
+Visit the [local homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:8080/office/). Run `npm run build` after editing the bundled source. Both GitHub Pages and the local bridge serve `docs/club.js`. Commit that generated file alongside its source.
 
 The [contributor guide](CONTRIBUTING.md) walks through the live update path, explains how to add a harness and maps the office features to their source files. It also covers focused tests and ways to try changes without real agent data.
 

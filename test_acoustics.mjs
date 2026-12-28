@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { proximity, sip, cupLift } from "./src/acoustics.mjs";
+import { proximity, sip, cupLift, mouseClicks } from "./src/acoustics.mjs";
 
 test("centered sources grow louder with zoom, distant sounds fade in either direction", () => {
   const normal = proximity(0, 0, 1);
@@ -33,4 +33,18 @@ test("a four-second visit plays three different sips, even with a held frame", (
     assert.deepEqual(cues, [0, 1, 2]);
     assert.equal(cupLift(4), 0);
   }
+});
+
+test("clicks are spaced across an active typing session and reset when work stops", () => {
+  const click = mouseClicks(() => 0.5);
+  assert(!click(0, 10));
+  assert(!click(0.5, 1));
+  assert(click(0.2, 0.2));
+  assert(!click(1, 3.5));
+  assert(click(1, 0.4));
+  assert(!click(0, 6));
+  assert(!click(0.6, 1));
+  assert(!click(1, 0));
+  assert(!click(1, 1));
+  assert(click(1, 0.2));
 });

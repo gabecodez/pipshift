@@ -1,4 +1,4 @@
-import { cameraControls } from "./camera.mjs";
+import { cameraControls, wrap } from "./camera.mjs";
 import { attachText, healthView, workView } from "./inspection.mjs";
 import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
 import "./cursor.mjs";
@@ -34,6 +34,8 @@ import {
   resize,
   orbit,
   turnCamera,
+  cinematic,
+  callForHelp,
   focusProject,
   focusAgent,
   queueFace,
@@ -82,7 +84,10 @@ const icons = {
   arcade: "M3 5H21V14H19V17H15V20H9V17H5V14H3ZM8 9V13M16 9V13M6 11H10",
   seaside:
     "M2 16H22V18H19V21H5V18H2ZM12 2V13H4V11H6V8H8V5H10V2ZM16 7V13H21V11H19V9H17",
-  camera: "M4 4h16v16H4z M8 16l2-6 6-2-2 6z",
+  turnLeft: "M3 12l8-8v5h10v6H11v5z",
+  turnRight: "M21 12l-8-8v5H3v6h10v5z",
+  cinema: "M2 6h13v12H2z M15 10l7-4v12l-7-4z",
+  stop: "M5 5h14v14H5z",
   fit: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
 };
 function icon(id) {
@@ -101,7 +106,10 @@ function icon(id) {
       agents: "#9ce0cc",
       inbox: "#ff9cae",
       activity: "#c4affb",
-      camera: "#9be6d2",
+      cinema: "#9be6d2",
+      stop: "#ff938c",
+      turnLeft: "#c4affb",
+      turnRight: "#c4affb",
     }[id] || "none") +
     '" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>'
   );
@@ -533,7 +541,7 @@ function tick() {
     a.question = "Which browser should I check next?";
     a.state = "help";
     log(a.name + " · " + a.question);
-    beep();
+    callForHelp(a.id);
   }
   sync();
   refresh?.();
@@ -613,7 +621,7 @@ function frame(ms) {
   }
   if (!preview) {
     moveCamera(dt);
-    turnCamera(dt, reduce);
+    turnCamera(dt, reduce, agents);
   }
   paintFrame(paused ? 0 : dt);
   if (preview && !previewReady) {
@@ -625,7 +633,7 @@ requestAnimationFrame(frame);
 let drag = null,
   press;
 const objectSounds = {
-  Arcade: "arcade", Clock: "clock", Fridge: "fridge", Sink: "sink",
+  "Mint couch": "pet", "Peach couch": "pet", Arcade: "arcade", Clock: "clock", Fridge: "fridge", Sink: "sink",
   "Water cooler": "cooler", Cookies: "bite", "Coffee machine": "espresso",
   "Fruit bowl": "fruit", Gym: "weights", Reception: "bell",
 };
@@ -729,12 +737,44 @@ canvas.onwheel = (e) => {
 };
 $("#plus").onclick = () => resize(1.2);
 $("#minus").onclick = () => resize(0.83333);
-const moveCamera = cameraControls($("#camera"), $("#camera-pad"), orbit,
-  (x, y) => resize(1, x, y),
-  () => preview || firstTour || modal.open || !$("#activity-drawer").hidden);
-$("#fit").onclick = () => {
+const movie = $("#cinema");
+function setMovie(on, restore = false) {
+  if (movie.getAttribute("aria-pressed") === String(on)) return;
+  cinematic(on);
+  document.body.classList.toggle("cinematic", on);
+  movie.setAttribute("aria-pressed", String(on));
+  movie.title = on ? "Stop cinematic camera" : "Cinematic camera";
+  movie.setAttribute("aria-label", movie.title);
+  movie.innerHTML = icon(on ? "stop" : "cinema");
+  if (restore) resetCamera();
+}
+function resetCamera() {
   orbit.index = 3;
   resize(0);
+}
+function rotate(step, direct) {
+  setMovie(false);
+  orbit.index = step ? wrap(orbit.index + step) : direct;
+}
+$("#turnLeft").onclick = () => rotate(-1);
+$("#turnRight").onclick = () => rotate(1);
+movie.onclick = () => {
+  const active = movie.getAttribute("aria-pressed") === "true";
+  setMovie(!active, active);
+};
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest("#cinema,#turnLeft,#turnRight")) setMovie(false);
+}, true);
+canvas.addEventListener("wheel", () => setMovie(false), {capture:true});
+const moveCamera = cameraControls({
+  turn: rotate,
+  pan: (x, y) => { setMovie(false); resize(1, x, y); },
+  stop: () => setMovie(false, true),
+  blocked: () => preview || firstTour || modal.open || !$("#activity-drawer").hidden,
+});
+$("#fit").onclick = () => {
+  setMovie(false);
+  resetCamera();
 };
 function beep() {
   effect("bell", 0.75);
@@ -2193,7 +2233,7 @@ window.addEventListener("pipshift-check-updates", () => {
 $("#settings").onclick = () => {
   panel(
     "Settings",
-    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Use ← and → to turn the camera, ↑ for north and ↓ for south. Hold Shift with the arrows or drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
+    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Use ← and → to turn the camera, ↑ for north and ↓ for south. The film button follows working agents. Press Esc to stop. Hold Shift with the arrows or drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
   const design = action(
     section,
@@ -2240,7 +2280,7 @@ function receive(next, walkIn = false) {
   if (departures.length) leave(departures);
   if (walkIn) enter(arrivals);
   for (const { agent: a, question } of updates) {
-    if (question) beep();
+    if (question) callForHelp(a.id);
     log(a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""));
   }
   agents = next;

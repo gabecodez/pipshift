@@ -426,7 +426,7 @@ def main():
     respond.add_argument("answer")
     commands.add_parser("roster")
     commands.add_parser("environment").add_argument("id", nargs="?")
-    for action in ("leave", "snack", "water", "gym", "return"):
+    for action in ("leave", "snack", "water", "sofa", "gym", "return"):
         commands.add_parser(action).add_argument("id")
     note = commands.add_parser("note", help="Pin a short message to the office bulletin board")
     note.add_argument("id")
@@ -468,7 +468,7 @@ def main():
         if any(value is not None for value in screen.values()):
             data["terminal"] = {k: v for k, v in screen.items() if v is not None}
     path = "agents" if cmd == "update" else cmd
-    if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "gym", "return"):
+    if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "sofa", "gym", "return"):
         path = "actions"
         data["action"] = cmd
     payload = None if cmd == "roster" else json.dumps(data).encode()

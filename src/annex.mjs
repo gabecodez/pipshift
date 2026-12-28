@@ -1,3 +1,4 @@
+import { happyPose } from "./social.mjs";
 import {
   box,
   cyl,
@@ -75,6 +76,14 @@ export function buildAnnex({
   }
   partition(14.75, 3.52, 4.6, 0, 1.24, wing);
   partition(17.15, 12.17, 9.4, 0, 0.78, secondRoom);
+  // Two openings lead to the seats. The gym corridor stays outside.
+  const glassFront = group(room);
+  glassFront.userData.wallSide = "south";
+  partition(12.35, 0.42, 4.42, 0, 2.85, glassFront);
+  box(room, finish.trim, 12.35, 0.03, 0.42, 4.42, 0.06, 0.28);
+  box(wing, 0x81c7b9, 14.75, 0.015, 1.96, 4.57, 0.025, 2.48);
+  for (const side of [-1, 1])
+    box(wing, paper, 14.75, 0.035, 1.96 + side * 1.09, 4.57, 0.018, 0.065);
   const rooms = [];
   function conference(row, owner = room, base = office) {
     const venue = rowVenue(row);
@@ -211,15 +220,16 @@ export function buildAnnex({
       0.09,
       0.62,
     ).rotation.y = j * 0.11;
-  const matZ = floorEnd - 1.24;
+  const mat = group(passage);
+  const matZ = -1.24;
   for (const [c, w, d, y] of [
     [finish.trim, 3.8, 1.58, 0.01],
     [finish.sill, 3.57, 1.37, 0.03],
   ])
-    box(passage, c, 10.05, y, matZ, w, 0.02, d);
+    box(mat, c, 10.05, y, matZ, w, 0.02, d);
   for (const k of [-1, 1])
     box(
-      passage,
+      mat,
       paper,
       10.05 + k * 0.27,
       0.06,
@@ -228,6 +238,7 @@ export function buildAnnex({
       0.03,
       0.16,
     ).rotation.y = -k * 0.6;
+  mat.traverse(node => node.userData.personal = true);
   const bot = createRobot(lobby, 10.05, 7.08, {
     Reception: ["#ff94ab", "#ffed9c", "terminal"],
   });
@@ -254,25 +265,16 @@ export function buildAnnex({
     }
     if (!lobby.visible) return;
     const time = reduce ? 0 : t;
-    const clap =
-      !reduce && completions.cheer && t - completions.cheer.started < 2.55;
-    const wave = !clap && !reduce && waving(t);
+    const age = t - (completions.cheer?.started ?? -Infinity) - 0.4;
+    const celebrating = !reduce && age > 0 && age < 1.74;
+    const wave = !celebrating && !reduce && waving(t);
     bot.head.rotation.x = 0;
     bot.head.rotation.y = 0.26 * Math.sin(time * 1.7);
     bot.head.rotation.z = wave ? 0.12 * Math.sin(time * 7) : 0;
     bot.body.position.y = 0.04 * Math.sin(time * 3);
     for (const eye of bot.eyes) eye.scale.y = time % 4 > 3.85 ? 0.1 : 1;
-    if (clap) {
-      const beat = Math.abs(Math.sin(time * 10));
-      bot.head.rotation.y = 0;
-      bot.head.rotation.x = 0.14 * Math.sin(time * 10);
-      bot.body.position.y = 0.1 * beat;
-      for (const [i, hand] of bot.hands.entries())
-        hand.position.set(
-          (i ? 1 : -1) * (0.18 + 0.51 * beat),
-          1.55 + 0.13 * beat,
-          0.82,
-        );
+    if (celebrating) {
+      happyPose(bot, age);
       return;
     }
     bot.head.rotation.x = 0;
@@ -292,6 +294,7 @@ export function buildAnnex({
     conference(row, owner, base);
     return owner;
   };
+  animate.mat = mat;
   animate.secretary = bot;
   return animate;
 }

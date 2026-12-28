@@ -153,7 +153,7 @@ Keep large foreground props away from stop points. Test a seated worker turning,
 
 A worker faces the room to think and turns toward the monitor for tool work. A meeting takes over the desk pose. Walk to a clear stop point before turning to face another robot. On a break, use the prop and movement alone. Keep the bubble area empty.
 
-A finished worker stands on its chair and waves. Neighbors clap once and resume. Acknowledgment releases the result. A context handoff with the same identity keeps the existing seat and pose.
+A finished worker stands on its chair and waves. Neighbors raise their hands once and resume. Acknowledgment releases the result. A context handoff with the same identity keeps the existing seat and pose.
 
 ### Reduced motion
 

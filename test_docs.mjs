@@ -15,7 +15,7 @@ test("all public site links and deep links resolve under the project subpath", (
       assert.ok(url.pathname.startsWith("/pipshift/"), ref);
       const file = url.pathname.slice("/pipshift/".length) || "index.html";
       assert.ok(existsSync("docs/" + file), ref);
-      if (url.hash && file !== "office.html") {
+      if (url.hash && file !== "office/") {
         assert.ok(read(file).includes('id="' + url.hash.slice(1) + '"'), ref);
       }
     }
@@ -36,8 +36,8 @@ test("the header has two destinations beside the brand and each demo has its own
     "./", "guide.html", "https://github.com/gabecodez/pipshift",
   ]);
   for (const [id, marker] of Object.entries({
-    meet: "office.html#talk",
-    wardrobe: "office.html#wardrobe-",
+    meet: "office/#talk",
+    wardrobe: "office/#wardrobe-",
     rooms: "data-room=",
     setup: "data-build=",
   })) {
@@ -84,4 +84,13 @@ test("the single-desk poster and public metadata point to the custom site", () =
 test("the wardrobe keeps the heart interaction a surprise", () => {
   assert.doesNotMatch(home + read("preview.js"), /tap (the agent )?to pet|pet-status/i);
   assert.match(read("preview.js"), /pet\.classList\.add\("happy"\)/);
+});
+
+test("the demo uses a directory URL and versioned assets under the project root", () => {
+  const demo = read("office/index.html");
+  assert.match(demo, /<base href="\.\.\/" \/>/);
+  assert.match(demo, /src="club\.js\?v=[a-f0-9]{12}"/);
+  assert.match(demo, /href="style\.css\?v=[a-f0-9]{12}"/);
+  assert.doesNotMatch(home + read("preview.js"), /office\.html/);
+  assert.match(read("preview.js"), /office\/\?preview/);
 });

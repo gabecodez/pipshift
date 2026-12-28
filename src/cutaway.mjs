@@ -10,7 +10,7 @@ export function wallSide(node) {
 // materials only on the wall meshes and restore the originals in full view.
 export function cutaway(scene) {
   const parts = new Map();
-  const copies = { north: new Map(), west: new Map() };
+  const copies = { north: new Map(), west: new Map(), east: new Map(), south: new Map() };
   let dirty = true, previous;
   return {
     invalidate() { dirty = true; },
@@ -25,7 +25,7 @@ export function cutaway(scene) {
         dirty = false;
       }
       previous = yaw;
-      for (const side of ["north", "west"]) {
+      for (const side of Object.keys(copies)) {
         const amount = wallAlpha(side, yaw);
         const cache = copies[side];
         for (const [mesh, entry] of parts) {

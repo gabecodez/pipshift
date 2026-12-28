@@ -24,3 +24,20 @@ export function sip(holder, lift) {
   holder.drinking = raised;
   return start;
 }
+
+// Share one clock across the room so a busy team never produces a burst
+// of simultaneous clicks. Only time spent typing advances the clock.
+export function mouseClicks(random = Math.random) {
+  let remaining;
+  return (typing, dt) => {
+    if (!typing || dt <= 0) {
+      remaining = undefined;
+      return false;
+    }
+    remaining ??= 0.7 + random() * 0.9;
+    remaining -= dt;
+    if (remaining > 0) return false;
+    remaining = 2.1 + random() * 3.4;
+    return true;
+  };
+}

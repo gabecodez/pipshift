@@ -255,7 +255,7 @@ class Office:
                 return 409, {"error": "Meeting has changed."}
             self.finish(uid)
             return 200, {"ok": True}
-        if kind not in ("snack", "water", "gym", "meet"):
+        if kind not in ("snack", "water", "sofa", "gym", "meet"):
             raise ValueError("action")
         if kind != "meet" and not self.upgrades["gym" if kind == "gym" else "kitchen"]:
             return 409, {"error": "Add this upgrade in Office design first."}
@@ -302,7 +302,7 @@ class Office:
         elif any(v["kind"] != "meet" for v in self.activities.values()):
             return 409, {"error": "Space occupied. Try later."}
         # Leave time to walk to the mat before the two sets of presses.
-        duration = seconds if kind == "meet" else (30 if kind == "gym" else 12)
+        duration = seconds if kind == "meet" else (30 if kind in ("gym", "sofa") else 12)
         action = dict(host=uid, venue=venue, id=secrets.token_hex(8), kind=kind,
                       end=time.monotonic() + duration)
         for member in [uid, *peers]:

@@ -68,8 +68,10 @@ export function buildEntrance(scene, finish) {
     part.material = finishes.get(source);
   });
   return {
+    get z() { return frame.position.z; },
+    set z(value) { frame.position.z = value; },
     request: () => sensor.request(),
-    advance(dt, reduce) {
+    advance(dt, reduce, back = 0) {
       const closed = sensor.opening === 0;
       const amount = sensor.advance(dt, reduce);
       for (const { panel, side } of panels) {
@@ -85,7 +87,7 @@ export function buildEntrance(scene, finish) {
       const fade = visibility * visibility * (3 - 2 * visibility);
       for (const [source, copy] of finishes) {
         copy.color.copy(source.color);
-        copy.opacity = source.opacity * (0.09 + 0.91 * fade);
+        copy.opacity = source.opacity * (0.09 + 0.91 * Math.max(fade, back));
       }
       return closed && amount > 0;
     },

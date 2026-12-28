@@ -1,5 +1,5 @@
 // Keep decisions separate from immutable bridge snapshots. A repeated poll must
-// neither restart applause nor bring a dismissed completion back to the Inbox.
+// neither restart a cheer nor bring a dismissed completion back to the Inbox.
 export class Completions {
   constructor() {
     this.turns = new Map();
@@ -98,7 +98,7 @@ export function rosterChanges(before, after) {
       arrivals.push(agent);
     // Shell output can change on every poll. It belongs on the monitor only.
     if (activity(prev) !== activity(agent)) {
-      const question = !!agent.question && agent.requestId !== prev?.requestId;
+      const question = !!agent.question && (!prev?.question || agent.requestId !== prev.requestId || agent.question !== prev.question);
       updates.push({ agent, question });
     }
   }

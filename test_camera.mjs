@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Group } from "three";
-import { Orbit, wrap, frameOffice, bearing, panVector, wallAlpha } from "./src/camera.mjs";
+import { Group, Vector3 } from "three";
+import { Orbit, OfficeTour, wrap, frameOffice, bearing, panVector, wallAlpha } from "./src/camera.mjs";
 import { cutaway } from "./src/cutaway.mjs";
 import { batch, box } from "./src/geometry.mjs";
 
@@ -60,4 +60,32 @@ test("cutaways survive batching without fading shared floor paint or a second wa
   cuts.update(bearing(3));
   assert.equal(north.material, floor.material);
   assert.equal(west.material, floor.material);
+});
+
+test("cinematic shots follow live workers by session, tolerate removal and avoid idle desks", () => {
+  const tour = new OfficeTour({center: new Vector3(), yaw: 0, span: 30});
+  const idle = { id: "napping", position: new Vector3(0, 0, 1) };
+  const a = { id: 0, working: true, position: new Vector3(3, 0, 7) };
+  const b = { id: "helper", working: true, mini: true, position: new Vector3(5, 0, -1) };
+  assert.equal(tour.advance([], 1, false), null);
+  const start = tour.advance([idle, a, b], 0.1, false);
+  assert(start.span > 29);
+  assert.equal(tour.id, 0);
+  a.position.z++;
+  const shot = tour.advance([b, idle, a], 4, false);
+  assert.equal(shot.center.z, 8);
+  assert(shot.span < 12);
+  tour.advance([b, a], 5, false);
+  tour.advance([a, b], 0.1, false);
+  assert.equal(tour.id, "helper");
+  const still = tour.advance([a], 1, true);
+  assert.equal(tour.id, 0);
+  assert.deepEqual(tour.advance([a], 1, true), still);
+});
+
+test("opposite exterior walls fade independently with the view", () => {
+  for (const [index, side] of ["north","east","south","west"].entries()) {
+    assert.equal(wallAlpha(side, bearing(index * 2)), 0);
+    assert.equal(wallAlpha(side, bearing(wrap(index * 2 + 4))), 1);
+  }
 });

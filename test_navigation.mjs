@@ -44,13 +44,15 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
     [1.7, -5.85, 12.45, -5.4],
     [-1.82, -9.63, -1.56, -5.8],
     [1.56, -9.63, 1.82, -5.8],
-    [-3.22, -16.8, -2.85, -9.6],
-    [-2.22, -13.16, 2.12, -11.84],
-    [2.52, -14.4, 6.4, -11.94],
-    [7.04, -16.8, 7.28, -12.06],
-    [7.3, -16, 12.1, -14],
-    [12.44, -16.6, 14.86, -14.1],
-    [7.1, -9.76, 15.7, -9.6],
+    [-6.52, -19.2, -6.08, -9.6],
+    [-2.22, -13.81, 2.12, -12.49],
+    [4.12, -16, 8, -13.54],
+    [9.45, -19.2, 9.72, -12.65],
+    [9.94, -18.5, 18.65, -16.49],
+    [18.94, -19, 21.36, -17.08],
+    [1.7, -9.8, 21.85, -9.44],
+    [-6.42, -9.8, -1.7, -9.44],
+    [10.12, 0.31, 14.58, 0.53],
     [8.42, 3.3, 11.68, 4.06],
     [8, 7.6, 12.18, 8.87],
     [9.1, 6.3, 11, 7.6],
@@ -112,6 +114,8 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
       roundupPath(h),
       gymPath(h),
       loungePath(h),
+      loungePath(h, 0),
+      loungePath(h, 1),
       kitchenPath(h, true),
       kitchenPath(h, false),
       meetingPath(h),
@@ -306,5 +310,20 @@ test("a full meeting and its challenger leave the gym aisle clear", () => {
     assert(!conflicts(aisle, [spot], 2.06));
     for (const other of visitors.slice(i + 1))
       assert(spot.distanceTo(other) > 2.06);
+  }
+});
+
+test("expanded offices keep the automatic door on the perimeter with both halls clear", async () => {
+  const {outline} = await import("./src/perimeter.mjs");
+  const {entranceX, floorEnd, pitch} = await import("./src/navigation.mjs");
+  for (const extraRooms of [true, false]) for (const rows of [0, 1, 4]) {
+    const {spans, door} = outline({gym:true, kitchen:true, extraRooms}, rows);
+    assert.equal(door, floorEnd + (extraRooms ? pitch * rows : 0));
+    assert.equal(exitPath(homes[0], door).at(-1).z, door);
+    for (const s of spans.filter(s => s.side === "south")) {
+      if (s.edge === door) assert(s.b <= entranceX - 2 || s.a >= entranceX + 2);
+      if (s.edge === -9.6) assert(s.b <= -1.65 || s.a >= 1.65);
+    }
+    assert(spans.some(s => s.side === "east" && s.edge === 23.45));
   }
 });

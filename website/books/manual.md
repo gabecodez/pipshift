@@ -6,7 +6,7 @@ Start with the kind of work you want to see. A robot can represent a real conver
 
 | If you want to… | Start here |
 | --- | --- |
-| Explore without signing in | [Web demo](https://pipshift.tech/office.html). Try the example team and its scripted replies. |
+| Explore without signing in | [Web demo](https://pipshift.tech/office/). Try the example team and its scripted replies. |
 | Follow existing sessions | Desktop app or local bridge. Discovered desks are read-only. |
 | Start a conversation | Desktop app or local browser with launch enabled. Install and sign in to a supported CLI first. |
 | Answer questions from another tool | Connect an adapter that publishes questions or accepts messages. |
@@ -99,15 +99,15 @@ A robot with a question raises one hand. Between events, active robots rest thei
 
 ## Read the room
 
-Open the compass beside **−**. Choose **View** and tap any of eight compass points to look from that side. Walls fade as they come between you and the office. **←** and **→** turn one step. **↑** and **↓** jump to north and south.
+Use the left and right buttons or **←** and **→** to turn between eight views. Walls fade as you turn. **↑** and **↓** jump to north and south. Drag or hold **Shift** with the arrows to pan. Zoom with **+**, **−** or the mouse wheel.
 
-Choose **Pan**, drag the floor or hold **Shift** with the arrows. Combine two arrows to pan diagonally. Zoom with **+**, **−** or the mouse wheel. **Reset view** restores the southeast view.
+The film button pans between working agents. Drag or turn to take control. Press **Esc** or tap Stop to return to the overview. **Reset view** restores the southeast view.
 
 {{states}}
 
 ### Inspect a result
 
-Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and applause from idle coworkers and reception.
+Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and a cheer from idle coworkers and reception.
 
 Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, sleep or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
 
@@ -231,11 +231,11 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 ### Take a break
 
-Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. After typing a tool call, the worker watches the screen quietly. A timed wait permits a break if the whole trip fits. An early result calls the worker back.
+Reception waves when the door opens. Idle workers can dance or cheer. New mini reports can trigger a visual review with the manager. This grants no approval. After typing a tool call, the worker watches the screen quietly. A timed wait permits a break if the whole trip fits. An early result calls the worker back.
 
-Enable sound to hear footsteps, speech, snores and object effects. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.
+Enable sound to hear footsteps, speech, snores and object effects. Soft mouse clicks accompany typing and stop when work pauses. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.
 
-Follow the center aisle to the kitchen. Try the fridge, coffee machine or sink. Past the fruit bowl, click the arcade in the break room to invite an idle agent. The kitchen upgrade controls both rooms. For keyboard access use **Settings → Explore office items**.
+Follow the center aisle to the kitchen. Try the fridge, coffee machine or sink. Click either couch or the arcade in the break room to invite an idle agent. The kitchen upgrade controls both rooms. For keyboard access use **Settings → Explore office items**.
 
 Click the gym mat behind reception to invite an idle agent for two sets of five presses. An adapter can also request workouts, snacks or drinks. A busy station may decline.
 

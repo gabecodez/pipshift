@@ -73,3 +73,15 @@ export function toast(worker, t) {
   head.rotation.y = 0.31 * Math.sin(t * 2);
   return sip;
 }
+
+// One hands-up cheer in time with the group voice, then settle.
+export function happyPose(worker, age) {
+  const lift = Math.min(1, age / 0.2, (1.74 - age) / 0.35);
+  const bounce = Math.sin(age * 9) * lift;
+  worker.head.rotation.x = -0.18 * lift;
+  worker.head.rotation.y = 0;
+  worker.body.position.y += 0.13 * lift + 0.07 * bounce;
+  worker.mouth.scale.y = 1 + 1.3 * lift;
+  worker.hands.forEach((hand,i) =>
+    hand.position.set((i ? 1 : -1) * (0.63 + lift * 0.42), 1.42 + 1.17 * lift + 0.1 * bounce, 0.45));
+}

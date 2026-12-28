@@ -19,7 +19,7 @@ function mountPreview(target, control, mode, label) {
       frame.tabIndex = -1;
       frame.setAttribute("aria-hidden", "true");
       frame.inert = true;
-      frame.src = "office.html?preview" + mode;
+      frame.src = "office/?preview" + mode;
       host.prepend(frame);
     }
     frame?.contentWindow.postMessage(
@@ -84,7 +84,7 @@ function changeOutfit(delta) {
   sprite.alt = description;
   setOutfit({ outfit: key });
   document.querySelector("#look").textContent = label;
-  document.querySelector(".dress").href = "office.html#wardrobe-" + key;
+  document.querySelector(".dress").href = "office/#wardrobe-" + key;
 }
 steps.forEach((step, index) => {
   step.hidden = false;

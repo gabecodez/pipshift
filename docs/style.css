@@ -1947,22 +1947,14 @@ dialog.choose-agent[open] {
   .choose-agent h2 {margin-right:34px;}
 }
 
-/* Compass and pan controls live above the existing office toolbar. */
-#camera[aria-expanded=true], #camera-pad [aria-pressed=true] {background:#9ce0cc}
-#camera-pad {
-  position:absolute; right:-2px; bottom:calc(100% + 12px);
-  background:var(--paper); border:var(--edge); box-shadow:var(--raise);
-  padding:9px; font-size:16px; max-height:70vh; overflow:auto;
+/* Keep the two turn arrows within reach during a cinematic pass. */
+#cinema[aria-pressed=true] { background:#9ce0cc }
+body.cinematic :is(header, nav, #activity) { visibility:hidden }
+body.cinematic aside > button:not(#turnLeft,#turnRight,#cinema) { display:none }
+body.cinematic aside #turnLeft::before { display:none }
+body.cinematic aside { bottom:calc(20px + env(safe-area-inset-bottom)) }
+@media (max-width:1380px) and (min-width:1191px) {aside {bottom:100px}}
+@media (max-width:399px) {
+  aside > button, #fit {width:calc((100vw - 44px) / 9);height:36px}
+  aside svg {width:22px}
 }
-#camera-pad button {width:100%; height:39px; font:inherit; touch-action:manipulation}
-#camera-pad button::before {display:none}
-#camera-pad button:hover {background:#ddd3ff}
-.camera-modes {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
-.camera-modes button {border:2px solid var(--ink)}
-.directions {display:grid;grid-template-columns:repeat(3,44px);gap:4px}
-.directions button {background:#ede7ff}
-.directions::before {content:"";grid-area:2 / 2;place-self:center;width:10px;height:10px;background:#f58f85;box-shadow:0 0 0 3px var(--ink);transform:rotate(45deg)}
-#camera-pad small {display:block;max-width:140px;text-align:center;margin:7px auto 0;font-size:13px}
-@media (pointer:coarse) {#camera-pad small{display:none}}
-@media (max-width:360px) {aside>button,#fit {width:33px}}
-@media (min-width:1191px) and (max-width:1280px) {aside{right:10px}}

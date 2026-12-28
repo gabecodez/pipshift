@@ -317,14 +317,14 @@
 npm run build
 npm start
 </code></pre>
-<p>Open <a href="http://127.0.0.1:8080/office.html?demo">the local demo</a>. Watch a thinking worker, then a typing one. Try Reduce motion. Stop the local server with Ctrl+C.</p>
+<p>Open <a href="http://127.0.0.1:8080/office/?demo">the local demo</a>. Watch a thinking worker, then a typing one. Try Reduce motion. Stop the local server with Ctrl+C.</p>
 <h3 id="3-test-the-result">3. Test the result</h3>
 <pre><code class="language-sh">node --test test_activity.mjs
 npm run check
 </code></pre>
 <p>The first command tests decisions about activity. The second runs the wider Python and JavaScript suites and checks the generated files. Neither test can judge how cute the animation looks. That is why the visual check matters.</p>
 <blockquote>
-<p>Next exercise. Trace a single completed task through <code>src/lifecycle.mjs</code>. Explain why a repeated poll does not restart the applause.</p>
+<p>Next exercise. Trace a single completed task through <code>src/lifecycle.mjs</code>. Explain why a repeated poll does not restart the cheer.</p>
 </blockquote>
 
       <a href="#top">Back to top ↑</a>
@@ -334,7 +334,7 @@ npm run check
       <div>
         <div>
           <strong>Pipshift</strong>
-          <a href="office.html">Web demo</a>
+          <a href="office/">Web demo</a>
           <a href="./#setup">Desktop downloads</a>
           <a href="./#web">Terminal setup</a>
         </div>

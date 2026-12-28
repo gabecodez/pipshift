@@ -1,3 +1,15 @@
+import arcade from "./fx/arcade.wav";
+import clock from "./fx/clock.wav";
+import cooler from "./fx/cooler.wav";
+import espresso from "./fx/espresso.wav";
+import fridge from "./fx/fridge.wav";
+import fruit from "./fx/fruit.wav";
+import meeting from "./fx/meeting.wav";
+import paper from "./fx/paper.wav";
+import pet from "./fx/pet.wav";
+import screen from "./fx/screen.wav";
+import sink from "./fx/sink.wav";
+import weights from "./fx/weights.wav";
 import drink from "./fx/drink.wav";
 import complete from "./fx/complete.wav";
 import applause from "./fx/applause.wav";
@@ -12,6 +24,7 @@ import snore from "./fx/snore.wav";
 // Audio is embedded at build time. Credits and edits are in fx/README.md.
 // Pool by activity so a roomful of typists never starts dozens of loops.
 const clips = {
+  arcade, clock, cooler, espresso, fridge, fruit, meeting, paper, pet, screen, sink, weights,
   drink,
   complete,
   applause,
@@ -24,6 +37,8 @@ const clips = {
   babble,
 };
 const levels = {
+  arcade: 0.088, clock: 0.07, cooler: 0.13, espresso: 0.084, fridge: 0.1,
+  fruit: 0.08, meeting: 0.06, paper: 0.06, pet: 0.085, screen: 0.06, sink: 0.104, weights: 0.12,
   drink: 0.185,
   complete: 0.25,
   applause: 0.52,
@@ -33,7 +48,7 @@ const levels = {
   reply: 0.046,
   keys: 0.019,
   bite: 0.16,
-  snore: 0.1,
+  snore: 0.078,
   door: 0.1,
   bell: 0.16,
 };
@@ -158,9 +173,11 @@ function loop(key, rate) {
 }
 export const typing = loop("keys", () => 2 ** (-2 / 12));
 export const talking = loop("babble", () => 0.94 + Math.random() * 0.16);
+export const babyTalking = loop("babble", () => 1.49 + Math.random() * 0.15);
 function stopLoops() {
   typing(false);
   talking(false);
+  babyTalking(false);
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopLoops();

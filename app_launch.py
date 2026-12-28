@@ -7,6 +7,8 @@ import tempfile
 from pathlib import Path
 from threading import Thread
 
+from model_choices import catalog, valid_model
+
 
 def orca(exe, args, env, timeout):
     result = subprocess.run([exe, "agent", *args, "--environment", "local", "--json"],
@@ -27,8 +29,11 @@ def handoff(profile, command, data, env):
     name = data["harness"]
     prompt = data.get("prompt", "")
     if (not isinstance(prompt, str) or len(prompt) > 4000 or "\x00" in prompt
-            or not data.keys() <= {"harness", "provider", "prompt"}):
+            or not data.keys() <= {"harness", "provider", "prompt", "model"}):
         return 400, {"error": "Invalid application request."}
+    model = data.get("model", "")
+    if model != "" and (name != "Orca" or not valid_model(model)):
+        return 400, {"error": "Choose a valid Orca model ID."}
     try:
         if name == "Orca":
             rows = orca(exe, ["installed"], env, 5)["agents"]
@@ -38,7 +43,12 @@ def handoff(profile, command, data, env):
             provider = data.get("provider")
             if not isinstance(provider, str) or provider not in providers:
                 return 400, {"error": "Select an installed Orca provider."}
+            if command == "models":
+                result = orca(exe, ["models", "--agent", provider, "--worktree", "active"], env, 16)
+                return 200, {"models": catalog(row["id"] for row in result["models"])}
             args = ["launch", "--agent", provider, "--worktree", "active", "--focus"]
+            if model:
+                args.extend(["--model", model])
             if prompt:
                 if Path(exe).suffix.lower() in (".cmd", ".bat"):
                     return 400, {"error": "Leave the prompt blank and enter it in Orca."}

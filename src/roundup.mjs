@@ -1,13 +1,13 @@
-import { inProgress } from "./activity.mjs";
 import { playPath, roundupPath } from "./navigation.mjs";
+import { reviewPlans } from "./review.mjs";
 
 // All times are office seconds. Keep the routine on the manager's motion
 // actor so a poll can replace the entire roster without restarting play.
 function available(a, actor, busy) {
   return (
     actor?.visible &&
-    inProgress(a) &&
-    !(a.parentId != null && (a.state === "working" || actor.perch)) &&
+    a.state === "idle" &&
+    !actor.perch &&
     !busy.has(a.id) &&
     !a.question &&
     !a.meeting &&
@@ -89,6 +89,12 @@ export function runRoundups(
     const crew = crews.get(lead.id);
     if (reduce || !crew) {
       delete parent.play;
+      delete parent.reports;
+      delete parent.review;
+      continue;
+    }
+    if (reviewPlans(lead, crew, motion, busy, t, plans)) {
+      delete parent.play;
       continue;
     }
     const clock = (parent.play ??= {
@@ -125,6 +131,12 @@ export function runRoundups(
     const trip = clock.trip;
     if (!trip) continue;
     const age = t - trip.started;
+    // In a connected office idle minis return on their own. Only a fresh
+    // hand-in brings the manager out. The homepage scripts a sample review.
+    if (!preview && age >= trip.fetchAfter) {
+      clock.trip = null;
+      continue;
+    }
     trip.kids = trip.kids.filter(({ id, actor, bay, slot }) => {
       const current = slots.get(id);
       return (

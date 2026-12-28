@@ -71,3 +71,4 @@ body { font: 18px/1.47 Round,sans-serif; }
 .toc a.chapter span { font:23px var(--pix); }
 .toc .guide-id { display:inline-block; padding:5px 12px; background: var(--accent); font:19px var(--pix); margin-bottom:20px; }
 .toc.tight a.chapter { padding-block:9px; }
+.toc.dense a.chapter { padding-block:6px; }

@@ -16,7 +16,7 @@ export function canDance(a) {
     !a.meeting &&
     a.talkingTo == null &&
     !a.dispute &&
-    ["active", "working", "thinking", "done"].includes(a.state)
+    a.state === "idle"
   );
 }
 

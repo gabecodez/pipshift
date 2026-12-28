@@ -1,6 +1,8 @@
 from http.server import ThreadingHTTPServer
 from http.client import HTTPConnection
 import json
+import tempfile
+from pathlib import Path
 from threading import Lock, Thread
 from unittest import TestCase, mock
 
@@ -14,7 +16,53 @@ class StudioTest(TestCase):
         self.studio = runner.Studio(Lock())
         self.studio.tools = {"Pi": Launch("chat", ("/bin/pi",)), "OpenCode": Launch("chat", ("/bin/opencode",))}
         self.data = {"harness": "Pi", "prompt": "Hello"}
-        self.addCleanup(lambda: [s["folder"].cleanup() for s in self.studio.sessions.values()])
+        self.addCleanup(lambda: [s["folder"].cleanup() for s in self.studio.sessions.values() if s.get("folder")])
+
+    @mock.patch("runner.Thread")
+    def test_build_desk_creates_a_persistent_folder_and_keeps_permissions(self, thread):
+        with tempfile.TemporaryDirectory() as root, mock.patch("runner.Path.home", return_value=Path(root)):
+            data = dict(harness="OpenCode", project="Recipe Site", build=True, prompt="Make it", model="local/test")
+            uid = self.studio.action("create", data)[1]["id"]
+            session = self.studio.sessions[uid]
+            folder = Path(session["directory"])
+            self.assertEqual(folder.parent, Path(root, "Pipshift Projects"))
+            page = folder / "index.html"
+            page.write_text("Recipes")
+            reading = dict(id=uid, state="working", compacting=True, terminal={"output":"one"})
+            child = dict(id="mini", state="active", parentId=uid, harness="OpenCode", name="Helper")
+            manager, mini = bridge.seat_local(self.studio.merge([reading, child], True), [])
+            self.assertTrue(manager["compacting"])
+            self.assertEqual(manager["terminal"]["output"], "one")
+            self.assertEqual(manager["projectFolder"], str(folder))
+            self.assertEqual(mini["name"], "Baby OpenCode")
+            self.assertEqual([], bridge.seat_local(self.studio.merge([reading, child], False), []))
+            with mock.patch("runner.run_text") as run:
+                run.return_value = json.dumps(dict(type="text", sessionID=session["sid"], part={"text":"Done"}))
+                for prompt in ("Make it", "Update it"):
+                    if prompt == "Update it":
+                        self.assertEqual(202, self.studio.action("prompt", dict(id=uid, prompt=prompt))[0])
+                    self.studio.turn(*thread.call_args.kwargs["args"])
+                    args, cwd, message, env = run.call_args.args
+                    self.assertEqual(cwd, str(folder))
+                    self.assertEqual(args[-4:], ["--agent","build","--model","local/test"])
+                    self.assertNotIn("--auto", args)
+                    rules = json.loads(env["OPENCODE_CONFIG_CONTENT"])["permission"]
+                    self.assertEqual(rules["*"], "deny")
+                    self.assertEqual(rules["edit"]["*"], "allow")
+                    self.assertEqual(rules["task"], {"general":"allow", "explore":"allow"})
+                    self.assertEqual(run.call_args.kwargs["timeout"], 900)
+            self.assertEqual(200, self.studio.action("dismiss", dict(id=uid))[0])
+            self.assertEqual(page.read_text(), "Recipes")
+
+    @mock.patch("runner.Thread")
+    def test_build_is_explicit_and_only_for_native_opencode(self, thread):
+        self.assertEqual(400, self.studio.action("create", dict(self.data, build=True))[0])
+        data = dict(self.data, harness="OpenCode")
+        self.assertEqual(400, self.studio.action("create", dict(data, build="true"))[0])
+        uid = self.studio.action("create", data)[1]["id"]
+        self.assertEqual(400, self.studio.action("prompt", dict(id=uid, prompt="edit", build=True))[0])
+        self.assertNotIn("projectFolder", self.studio.sessions[uid]["agent"])
+        self.assertEqual(json.loads(runner.opencode_config(False)), {"permission":{"*":"deny"}})
 
     @mock.patch("runner.Thread")
     def test_pin_is_one_turn_only_and_does_not_truncate_chat(self, thread):
@@ -130,7 +178,7 @@ class StudioTest(TestCase):
                     return res.status
                 self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
                 self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
-                for path in ("/terminal", "/files", "/providers", "/handoff"):
+                for path in ("/terminal", "/files", "/providers", "/models", "/handoff"):
                     self.assertEqual(403, post("https://gabecodez.github.io", path))
                 self.assertEqual(404, post(bridge.LOCAL, "/terminal"))
                 self.assertEqual(200, post(bridge.LOCAL))

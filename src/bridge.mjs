@@ -39,7 +39,7 @@ function validAgent(a) {
   )
     return false;
   if (
-    ![a.output, a.summary, a.question, a.project, a.projectId].every(
+    ![a.output, a.summary, a.question, a.project, a.projectId, a.model, a.toolEvent, a.projectFolder].every(
       optionalText,
     )
   )
@@ -63,6 +63,8 @@ function validAgent(a) {
   )
     return false;
   if (!optionalText(a.failure)) return false;
+  if (a.compacting != null && typeof a.compacting !== "boolean") return false;
+  if (a.toolWaitUntil != null && !Number.isSafeInteger(a.toolWaitUntil)) return false;
   if (a.terminal != null && !validTerminal(a.terminal)) return false;
   // Chat bubbles read conversation even when the inbox is currently disabled.
   if (
@@ -95,6 +97,13 @@ export function parseOffice(json) {
   }
   // Manager indices stay stable across project moves. Parents can arrive after their children
   // on the wire, but every mini must point directly to a manager.
+  // A stale break from an adapter must never mask fresh work.
+  for (const [i, agent] of managers.entries()) {
+    if (agent.outing && agent.state !== "idle") {
+      const { outing, ...backAtDesk } = agent;
+      managers[i] = backAtDesk;
+    }
+  }
   const parents = new Map(managers.map((a) => [a.id, a]));
   if (minis.some((a) => !parents.has(a.parentId))) throw invalid();
   const children = minis.map((a) => {
@@ -140,7 +149,9 @@ export async function api(link, path, data) {
       "Content-Type": "application/json",
     },
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(path === "handoff" ? 40000 : 7000),
+    signal: AbortSignal.timeout(
+      path === "handoff" ? 40000 : path === "models" ? 25000 : 7000,
+    ),
   });
   if (!res.ok && link.local && data && path !== "reply") {
     const info = await res.json().catch(() => ({}));

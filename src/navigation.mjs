@@ -137,6 +137,17 @@ export function kitchenPath(home, snack) {
   if (!snack) path.push(point(kitchenX + 0.92, z));
   return path;
 }
+// Pass in front of the island and stools before turning up to the cabinet.
+export const arcadeX = 13.65, arcadeZ = -13.1;
+export function loungePath(home) {
+  return [
+    ...kitchenPath(home, true),
+    point(3.5, kitchenZ + 0.31),
+    point(3.5, -10.86),
+    point(arcadeX, -10.86),
+    point(arcadeX, arcadeZ),
+  ];
+}
 export function visitPath(home, host) {
   return [...cross(home, rowOf(host), host.x), point(host.x, host.z + 2.18)];
 }
@@ -339,6 +350,18 @@ export class OfficeTraffic {
       a.position.copy(visit ? visit.path.at(-1) : home);
       traffic.park(a, a.position, a.scale);
       return;
+    }
+    // A timed break reserves the whole route. If the tool finishes early,
+    // retrace only the portion already walked, starting at the current point.
+    if (a.leg === "visit" && a.visit?.key === "break" &&
+        visit?.key !== "break") {
+      const claim = traffic.claims.get(a);
+      const reached = a.visit.path.length - claim.path.length;
+      const back = [a.position, ...a.visit.path.slice(0, reached + 1).reverse()];
+      if (traffic.canStart(a, back, a.scale)) {
+        claim.path = back;
+        a.leg = "return";
+      }
     }
     if (!a.leg) {
       let path, leg;

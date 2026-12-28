@@ -56,10 +56,13 @@ test("office parties recur and give way to questions, meetings and reduced motio
     assert.equal(partyAge(t, false, false), null);
   assert.equal(partyAge(92, false, true), null);
   assert.equal(partyAge(36, true, false), 1);
-  const a = { state: "active" };
+  const a = { state: "idle" };
   assert(canDance(a));
   for (const change of [
-    { state: "idle" },
+    { state: "active" },
+    { state: "working" },
+    { state: "thinking" },
+    { state: "done" },
     { meeting: "review" },
     { question: "Help?" },
     { outing: {} },

@@ -144,7 +144,9 @@ export function agentConsole({
     );
     append(
       "small",
-      "Opens a separate shell with your user permissions. This desk’s temporary folder is deleted when the desk closes.",
+      a.projectFolder
+        ? "Opens a shell in your saved project folder with your user permissions."
+        : "Opens a separate shell with your user permissions. This desk’s temporary folder is deleted when the desk closes.",
     );
   }
   input.focus({ preventScroll: true });

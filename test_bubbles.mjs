@@ -41,8 +41,8 @@ test("new summaries and speech are distinct from each other and from status", ()
     { state: "thinking", task: "Private task" },
     1,
   );
-  assert.equal(silent.text, "...");
-  assert.ok(showMessage(silent, 999, false));
+  assert(!silent.text);
+  assert(!showMessage(silent, 1, false));
   assert.ok(!showMessage(silent, 9, true));
   assert.equal(
     showMessage(updateMessage(reply, { state: "idle" }, 3), 3, false),

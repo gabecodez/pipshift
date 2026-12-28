@@ -29,9 +29,10 @@ function setup() {
   };
   const voice = new Voice(browser),
     events = [];
-  const open = (submit) =>
+  const open = (submit, mini = false) =>
     voice.start({
       submit,
+      mini,
       active: () => true,
       status: (state, text) => events.push([state, text]),
       finish: (msg) => events.push(["End", msg]),
@@ -51,6 +52,16 @@ test("dictation creates a draft and ignores interim results", async () => {
   assert.deepEqual(events.at(-1), ["Draft", "complete"]);
   assert.equal(browser.utterance, undefined);
   voice.stop();
+});
+test("mini replies have a higher pitch without changing the next adult voice", async () => {
+  const { voice, browser, open, say } = setup();
+  for (const mini of [true, false]) {
+    open(async () => "Hi", mini);
+    say("hello");
+    await browser.mic.onend();
+    assert.equal(browser.utterance.pitch, mini ? 1.45 : 1);
+    voice.stop();
+  }
 });
 test("voice waits for the answer, speaks it and cancels playback on stop", async () => {
   const { voice, browser, open, say } = setup();

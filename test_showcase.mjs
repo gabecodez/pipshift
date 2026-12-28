@@ -15,6 +15,7 @@ test("the preview loops, with silent breaks and both chats and meetings", () => 
     for (const a of cast) {
       if (a.outing) {
         assert(!a.output && !a.question && !a.summary && !a.meeting);
+        assert.equal(a.state, "idle");
         trips.add(a.outing.id);
         events.add(a.outing.kind);
       }

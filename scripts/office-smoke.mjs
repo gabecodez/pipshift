@@ -306,6 +306,7 @@ try {
     await shot("phone-walls");
     await page.setViewportSize({ width: 1330, height: 840 });
     await addRooms();
+    team[0].state = "idle";
     team[0].outing = { kind: "gym", id: "set-1" };
     team[1].state = "thinking";
     await page.waitForFunction(() =>
@@ -316,6 +317,7 @@ try {
     await page.waitForTimeout(500);
     await shot("gym-break");
     delete team[0].outing;
+    team[0].state = "working";
     team[1].state = "working";
     await page.click("#agents");
     assert.deepEqual(

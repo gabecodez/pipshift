@@ -93,7 +93,7 @@ Pipshift groups local desks by reported working directory, Git checkout or works
 
 When Orca identifies a Codex provider, one **Codex · Orca** desk follows the journal across thread changes. Independent Codex sessions keep their own desks.
 
-A robot with a question raises one hand. Between events, active robots rest their hands and glance around. Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use **Settings → Reduce motion** for still poses.
+A robot with a question raises one hand. Between events, active robots rest their hands and glance around. Thinking robots tap their chins when they have a public summary. Tool calls and thinking without a shared summary show typing at the monitor. Use **Settings → Reduce motion** for still poses.
 
 ## Read the room
 
@@ -103,7 +103,7 @@ Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. 
 
 ### Inspect a result
 
-Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and applause from coworkers and reception.
+Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and applause from idle coworkers and reception.
 
 Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, sleep or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
 
@@ -113,7 +113,7 @@ Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume
 
 Click a computer or choose **Files** in the agent panel. Read the task, recent output and any terminal lines. The desk stays linked while the worker is away.
 
-- **Local managed desk.** Choose a file to read up to 32 KiB of text. Use **Refresh files** after a change. Save anything important before closing the desk. Its temporary directory is removed.
+- **Local managed desk.** Choose a file to read up to 32 KiB of text. Use **Refresh files** after a change. Build project files stay in the displayed folder. Copy important files out of other desks before closing them.
 - **Detected session.** The monitor shows what the harness reported. The viewer has no access to the project directory.
 - **Connected adapter.** The adapter decides which files and previews to share.
 
@@ -133,14 +133,26 @@ Install and sign in to a [supported CLI](guide.html#launch-profiles). **Create**
 
 ### A first conversation
 
-1. Select **+ Create**, choose the harness and enter a short request such as “Suggest three names for a release branch.”
+1. Select **+ Create**, choose the harness and model, then enter a short request such as “Suggest three names for a release branch.”
 2. Review the options, then select **Start harness**. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.
 3. Select the new desk. Ask “Which one is easiest to scan in a log?” in **Follow-up prompt**. Inspect the answer in the same conversation.
 4. Save any output you need. Select **Close desk** when finished.
 
+**Harness default** uses the tool’s settings. A model choice stays with this desk for follow-ups. Check **Details** to see your selection. Use **Enter model ID…** where offered. For ACP, **Load models** opens a temporary session without sending a prompt. Orca lists models per provider.
+
+## Build a project with OpenCode
+
+Choose **Create → OpenCode → Build project**. Pick a tool-capable model. Set an optional room name and enter your task. Try “Build a recipe website and ask a General helper to make the recipe cards.” Review the permission description and click **Start project**. For a chat-only OpenCode desk, **Details → Reuse task in Build project** copies the task into a new form for review.
+
+OpenCode can read, search and edit files and delegate to General and Explore. Pipshift requests that shell commands and external folders stay disabled. Your installed harness enforces these permissions. Only use trusted local configurations. Provider fees may apply to helpers too.
+
+Open **Files** for the exact location. Each project starts in a unique directory under `~/Pipshift Projects` and keeps that directory between messages. Closing the desk ends the conversation but preserves the folder. A room name groups desks visually. It never grants access to an existing repository.
+
+**Office options** holds the team snapshot, personalization and bulletin board controls. **Activity** on the left opens a scrollable stack of up to 80 recent updates. Scroll away from the top to keep your place when another note arrives. Close with Escape or ×.
+
 ### What the local chat can do
 
-Native and ACP chats keep a session. Headless CLI chats pass recent messages to a new process each turn. Tools can use their own permissions. Check them before sending prompts. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.
+Native and ACP chats keep a session. Headless CLI chats pass recent messages to a new process each turn. Tools can use their own permissions. Check them before sending prompts. Pipshift allows 24 created desks and four running prompts at once. Build turns time out after 15 minutes. Chat turns time out after three. The office keeps up to eight completed turns, with up to 16,000 characters per answer.
 
 > **Open in another app** starts an Orca agent in the active workspace or opens a task file in Windsurf for you to send to Cascade. Continue working in that app.
 
@@ -169,11 +181,13 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. A mini that slips hops right back up if it is still working. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
 
+When a mini hands in work, its manager can call it back to present a paper report. The review animation is a visual cue. It sends no messages or approvals.
+
 {{hierarchy}}
 
 ### Follow a handoff
 
-A marked context compaction keeps the same seat and previous activity. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.
+A marked context compaction keeps the assigned desk. A manager can take a break at the arcade during the handoff and returns as soon as work resumes. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.
 
 ### Understand a meeting
 
@@ -211,13 +225,13 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 ### Take a break
 
-The glass door fades in at the front wall and reception waves as agents pass. A departing manager can pause for a drink after a completed task. Brief desk parties add dancing and confetti. These animations leave the real job running.
+Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. A timed tool wait permits a break after typing if the whole trip fits. An early result calls the worker back.
 
-The speaker button enables typing, footsteps, babble, roundup calls and replies, snacks, three sips at the cooler, snores, door sounds and celebrations. Zoom toward a worker to hear them more clearly. Panning away quiets distant desks. This is separate from microphone access and spoken replies.
+Enable sound to hear footsteps, speech, snores and object effects. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.
 
-Take the center aisle through the back hallway to the kitchen. Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
+Follow the center aisle to the kitchen. Try the fridge, coffee machine or sink. Past the fruit bowl, click the arcade in the break room to invite an idle agent. The kitchen upgrade controls both rooms. For keyboard access use **Settings → Explore office items**.
 
-Follow the first aisle behind reception past the conference room to the gym. Agents do two sets of five presses in 16 seconds on the mat. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+Click the gym mat behind reception to invite an idle agent for two sets of five presses. An adapter can also request workouts, snacks or drinks. A busy station may decline.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 
@@ -264,7 +278,7 @@ A desk is a view of a session. Before shutting down, copy any final result you n
 | Browser tab | Current connection, activity and held results | Return to demo or reload. |
 | Browser or desktop storage | Room selection and saved looks keyed by agent identity | Reset individual choices or clear local site data. |
 | Local bridge memory | Updates, recent answers, inboxes and notes | Stop the bridge that owns the session. |
-| Created desk | Temporary working directory and chat history | Close the desk. |
+| Created desk | Working directory and chat | Close the desk. Remove saved Build folders manually. |
 | External provider | Provider-specific history or logs | Use the provider’s controls. |
 
 ### Sharing an office safely

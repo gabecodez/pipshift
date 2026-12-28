@@ -83,6 +83,12 @@ class Readers(unittest.TestCase):
         (self.root / "20" / "exe").unlink()
         self.assertEqual(rows, list(discovery.processes(self.root, self.now)))
 
+    def test_only_explicit_delays_have_break_deadlines(self):
+        self.assertEqual(discovery.known_wait("sleep 40", 1000), 41000)
+        self.assertEqual(discovery.known_wait(["bash", "-lc", "sleep 1m"], 1000), 61000)
+        for command in ("timeout 50 npm test", "echo 'sleep 30'", "sleep 5 && do_stuff", "npm test", ""):
+            self.assertIsNone(discovery.known_wait(command, 1000))
+
     def test_codex(self):
         self.write({"payload":{"originator":"codex-tui","id":"test","parent_thread_id":"parent"}},
                    {"type":"event_msg","payload":{"type":"agent_message","message":"visible"}},
@@ -162,6 +168,18 @@ class Readers(unittest.TestCase):
         self.assertEqual((mini["harness"], mini["parentId"]), ("Codex", hosted["id"]))
         self.assertEqual(cli["id"], discovery.local_id("Codex", "cli"))
         self.assertNotIn("_providerAliases", hosted)
+        with sqlite3.connect(self.file) as db:
+            db.execute("DELETE FROM journal_items WHERE item_id='r'")
+        self.assertEqual("thinking", next(discovery.orca(self.file, 8000))[1]["state"])
+        with sqlite3.connect(self.file) as db:
+            data = json.dumps({"observedAt":1000,"body":{"name":"shell","input":{"command":"sleep 90"}}})
+            db.execute("INSERT INTO journal_items VALUES('s',1,'x','running',0,'t',0,1,7,'tool-call',0,NULL,?,NULL)", (data,))
+        active = next(discovery.orca(self.file, 8000))[1]
+        self.assertEqual(active["state"], "working")
+        self.assertEqual(active["toolWaitUntil"], 91000)
+        with sqlite3.connect(self.file) as db:
+            db.execute("INSERT INTO journal_items VALUES('s',1,'z','running',0,'t',0,1,6,'tool-call',0,NULL,NULL,NULL)")
+        self.assertNotIn("toolWaitUntil", next(discovery.orca(self.file, 8000))[1])
 
     def test_hosted_codex_suppresses_only_its_process_placeholder(self):
         hosted = discovery.snapshot("Orca", "sid", self.now, "working", "")

@@ -95,5 +95,5 @@ export function rosterChanges(before, after) {
 }
 
 function activity(agent) {
-  return JSON.stringify({ ...agent, terminal: undefined });
+  return JSON.stringify({ ...agent, terminal: undefined, toolEvent: undefined });
 }

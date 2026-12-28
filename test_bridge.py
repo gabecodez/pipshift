@@ -6,6 +6,8 @@ class BridgeTest(unittest.TestCase):
     def setUp(self):
         bridge.agents.clear()
         bridge.answers.clear()
+        self.addCleanup(bridge.agents.clear)
+        self.addCleanup(bridge.answers.clear)
         previous = bridge.office
         self.addCleanup(setattr, bridge, "office", previous)
         bridge.office = bridge.Office()
@@ -14,6 +16,13 @@ class BridgeTest(unittest.TestCase):
 
     def update(self, **kwargs):
         return bridge.handle("POST", "/agents", {**self.agent, **kwargs})
+
+    def test_compaction_is_a_temporary_signal(self):
+        self.assertTrue(self.update(state="active", compacting=True)[1]["compacting"])
+        self.assertNotIn("compacting", self.update(state="working")[1])
+        for bad in (dict(state="done"), dict(question="wait"), dict(compacting="yes")):
+            with self.assertRaises(ValueError):
+                self.update(**{"state":"active", "compacting":True, **bad})
 
     def test_minis_pin_independently_and_notes_outlive_their_desk(self):
         self.update()
@@ -120,12 +129,24 @@ class BridgeTest(unittest.TestCase):
         bridge.handle("POST","/leave",{"id":"a"})
         self.assertFalse(bridge.agents)
 
+    def test_wait_requires_an_active_tool_and_does_not_restart_on_poll(self):
+        import time
+        until = int(time.time() * 1000) + 60000
+        for value in ("long", 0, True, until + 86400000):
+            with self.assertRaises(ValueError):
+                self.update(state="working", toolWaitUntil=value)
+        with self.assertRaises(ValueError):
+            self.update(state="idle", toolWaitUntil=until)
+        a, b = [self.update(state="working", toolWaitUntil=until)[1] for _ in range(2)]
+        self.assertEqual(a["toolEvent"], b["toolEvent"])
+        self.assertNotIn("toolWaitUntil", self.update(state="working")[1])
+
     def test_validation(self):
         with self.assertRaises(ValueError):
             self.update(progress=103)
 
     def test_environment_reports_shared_desk_and_amenities(self):
-        self.update(output="private")
+        self.update(output="private", state="idle")
         for uid in "bcde":
             self.update(id=uid)
         self.update(id="mini", parentId="e")

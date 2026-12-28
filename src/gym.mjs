@@ -1,5 +1,4 @@
 import { box, cyl, group, ink, paper, rose, gold, orb } from "./geometry.mjs";
-import { inProgress } from "./activity.mjs";
 import { gymX, gymZ } from "./navigation.mjs";
 
 function dumbbell(owner, color) {
@@ -150,7 +149,7 @@ export function workoutSchedule() {
       const i = (cursor + n) % agents.length,
         a = agents[i];
       if (
-        inProgress(a) &&
+        a.state === "idle" &&
         !a.outing &&
         !a.question &&
         !a.meeting &&

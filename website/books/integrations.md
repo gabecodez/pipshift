@@ -46,7 +46,7 @@ Expect two IDs, `lead` and `review`. The first worker faces its computer and the
 
 ## Publish a snapshot
 
-Send a JSON object to `POST /agents` with a bearer token and the content type `application/json`. A successful write returns HTTP 200 and the stored snapshot. The Python bridge replaces the previous task fields on each update.
+Send `application/json` to `POST /agents` with a bearer token. HTTP 200 returns the new snapshot. Each update replaces the previous task fields.
 
 ```json
 {
@@ -64,12 +64,14 @@ Send a JSON object to `POST /agents` with a bearer token and the content type `a
 | --- | --- |
 | `id` | Stable, nonblank string up to 128 characters. |
 | `name` and `task` | Nonblank strings up to 40 and 500 characters respectively. |
+| `compacting` | Optional. Set to `true` during an active context handoff. |
+| `toolWaitUntil` | Fixed Unix deadline in milliseconds while working. |
 | `state` | One of `active`, `thinking`, `working`, `idle` or `done`. A question derives the help state. |
 | `progress` | Required integer from 0 through 100. The CLI default is zero. |
 | `output` and `summary` | Optional public text up to 4,000 characters per field. |
 | `harness` | Optional avatar key. Keep the name field for display. |
 
-> Carry forward any field that should stay visible. Omitting a previous terminal excerpt clears it. The enabled inbox and its conversation have separate persistence rules.
+> Repeat any field that should stay visible. An enabled inbox and its messages persist separately.
 
 ## Wire an event source
 
@@ -124,7 +126,7 @@ The mini shares its manager’s cubicle. A missing manager, self-reference or mi
 
 ### Separate continuation from parentage
 
-For a context handoff, keep the same office ID. Pause publication while context is replaced. Resume with the last task and current activity. Avoid a synthetic finish or departure. Never forward a private handoff summary as a thought bubble.
+For a context handoff, keep the same office ID. Send `--state active --compacting` to allow one arcade break during replacement. Omit the flag when work resumes. Avoid a synthetic finish or departure. Never forward a private handoff summary as a thought bubble.
 
 > For supported discovery records, a predecessor link such as `continuedFromSessionId` can connect a replacement transcript within the same harness. A marked gap can last up to 30 seconds. Parent IDs describe simultaneous workers.
 
@@ -204,7 +206,7 @@ python3 bridge.py outfit links --outfit Hoodie --hat Beanie
 python3 bridge.py note links "All references checked."
 python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
-python3 bridge.py water review
+python3 bridge.py update lead --name Codex --task "Between tasks" --state idle
 python3 bridge.py gym lead
 ```
 
@@ -221,7 +223,7 @@ Send `POST /actions` with `id`, `action` and the action’s fields. This example
 | `outfit` or `desk` | Submit at least one valid option. Managers own desks. Minis can choose clothes. |
 | `note` | Plain text, 1–600 characters. The server records author and time. |
 | `meet` | Unique peers in `invite`. Choose a room key from the environment, hall or auto. Default 25 seconds, allowed 10–600. |
-| `gym`, `water`, `snack` or `return` | One break at a time. Gym visits reserve 30 seconds, snacks and water 12. Recall early with `return`. |
+| `gym`, `water`, `snack` or `return` | Idle agents only. Work cancels a break. Gym visits reserve 30 seconds, snacks and water 12. Recall early with `return`. |
 
 > Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.
 

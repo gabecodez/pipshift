@@ -144,10 +144,14 @@ class LauncherTest(TestCase):
         events = [{"type":"item.completed","item":{"type":name,"text":name}}
                   for name in ("reasoning","agent_message","command_execution")]
         profile = Launch("cli", ("codex","exec","--json","-"))
-        with mock.patch("runner.run_text", return_value="\n".join(map(json.dumps,events))) as run:
-            answer = runner.headless(profile, "Codex", self.root, "--flag")
+        with mock.patch("runner.subprocess.Popen") as run:
+            process = run.return_value.__enter__.return_value
+            process.stdout = [json.dumps(e).encode() for e in events]
+            process.wait.return_value = 0
+            answer = runner.headless(profile, "Codex", self.root, "--flag", "test-model")
             self.assertEqual("agent_message", answer)
-            self.assertEqual("--flag",run.call_args.args[2])
+            process.stdin.write.assert_called_once_with(b"--flag")
+            self.assertEqual(run.call_args.args[0][-3:], ["--model", "test-model", "-"])
             self.assertNotIn("--flag",run.call_args.args[0])
 
     def test_headless_uses_history_and_private_prompt_file(self):

@@ -83,6 +83,7 @@ def environment(rows, uid=None, upgrades=None):
         "styleOptions": {"look": LOOK} if occupant.get("parentId") else STYLE,
         "entrance": {"location": "front right", "door": "automatic"},
         "bulletinBoard": {"location": "reception corridor", "maxCharacters": NOTE_LIMIT},
+        "breakRoom": {"location": "beside the kitchen", "stations": ["sofa", "arcade"]},
         "kitchen": {"location": "through the back hallway", "stations": ["water", "snack"],
                     "busy": any((a.get("outing") or {}).get("kind") in ("snack","water") for a in rows)},
         "gym": {"location": "back right, along the first aisle", "stations": ["dumbbells"],
@@ -92,7 +93,7 @@ def environment(rows, uid=None, upgrades=None):
                             for key in rooms if room_enabled(upgrades, key)},
         "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
-    for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("gym", "gym")):
+    for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("kitchen", "breakRoom"), ("gym", "gym")):
         if not upgrades.get(key):
             del scene[room]
     return scene
@@ -185,7 +186,7 @@ class Office:
             # must not cancel their meetings as if they had walked out.
             if a is None and uid in hidden and now < activity["end"]:
                 continue
-            if (not a or now >= activity["end"] or a["state"] not in ("active", "working", "thinking")
+            if (not a or now >= activity["end"] or not available_for(activity["kind"], a)
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
@@ -272,7 +273,7 @@ class Office:
                 return 404, {"error": "Unknown invitee"}
             if (a.get("parentId") or a.get("question") or a.get("meeting") or a.get("talkingTo")
                     or member in occupied or member in self.activities
-                    or a["state"] not in ("active", "working", "thinking")):
+                    or not available_for(kind, a)):
                 return 409, {"error": "Unavailable agent", "id": member}
         # The bridge holds its lock through both the availability check and booking.
         venue = None
@@ -307,3 +308,9 @@ class Office:
         for member in [uid, *peers]:
             self.activities[member] = action
         return 200, {"id": action["id"], "action": kind, **({"venue": venue} if venue else {})}
+
+
+def available_for(kind, agent):
+    if kind == "meet":
+        return agent["state"] in ("active", "working", "thinking")
+    return agent["state"] == "idle"

@@ -1,12 +1,16 @@
 import { markPicker } from "./harness-icons.mjs";
 import harnesses from "./harnesses.json";
 import { api } from "./bridge.mjs";
+import { modelPicker } from "./model-picker.mjs";
 
 export const displayName = (name) => (name === "Grok" ? "Grok Build" : name);
 
-export function launchNote(mode) {
+export function launchNote(mode, name, build = false) {
+  if (build)
+    return "Can edit files in a new folder under ~/Pipshift Projects and delegate to General and Explore. Shell disabled. Files stay after closing.";
+  if (mode === "cli" && name === "Codex") return "Read-only Codex session. No project edits.";
   if (mode === "chat")
-    return "Chat only. Pipshift requests that the CLI disable tools.";
+    return "Chat only. File editing and subagents are disabled.";
   if (mode === "acp")
     return "ACP chat. Permission requests are declined. Tools already allowed by the harness can still run.";
   return "CLI chat. Follow-ups include recent messages. This tool can use its configured permissions.";
@@ -24,21 +28,46 @@ export function harnessPicker({
   link,
   append,
   setReady,
+  retry,
 }) {
   const providerLabel = append("label", "Orca provider", form);
   const provider = append("select", "", providerLabel);
   provider.name = "provider";
   providerLabel.hidden = true;
   select.parentElement.after(providerLabel);
+  const models = modelPicker(link, form, providerLabel, append);
+  const access = append("div", "", form);
+  access.className = "desk-access";
+  access.hidden = true;
+  access.setAttribute("role", "group");
+  access.setAttribute("aria-label", "OpenCode permissions");
+  select.parentElement.after(access);
+  const chat = append("button", "Chat only", access);
+  const build = append("button", "Build project", access);
+  chat.type = build.type = "button";
+  let building = false;
+  function choose(value) {
+    building = value && !access.hidden;
+    chat.setAttribute("aria-pressed", String(!building));
+    build.setAttribute("aria-pressed", String(building));
+    input.required = building;
+    input.placeholder = building
+      ? "What should the agent build? You can ask it to delegate parts."
+      : "Optional · Leave blank for a short hello";
+    submit.textContent = building ? "Start project" : "Start harness";
+    note.textContent = launchNote(mode || "chat", select.value, building) + " Provider fees may apply.";
+  }
+  chat.onclick = () => choose(false);
+  build.onclick = () => choose(true);
   let mode,
     revision = 0;
   const all = Object.keys(harnesses);
-  function fill({ tools, modes = {}, warning }) {
+  function fill({ tools, modes = {}, modelSources = {}, warning }) {
     if (!form.isConnected) return;
     const missing = all.filter((name) => !tools.includes(name));
     const groups = link
       ? [
-          ["Chat in Pipshift", tools.filter((name) => modes[name] !== "app")],
+          ["Run in Pipshift", tools.filter((name) => modes[name] !== "app")],
           [
             "Open in another app",
             tools.filter((name) => modes[name] === "app"),
@@ -80,7 +109,7 @@ export function harnessPicker({
       return;
     }
     select.disabled = false;
-    select.value = tools[0];
+    select.value = retry && tools.includes("OpenCode") ? "OpenCode" : tools[0];
     select.dispatchEvent(new Event("change"));
     select.onchange = async () => {
       const id = ++revision;
@@ -88,8 +117,13 @@ export function harnessPicker({
       mode = modes[name];
       const app = mode === "app";
       const orca = app && name === "Orca";
+      access.hidden = !link || name !== "OpenCode" || mode !== "chat";
+      building = input.required = false;
+      form.querySelector(".desk-options").hidden = app;
       providerLabel.hidden = !orca;
       provider.replaceChildren();
+      provider.onchange = null;
+      models.show(app ? null : modelSources[name], name);
       for (const choice of form.querySelectorAll(".context-choice"))
         choice.hidden = app;
       error.textContent = "";
@@ -100,18 +134,14 @@ export function harnessPicker({
         : app
           ? "Open in Windsurf ↗"
           : "Start harness";
-      input.placeholder = app
-        ? "Optional · Describe your task"
-        : "Optional · Leave blank for a short hello";
       if (!app) {
-        note.textContent =
-          launchNote(mode || "chat") +
-          " A blank prompt requests a greeting. Usage may cost money.";
+        choose(false);
         return;
       }
+      input.placeholder = "Optional · Describe your task";
       if (!orca) {
         note.textContent =
-          "Opens a temporary Task.txt in Windsurf. Send it to Cascade there. No prompt is submitted automatically.";
+          "Choose a model in Windsurf and send Task.txt to Cascade there. No prompt is submitted automatically.";
         return;
       }
       note.textContent =
@@ -126,12 +156,16 @@ export function harnessPicker({
           throw Error("No installed providers reported by Orca.");
         markPicker(provider);
         provider.disabled = false;
+        provider.onchange = () =>
+          models.show(modelSources[name], name, provider.value);
+        provider.onchange();
         setReady(true);
       } catch (err) {
         if (id === revision) error.textContent = err.message;
       }
     };
     select.onchange();
+    if (retry && !access.hidden) choose(true);
   }
   if (!link) fill({ tools: all });
   else
@@ -145,10 +179,12 @@ export function harnessPicker({
     get app() {
       return mode === "app";
     },
+    selection: () => ({ ...models.selection(), ...(building ? { build: true } : {}) }),
     open: () =>
       api(link, "handoff", {
         harness: select.value,
         prompt: input.value.trim(),
+        ...models.selection(),
         ...(providerLabel.hidden ? {} : { provider: provider.value }),
       }),
   };

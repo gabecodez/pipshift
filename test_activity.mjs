@@ -1,12 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deskPose, inProgress } from "./src/activity.mjs";
+import { deskPose, inProgress, noticeTools } from "./src/activity.mjs";
 import { updateMessage } from "./src/bubbles.mjs";
+
+test("only public summaries get the thinking pose and a cloud", () => {
+  for (const summary of ["", undefined, "   ", "Checking the tests"]) {
+    const a = { state: "thinking", summary, harness: "Codex" };
+    const show = !!summary?.trim();
+    assert.equal(deskPose(a), show ? "thinking" : "typing");
+    assert.equal(updateMessage(null, a, 1).type === "thinking", show);
+  }
+});
+
+test("a short tool call plays once across polls and yields to public updates", () => {
+  const prior = { id: 1, state: "active" };
+  const a = { ...prior, toolEvent: "one" };
+  noticeTools([], [a], 0);
+  assert.equal(deskPose(a, false, 0), "listening");
+  noticeTools([prior], [a], 1);
+  assert.equal(deskPose(a, false, 100), "typing");
+  const repeated = { ...a };
+  noticeTools([a], [repeated], 800);
+  assert.equal(deskPose(repeated, false, 1200), "listening");
+  const idle = { ...a, state: "idle", toolEvent: "two" };
+  noticeTools([repeated], [idle], 1201);
+  assert.equal(deskPose(idle, false, 1300), "neutral");
+});
 
 test("turns remain busy without showing keyboard activity", () => {
   for (const [state, pose] of [
     ["active", "listening"],
-    ["thinking", "thinking"],
+    ["thinking", "typing"],
     ["working", "typing"],
   ]) {
     const agent = { state, output: "Running tests", progress: 54 };
@@ -81,7 +105,7 @@ import {
 import { Group } from "three";
 
 test("workouts rotate eligible agents and never change their real task", () => {
-  const agents = ["working", "help", "idle", "done", "thinking"].map(
+  const agents = ["working", "help", "idle", "done", "thinking", "idle"].map(
     (state, id) => Object.freeze({ id, state }),
   );
   const schedule = workoutSchedule();
@@ -95,19 +119,19 @@ test("workouts rotate eligible agents and never change their real task", () => {
   );
   assert.equal(
     schedule(agents, 61, () => true),
-    0,
+    2,
   );
   assert.equal(
     schedule(agents, 90, () => true),
     -1,
   );
   assert.equal(
-    schedule(agents, 140, () => true),
-    4,
+    schedule(agents, 175, () => true),
+    5,
   );
   assert.equal(
-    schedule(agents, 141, () => true, true),
-    0,
+    schedule(agents, 176, () => true, true),
+    2,
   );
 });
 test("two sets of five presses with a breather on the mat", () => {

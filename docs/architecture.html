@@ -174,7 +174,7 @@
 </code></pre>
 <p>A helper’s <code>parentId</code> points to its manager. The client can label two helpers “Baby Pi” and still deliver a reply to the right one.</p>
 <h3 id="what-happens-during-compaction">What happens during compaction?</h3>
-<p>A harness may compress a long conversation or continue it under a new session ID. <code>continuity.py</code> recognizes explicit markers and predecessor links. This prevents a context handoff from triggering a false celebration or a walk through the door.</p>
+<p>A harness may compress a long conversation or continue it under a new session ID. <code>continuity.py</code> recognizes explicit markers and predecessor links. The bridge passes a compacting flag on the outgoing copy while retaining the previous seat in memory. The break controller can request a route to the arcade once per pause. Clearing the flag cancels the visit. There is no completion or door animation.</p>
 <p>Orca can also host Codex. The journal and the provider transcript may describe the same work. <code>discovery.py</code> merges known provider identities so the office can keep a single desk.</p>
 <blockquote>
 <p>If a duplicate appears, inspect the pairing of session IDs first. Hiding every worker with the same harness name would also hide independent sessions.</p>
@@ -285,7 +285,7 @@
 </tr>
 </tbody></table>
 <h3 id="what-files-can-the-page-read">What files can the page read?</h3>
-<p><code>inspection.py</code> lists supported text files from a locally managed desk’s temporary folder. An adapter can explicitly send a filename and text. A file mentioned in a message cannot grant access to your computer.</p>
+<p><code>inspection.py</code> lists supported text files from a locally managed desk’s working folder. OpenCode Build creates a persistent folder under <code>~/Pipshift Projects</code>. Other managed desks use temporary directories. An adapter can explicitly send a filename and text. A file mentioned in a message cannot grant access to your computer.</p>
 <p><strong>+ File</strong> uses the browser’s picker. It puts the selected text into your draft. Check it before sending. The configured provider may retain messages.</p>
 <blockquote>
 <p>An office check only tests the bridge. It cannot prove that a provider will accept the next prompt.</p>

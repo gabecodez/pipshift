@@ -14,12 +14,12 @@ import {
 import { runRoundups } from "./src/roundup.mjs";
 
 function office(counts) {
-  const managers = counts.map((_, id) => ({ id, state: "working" }));
+  const managers = counts.map((_, id) => ({ id, state: "idle" }));
   const minis = counts.flatMap((n, parentId) =>
     Array.from({ length: n }, (_, i) => ({
       id: parentId + "." + i,
       parentId,
-      state: "thinking",
+      state: "idle",
     })),
   );
   const rows = [...managers, ...minis];
@@ -143,9 +143,11 @@ test("crowded rows and overflow bays take turns without collisions", () => {
   o.checkHome();
 });
 
-test("sleep, questions, completed work, petting and reduced motion take priority", () => {
+test("work, questions, completed work, petting and reduced motion take priority", () => {
   for (const update of [
-    { state: "idle" },
+    { state: "working" },
+    { state: "thinking" },
+    { state: "active" },
     { state: "done" },
     { question: "Help?" },
     { talkingTo: 0 },
@@ -178,8 +180,9 @@ test("a meeting or a completion releases the route even in mid-waddle", () => {
     assert(a.position.equals(meetingPath(a.home).at(-1)));
     delete manager.meeting;
   }
-  o.minis[1].state = "idle";
-  o.run(10);
+  o.minis[1].state = "working";
+  // The completed sibling can hand in its report once the meeting ends.
+  o.run(17);
   o.checkHome();
 });
 
@@ -220,7 +223,49 @@ test("in a live office a mini crosses a row, looks around, then scurries home", 
     },
   });
   assert(visited >= 20);
-  assert(recalled);
+  assert(!recalled, "ordinary wandering should not summon the manager");
   o.checkHome();
   assert.equal(o.motion.traffic.claims.size, 5);
+});
+
+test("a new report recalls a wandering mini once and the manager reads it", () => {
+  const o = office([1]);
+  o.run(3, { preview: false });
+  o.minis[0].output = "I checked the tests.";
+  const cues = [];
+  let presented = false, read = false;
+  o.run(18, {
+    preview: false,
+    observe(plans) {
+      const lead = plans.get(0), mini = plans.get("0.0");
+      if (lead?.call) cues.push(lead.request.key);
+      if (mini?.reading >= 0 && mini.reading < 1.55) presented = true;
+      if (lead?.reading > 2.25) read = true;
+    },
+  });
+  assert.deepEqual(cues, ["review"]);
+  assert(presented && read);
+});
+
+test("skip restored output and give tools priority over queued hand-ins", () => {
+  const o = office([2]);
+  const [lead] = o.managers;
+  o.minis[0].output = "old";
+  const noReview = { preview: false, observe: (p) => assert(!p.get(0)?.request) };
+  o.run(1, noReview);
+  lead.state = "working";
+  o.minis[0].state = o.minis[1].state = "done";
+  o.run(3, noReview);
+  lead.state = "active";
+  const reports = new Set();
+  o.run(13, {preview: false, observe(plans) {
+    for (const [id, plan] of plans)
+      if (id !== 0 && plan.reading >= 0) reports.add(id);
+  }});
+  assert.deepEqual([...reports], ["0.0", "0.1"]);
+  o.minis[0].completionId = "new";
+  o.run(1.5, {preview: false});
+  lead.state = "thinking";
+  o.run(2, noReview);
+  o.checkHome();
 });

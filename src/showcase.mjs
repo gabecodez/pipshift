@@ -20,7 +20,7 @@ export function showcase(agents, seconds) {
     open.question = "Sunrise or starry sky?";
   }
   if (t >= 1 && t < 9) {
-    // Leave Orca free to fetch its wandering minis during the first chat.
+    orca.state = "idle";
     claude.talkingTo = pi.id;
     if (t >= 4 && t < 6) claude.output = "Ready to ship?";
     if (t >= 6) pi.output = "One last test!";
@@ -54,7 +54,14 @@ export function showcase(agents, seconds) {
       kind: Math.floor(seconds / 40) % 2 ? "water" : "gym",
       id: "visit-" + Math.floor(seconds / 40),
     };
-  if (t >= 37 && t < 40) orca.output = "It's live!";
+  if (open.outing) open.state = "idle";
+  for (const mini of agents.slice(4))
+    mini.state = orca.state === "idle" ? "idle" : "working";
+  if (t >= 36) orca.state = claude.state = pi.state = "idle";
+  if (t >= 37 && t < 40) {
+    orca.state = "active";
+    orca.output = "It's live!";
+  }
 }
 
 // The homepage renders these looks from Pi's wardrobe. They are only

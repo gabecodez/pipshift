@@ -86,7 +86,7 @@ A helper’s `parentId` points to its manager. The client can label two helpers 
 
 ### What happens during compaction?
 
-A harness may compress a long conversation or continue it under a new session ID. `continuity.py` recognizes explicit markers and predecessor links. This prevents a context handoff from triggering a false celebration or a walk through the door.
+A harness may compress a long conversation or continue it under a new session ID. `continuity.py` recognizes explicit markers and predecessor links. The bridge passes a compacting flag on the outgoing copy while retaining the previous seat in memory. The break controller can request a route to the arcade once per pause. Clearing the flag cancels the visit. There is no completion or door animation.
 
 Orca can also host Codex. The journal and the provider transcript may describe the same work. `discovery.py` merges known provider identities so the office can keep a single desk.
 
@@ -176,7 +176,7 @@ Click a monitor to open its work, then select **Health**. Start with the narrowe
 
 ### What files can the page read?
 
-`inspection.py` lists supported text files from a locally managed desk’s temporary folder. An adapter can explicitly send a filename and text. A file mentioned in a message cannot grant access to your computer.
+`inspection.py` lists supported text files from a locally managed desk’s working folder. OpenCode Build creates a persistent folder under `~/Pipshift Projects`. Other managed desks use temporary directories. An adapter can explicitly send a filename and text. A file mentioned in a message cannot grant access to your computer.
 
 **+ File** uses the browser’s picker. It puts the selected text into your draft. Check it before sending. The configured provider may retain messages.
 

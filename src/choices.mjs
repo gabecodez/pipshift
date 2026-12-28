@@ -100,11 +100,13 @@ export function demoMind(
       !a.outing &&
       !a.meeting &&
       a.talkingTo == null &&
-      (a.state === "thinking" || a.state === "working")
+      a.state === "idle"
     );
   }
   function finish(t) {
     for (const a of gathering.members) {
+      if (a.demoChat) delete a.output;
+      delete a.demoChat;
       delete a.meeting;
       delete a.venue;
       delete a.host;
@@ -116,7 +118,7 @@ export function demoMind(
   return function decide(t, gymVisitor) {
     exercising = gymVisitor;
     for (const a of workers)
-      if (a.outing && (!upgrades.kitchen || t >= a.outing.end || a.question))
+      if (a.outing && (a.state !== "idle" || !upgrades.kitchen || t >= a.outing.end || a.question))
         delete a.outing;
     if (gathering) {
       const { members, start } = gathering;
@@ -125,7 +127,7 @@ export function demoMind(
         (!upgrades.conference &&
           members.some((a) => a.venue && a.venue !== "hall")) ||
         age >= (members[0].meeting ? 22 : 11) ||
-        members.some((a) => a.question)
+        members.some((a) => a.question || a.state !== "idle")
       )
         finish(t);
       else {
@@ -228,6 +230,7 @@ export function demoMind(
           lastMeeting = t;
           plan.reviewAt = a.progress + 12;
         } else a.talkingTo = members[1].id;
+        for (const b of members) b.demoChat = true;
         plan.nextChat = t + 40 + random() * 25;
         log(
           review
@@ -240,8 +243,7 @@ export function demoMind(
         upgrades.kitchen &&
         exercising == null &&
         t >= plan.breakAt &&
-        t - lastBreak >= 15 &&
-        a.state === "working"
+        t - lastBreak >= 15
       ) {
         a.outing = {
           id: "break-" + t,

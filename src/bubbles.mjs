@@ -90,11 +90,11 @@ function taskMessage(previous, agent, now) {
       return { ...previous, ...snapshot };
     return dialogue(snapshot, question, "help", now, previous);
   }
-  if (agent.state === "idle") return snapshot;
+  if (agent.state === "idle" && !agent.demoChat) return snapshot;
 
   // A persistent cloud reveals only the harness-supplied public summary.
-  if (agent.state === "thinking") {
-    const text = summary || "...";
+  if (agent.state === "thinking" && summary) {
+    const text = summary;
     if (previous?.type === "thinking" && previous.text === text)
       return { ...previous, ...snapshot, until: Infinity };
     return {

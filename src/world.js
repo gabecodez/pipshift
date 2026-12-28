@@ -1,11 +1,12 @@
 import { partyAge, canDance, dance, toast } from "./social.mjs";
 import { proximity, sip, cupLift } from "./acoustics.mjs";
-import { effect, typing, talking as babble } from "./sounds.mjs";
+import { effect, typing, talking as babble, babyTalking } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
 import { buildEntrance } from "./entrance.mjs";
 import { settings } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule, workoutSeconds } from "./gym.mjs";
+import { buildLounge, contextTrip, playArcade } from "./lounge.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { climb, shareKeys, onDesk } from "./mini-keys.mjs";
@@ -27,6 +28,7 @@ import {
   chairX,
   chairZ,
   gymPath,
+  loungePath,
   kitchenPath,
   kitchenX,
   kitchenZ,
@@ -37,7 +39,9 @@ import {
   miniHome,
 } from "./navigation.mjs";
 import { interiors, savedDesign } from "./interiors.mjs";
-import { deskPose, inProgress } from "./activity.mjs";
+import { deskPose } from "./activity.mjs";
+import { typeCall, planBreak, stillWaiting } from "./tool-wait.mjs";
+import { readReport } from "./review.mjs";
 import { snore } from "./sleep.mjs";
 import palettes from "./harnesses.json";
 import { createRobot } from "./robot.mjs";
@@ -365,8 +369,6 @@ for (let col = -1; col < 12; col++)
 const pantry = wall(kitchenX + 4.4, kitchenZ - 5.68, 10.4, 0, kitchenRoom);
 windowPane(pantry, 2.84, 3.42);
 wall(kitchenX - 0.68, kitchenZ - 2.25, 7.2, Math.PI / 2, kitchenRoom);
-box(kitchen, finish.panel, 9.5, 0.46, -2.25, 0.19, 0.92, 7.2);
-box(kitchen, finish.sill, 9.5, 0.96, -2.25, 0.24, 0.1, 7.2);
 for (let j = 0; j < 4; j++) {
   const x = 0.54 + j * 1.08;
   box(kitchen, aqua, x, 0.64, -4.63, 1.05, 1.25, 1.36);
@@ -463,7 +465,7 @@ for (let j = 0; j < 7; j++)
     0.22,
   );
 const fruits = [];
-const nook = group(kitchen, 6.88, 0, -2.14);
+const nook = group(kitchen, 6.88, 0, -2.48);
 shadow(nook, 0, 0, 1.7);
 cyl(nook, finish.wood, 0, 0.67, 0, 0.21, 1.3);
 cyl(nook, finish.top, 0, 1.33, 0, 1.18, 0.2);
@@ -510,6 +512,7 @@ target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
+const animateLounge = buildLounge(kitchenRoom, finish, wall, target, movable);
 const gym = buildGym({
   room: gymRoom,
   scene,
@@ -517,6 +520,7 @@ const gym = buildGym({
   wall: (...args) => wall(...args, gymRoom),
   target,
 });
+let arcadeRequest = false, nextGame = 95;
 let workouts = workoutSchedule(),
   gymRequest = false;
 const started = new Map();
@@ -548,7 +552,8 @@ const animateAnnex = buildAnnex({
   waving: (time) => time < helloUntil || time < goodbyeUntil,
 });
 export function playItem(name) {
-  if (name === "Gym") gymRequest = true;
+  if (name === "Arcade" && !outing) arcadeRequest = true;
+  if (name === "Gym" && !outing) gymRequest = true;
   started.set(name, performance.now());
 }
 export const officeItems = [];
@@ -689,6 +694,7 @@ function animateItems(reduce) {
     return reduce ? 0.5 : Math.max(0.00001, age);
   }
   deliverNote(phase("Bulletin board", 1700), reduce);
+  phase("Arcade", 3200);
   const turn = phase("Clock", 1450);
   const spin = reduce ? 0 : turn * turn * (3 - 2 * turn);
   const time = new Date();
@@ -1410,8 +1416,7 @@ function applauseFor(a, t) {
     cheer &&
     cheer.id !== a.id &&
     t - cheer.started < 2.55 &&
-    a.state !== "idle" &&
-    a.state !== "done"
+    a.state === "idle" && !a.question && !a.outing
   );
 }
 
@@ -1491,6 +1496,8 @@ export function gymVisitor() {
   return outing?.gym ? outing.uid : undefined;
 }
 function breaks(agents, groups, t, bays, plans) {
+  for (const a of agents)
+    if (!a.compacting) delete movement.actors.get(a.id).tookBreak;
   if (outing) {
     const { i, id, uid, arrival } = outing;
     const a = agents[i];
@@ -1507,10 +1514,11 @@ function breaks(agents, groups, t, bays, plans) {
       a.question ||
       a.meeting ||
       a.talkingTo != null ||
+      a.output !== outing.output ||
+      a.summary !== outing.summary ||
       groups[i].length > 1 ||
-      (arrival != null && t >= arrival + (outing.gym ? workoutSeconds : 4)) ||
-      a.state === "idle" ||
-      a.state === "done"
+      (arrival != null && t >= arrival + (outing.gym ? workoutSeconds : outing.lounge ? 12 : 4)) ||
+      (outing.handoff ? !a.compacting : outing.call ? !stillWaiting(outing, a) : a.state !== "idle")
     )
       outing = null;
   }
@@ -1526,9 +1534,39 @@ function breaks(agents, groups, t, bays, plans) {
       groups[j].length === 1 &&
       !visits.has(j) &&
       !arrivals.has(a.id) &&
-      inProgress(a),
+      a.state === "idle",
   );
   const automatic = i < 0;
+  if (automatic && !preview) {
+    for (const [j, a] of agents.entries()) {
+      if ((!a.toolWaitUntil && !a.compacting) || a.question || a.meeting || a.dispute || a.talkingTo != null ||
+          plans.has(a.id) ||
+          groups[j].length > 1 || arrivals.has(a.id) || pats.has(a.id) || dialogue?.id === a.id)
+        continue;
+      const actor = movement.actors.get(a.id);
+      const trip = a.compacting && upgrades.kitchen
+        ? contextTrip(actor, a, movement.traffic)
+        : planBreak(actor, a, upgrades, movement.traffic);
+      if (trip) {
+        outing = { ...trip, i: j, uid: a.id, automatic, output: a.output, summary: a.summary };
+        return;
+      }
+    }
+  }
+  if (automatic && upgrades.kitchen && !preview && (arcadeRequest || (!gymRequest && t >= nextGame))) {
+    arcadeRequest = false;
+    nextGame = t + 136;
+    const j = agents.findIndex((a, index) => a.state === "idle" && !a.question && !a.outing &&
+      !a.meeting && !a.dispute && a.talkingTo == null && groups[index].length === 1 &&
+      !visits.has(index) && !arrivals.has(a.id) && !plans.has(a.id) && !pats.has(a.id) &&
+      dialogue?.id !== a.id);
+    if (j >= 0) {
+      const a = agents[j];
+      outing = { i:j, uid:a.id, path:loungePath(pets[bays[j]].home), lounge:true,
+        automatic, output:a.output, summary:a.summary };
+      return;
+    }
+  }
   if (automatic && upgrades.gym && !preview) {
     i = workouts(
       agents,
@@ -1542,7 +1580,7 @@ function breaks(agents, groups, t, bays, plans) {
         !pats.has(agents[j].id),
       gymRequest,
     );
-    if (i >= 0) gymRequest = false;
+    gymRequest = false;
   }
   if (i >= 0) {
     const { id, kind } = agents[i].outing ?? { kind: "gym" };
@@ -1556,6 +1594,8 @@ function breaks(agents, groups, t, bays, plans) {
       i,
       id,
       uid: agents[i].id,
+      output: agents[i].output,
+      summary: agents[i].summary,
       path,
       automatic,
       gym: kind === "gym",
@@ -1611,12 +1651,16 @@ function drawMinis(
       place(m, actor, dt, reduce);
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
       const wave =
-        m.p.visible && !actor.leg && !actor.visit
+        m.p.visible && !actor.leg && !actor.visit && play?.reading == null
           ? completions.wave(a, t)
           : null;
       const sleeping =
         m.p.visible &&
         !actor.leg &&
+        !actor.visit &&
+        !play &&
+        !perch &&
+        !applauseFor(a, t) &&
         wave == null &&
         dialogue?.id !== a.id &&
         !chatting &&
@@ -1640,6 +1684,7 @@ function drawMinis(
       }
       m.body.rotation.z = 0;
       if (m.rays) m.rays.visible = false;
+      if (m.report) m.report.visible = false;
       m.body.position.y =
         -0.58 + (sleeping ? 0.045 * Math.sin(s * 1.8) : 0.08 * Math.sin(s * 5));
       m.head.rotation.y = 0;
@@ -1662,6 +1707,13 @@ function drawMinis(
       )
         deskGesture(m, pose, s, reduce);
       if (playing) toddle(m, actor, play, s);
+      if (play?.reading >= 0) {
+        if (play.reading < 1.55) {
+          speakPose(m, s, reduce, false);
+          audio.baby = Math.max(audio.baby, loudness(m.p.position));
+        }
+        readReport(m, play.reading, true);
+      }
       if (wave != null) m.p.rotation.y = 0.62;
       cheerPose(
         m,
@@ -1717,7 +1769,16 @@ function drawMinis(
     if (a.parentId != null) {
       point.sub(included[i].p.position);
       included[i].p.rotation.y = Math.atan2(point.x, point.z);
-    } else family.set(i, point);
+      const participants = [i, ...meeting].sort((a, b) => a - b);
+      if (!dialogue && participants[Math.floor(t / 1.65) % participants.length] === i) {
+        audio.baby = Math.max(audio.baby, loudness(included[i].p.position));
+        speakPose(included[i], t, reduce);
+      }
+    } else {
+      family.set(i, point);
+      if (Math.floor(t / 1.65) % (meeting.length + 1) !== 0)
+        audio.listening.add(i);
+    }
   }
   return family;
 }
@@ -1848,6 +1909,8 @@ export function reset() {
   outing = null;
   seenBreaks.clear();
   workouts = workoutSchedule();
+  arcadeRequest = false;
+  nextGame = 95;
   gymRequest = false;
   movement = new OfficeTraffic();
   for (const d of departures) d.active = d.p.visible = false;
@@ -1888,7 +1951,9 @@ function showDialogue(all, dt, reduce, audio) {
     dialogue.duration = Math.min(4.5, Math.max(0.55, text.length * 0.047));
   }
   if (text && dialogue.age < dialogue.duration) {
-    audio.speaking = loudness(model.p.position);
+    const mini = all[i]?.parentId != null;
+    audio.speaking = mini ? 0 : loudness(model.p.position);
+    audio.baby = mini ? loudness(model.p.position) : 0;
     speakPose(
       model,
       dialogue.age,
@@ -1990,6 +2055,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   // Actual conversations, requests and celebrations take priority over play.
   const contests = disputes.update(agents, upgrades, t, reduce);
   const busy = new Set(pats.keys());
+  if (dialogue) busy.add(dialogue.id);
   for (const [guest, trip] of contests) {
     busy.add(agents[guest].id);
     busy.add(agents[trip.host].id);
@@ -2000,7 +2066,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   if (outing) busy.add(outing.uid);
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
-  const audio = { typing: 0, speaking: 0, snoring: 0 };
+  const audio = { typing: 0, speaking: 0, baby: 0, snoring: 0, listening: new Set() };
   const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
   keyboards.forEach((set, i) => set(sharing.get(i) ?? 0));
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
@@ -2030,6 +2096,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   if (dialogue?.id !== null)
     face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   breaks(agents, groups, t, bays, plans);
+  animateLounge(t, outing?.lounge || started.has("Arcade"), reduce);
   for (const weight of gym.weights) weight.visible = false;
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
@@ -2066,6 +2133,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
         ? challengeVisit(challenge, home)
         : (roundup ?? {
             key,
+            reserveReturn: resting && !!(outing.call || outing.handoff),
             speed: conference || resting ? 6.5 : undefined,
             path: resting
               ? outing.path
@@ -2150,7 +2218,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (stop) outing.arrival ??= t;
     const atStation = stop ? t - outing.arrival : 0;
     const training = stop && outing.gym;
-    const holding = stop && !training && (reduce || atStation > 0.45);
+    const gaming = stop && outing.lounge;
+    const holding = stop && !training && !gaming && (reduce || atStation > 0.45);
     pets[i].cup.visible = holding && !outing.snack;
     pets[i].cookie.visible = holding && outing.snack;
     const away = visits.has(i) || arriving.has(i);
@@ -2159,6 +2228,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const play = plans.get(agent.id);
     const calling = play && play.sinceCall >= 0 && actor.ready;
     if (pets[i].rays) pets[i].rays.visible = false;
+    if (pets[i].report) pets[i].report.visible = false;
     if (pets[i].burst) pets[i].burst.visible = false;
     if (pets[i].toss) pets[i].toss.visible = false;
     const addressing = dialogue?.id === agent.id;
@@ -2168,12 +2238,15 @@ export function draw(all, t, dt, labels, reduce, demo) {
       !addressing &&
       !away &&
       !clap &&
+      !play &&
       wave == null &&
       other === undefined &&
       !pats.has(agent.id) &&
       canDance(agent);
     const sleeping =
       !dancing &&
+      !clap &&
+      !play &&
       !addressing &&
       !away &&
       other === undefined &&
@@ -2194,6 +2267,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       ),
       think = pose === "thinking",
       work = pose === "typing";
+    typeCall(actor, agent, work && !walk, dt);
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
     terminals[bays[i]](
@@ -2265,7 +2339,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
         0.56,
       );
     }
-    if (stop && !training) {
+    if (stop && !training && !gaming) {
       // Reach, turn back toward the room and lift the snack or cup to the mouth.
       const prop = outing.snack ? pets[i].cookie : pets[i].cup;
       const drinking = cupLift(atStation);
@@ -2301,7 +2375,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
     if (!calling) deskGesture(pets[i], pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
-    if (calling) beckon(pets[i], play.sinceCall);
+    if (calling && play.reading >= 0) {
+      if (play.reading > 2.25) {
+        speakPose(pets[i], s, reduce, false);
+        audio.speaking = Math.max(audio.speaking, loudness(p.position));
+      }
+      readReport(pets[i], play.reading, false);
+    } else if (calling) beckon(pets[i], play.sinceCall);
     if (dancing) dance(pets[i], party, i);
     const protester = arguing.get(i);
     if (protester && !clap)
@@ -2309,6 +2389,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
     if (training) exercise(pets[i], gym.weights, atStation, reduce);
+    if (gaming) playArcade(pets[i], atStation, reduce);
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
       if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));
@@ -2323,7 +2404,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const { bubble, message, tag } = labels[i];
     const onBreak = visits.get(i)?.key === "break";
     const visible =
-      showMessage(message, t, onBreak) &&
+      !agent.compacting && showMessage(message, t, onBreak) &&
       (message.type !== "thinking" || think);
     if (!visible && !bubble.hidden && bubble.matches(":hover")) {
       tag.classList.remove("reveal");
@@ -2336,7 +2417,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const group = groups[i];
     const turn =
       other !== undefined &&
-      (protester || group[Math.floor(t / 1.65) % group.length] === i);
+      (protester || (!audio.listening.has(i) && group[Math.floor(t / 1.65) % group.length] === i));
     if (!dialogue && !walk && (line || turn)) {
       audio.speaking = Math.max(audio.speaking, loudness(p.position));
       if (!protester && wave == null && !clap && !dancing)
@@ -2360,7 +2441,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const mini = minis.find((m) => m.index === i);
     const actor = movement.actors.get(all[i].id);
     bubble.hidden =
-      message?.type !== "thinking" ||
+      !showMessage(message, t, false) ||
+      (message.type !== "thinking" && all[i].talkingTo == null && !all[i].meeting && !plans.has(all[i].id)) ||
       !mini?.p.visible ||
       !!actor?.leg ||
       !!actor?.visit;
@@ -2433,10 +2515,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
   tails.finish();
   showOutfit();
   showDialogue(all, dt, reduce, audio);
-  babble(
-    dt > 0 && (dialogue || !document.querySelector("dialog[open]"))
-      ? audio.speaking
-      : 0,
-  );
+  const audible = dt > 0 && (dialogue || !document.querySelector("dialog[open]"));
+  babble(audible ? audio.speaking : 0);
+  babyTalking(audible ? audio.baby * 0.82 : 0);
   gl.render(scene, camera);
 }

@@ -36,6 +36,7 @@ class OfficeTest(unittest.TestCase):
             self.assertEqual(200, self.act("meet", invite=["b"]))
             self.assertEqual("hall", self.view()[0]["venue"])
             self.assertEqual(200, self.act("upgrades", upgrades={"gym": True}))
+            self.team[2]["state"]="idle"
             self.assertEqual(200, self.act("gym", "c"))
             self.assertTrue(Office(path).upgrades["gym"])
             self.assertEqual(200, self.act("upgrades", upgrades={"gym": False}))
@@ -101,7 +102,18 @@ class OfficeTest(unittest.TestCase):
         self.assertEqual(self.view()[1]["look"], {"hat": "Beanie"})
         self.assertNotIn("look", self.view()[0])
 
+    def test_only_idle_agents_take_breaks_and_new_work_cancels_them(self):
+        for kind in ("snack", "water", "gym"):
+            for state in ("active", "working", "thinking", "help", "done"):
+                self.team[0]["state"] = state
+                self.assertEqual(self.act(kind), 409)
+                self.team[0]["state"] = "idle"
+                self.assertEqual(self.act(kind), 200)
+                self.team[0]["state"] = state
+                self.assertNotIn("outing", self.view()[0])
+
     def test_break_is_temporary(self):
+        for a in self.team: a["state"] = "idle"
         with patch("office.time.monotonic", return_value=100):
             self.assertEqual(200, self.act("snack"))
             self.assertEqual(409, self.act("water", "b"))
@@ -114,6 +126,7 @@ class OfficeTest(unittest.TestCase):
             self.assertNotIn("outing",self.view()[1])
 
     def test_gym_reserves_time_for_travel_and_both_sets(self):
+        for a in self.team: a["state"] = "idle"
         with patch("office.time.monotonic", return_value=100):
             self.assertEqual(200, self.act("gym"))
         with patch("office.time.monotonic", return_value=129):
@@ -122,6 +135,7 @@ class OfficeTest(unittest.TestCase):
             self.assertNotIn("outing", self.view()[0])
 
     def test_shared_gym(self):
+        for a in self.team: a["state"] = "idle"
         from office import environment
         self.assertEqual(200, self.act("gym"))
         scene = environment(self.view(), upgrades=self.office.upgrades)

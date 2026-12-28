@@ -38,8 +38,13 @@
       </button>
       <button id="agents">Agents <strong>4</strong></button
       ><button id="inbox">Inbox <strong>1</strong></button
-      ><button id="activity">Activity</button>
+      >
     </nav>
+    <button id="activity" aria-controls="activity-drawer" aria-expanded="false" aria-label="Activity" title="Activity"><span>Activity</span></button>
+    <div id="activity-drawer" hidden role="region" aria-label="Activity">
+      <div class="activity-heading">Activity<button aria-label="Close activity">×</button></div>
+      <div class="activity-cards" tabindex="0" aria-label="Recent activity, newest first"></div>
+    </div>
     <aside>
       <button id="reception" hidden title="Lobby · Secretary" aria-label="Office secretary" aria-haspopup="dialog"></button>
       <button

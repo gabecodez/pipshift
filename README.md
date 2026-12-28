@@ -18,7 +18,7 @@ Select an avatar for a short conversation. Click a computer for its current task
 
 **Health** shows the last successful office check, round-trip time and agent errors. Check connection refreshes the roster. The back of the avatar’s head shows remaining context when reported by Orca, Codex, a compatible ACP session or an adapter. The office leaves the vents visible when usage is unknown. A context reset can refill the battery independently of task progress.
 
-The agent console accepts `help`, `status`, `output`, `history`, `clear` and `ask <message>`. Use ↑ and ↓ to recall commands. A local managed desk also offers **Open system terminal**. This launches a separate shell in its temporary folder with your user permissions. Keep work you want to save outside that folder. The local-only `POST /terminal` action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.
+The agent console accepts `help`, `status`, `output`, `history`, `clear` and `ask <message>`. Use ↑ and ↓ to recall commands. A local managed desk also offers **Open system terminal**. This launches a separate shell in its working folder with your user permissions. OpenCode Build folders persist. Copy important files out of temporary desks before closing them. The local-only `POST /terminal` action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.
 
 The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
@@ -32,7 +32,7 @@ Working minis hop onto the edge of the desk and balance on their toes to share t
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, follow the central aisle to the next row or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
-When a task completes, the robot hops onto its chair to wave. Nearby teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
+When a task completes, the robot hops onto its chair to wave. Idle teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager and speak in a higher register. Speech and thought previews grow to five lines on desktop and four on small screens.
 
 The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects. Zoom toward a worker to hear it more clearly. Water breaks include a sip as the cup lifts. Brief dance parties bring out pixel confetti. [Sound credits](src/fx/README.md) list the recordings and original effects.
 
@@ -54,17 +54,23 @@ Use **Agents → Meet in the hall** in any layout. With reception enabled, click
 
 Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. Competing requests from separate projects can trigger a ten-second paper-ball fight. The original booking stands. These are visual meetings. Messages still travel through the harnesses.
 
+### Reviewing subagent work
+
+During a conversation, minis turn toward the speaker and take turns talking with their manager. When a mini posts a new public result or finishes a task, an available manager can call it back, look over a little paper report and respond. This visual exchange does not approve or send anything. A restored session skips old results. New work and requests for help take priority.
+
 ### Thinking and workout breaks
 
-Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The first conference room occupies the space behind reception. Follow the same aisle past the table to reach the shared gym. Available agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
+Agents with a public thinking summary tilt their heads and tap their chins. When no summary is available, they face their monitors and type. The first conference room occupies the space behind reception. Follow the same aisle past the table to reach the shared gym. Idle agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. Agents head back to their desks when work resumes. A timed tool wait can also allow one break. The worker types for two seconds first. Pipshift budgets the round trip at the slowest walking speed, a complete activity and a three-second margin. A blocked path or an unknown duration keeps the worker at the desk. An early result recalls the worker. **Reduce motion** uses a still pose.
 
-### Bulletin board and kitchen
+### Activity, bulletin board and kitchen
+
+Open **Activity** on the left edge for a scrollable stack of the last 80 updates since this office opened. The newest note is first. The office stays interactive. Press Escape to close the stack.
 
 Click the board behind reception or the yellow note button beside the paint roller. A red dot signals new posts. The board shows the latest 30 notes, newest first, with author and local time. The six newest pins appear on the wall. Notes survive desk departures and browser reloads while the bridge runs. Restarting the bridge clears them. Demo notes reset on reload.
 
 In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
 
-Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Walk past the fruit bowl to the break room. Click the arcade to invite an idle agent to play. The kitchen upgrade includes this room. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
 
 ### Talk to a robot
 
@@ -134,12 +140,30 @@ python3 bridge.py serve --launch
 
 The homepage terminal shortcut combines the clone and startup steps. On Windows, use Command Prompt and replace `python3` with `py -3`. The clone creates a local folder. Run the server again from that folder when you restart your computer.
 
-Choose **+ Create** in the [local office](http://127.0.0.1:8765/). Each visit checks for installed tools. Pick a harness under **Chat in Pipshift**, enter a prompt and select **Start harness**. A blank prompt requests a short greeting. Sign in to the CLI first. Provider fees may apply. The public demo simulates the whole catalog.
+Choose **+ Create** in the [local office](http://127.0.0.1:8765/). Each visit checks for installed tools. Pick a harness under **Run in Pipshift**, choose a model, enter a prompt and select **Start harness**. A blank prompt requests a short greeting. Sign in to the CLI first. Provider fees may apply. The public demo simulates the whole catalog.
 
-- **Native chat** uses the CLI's own session ID. Pipshift asks OpenCode to deny tools, disables Pi tools and extensions and starts Claude Code with tools and hooks disabled.
+### Build a project with OpenCode
+
+In the local office, select **Create → OpenCode → Build project**. Pick a model that can call tools, optionally name the project room, and enter a task. For example, “Build a recipe website with filters. Have a General subagent write the recipe cards while you build search.” Select **Start project**. You can also open a chat-only OpenCode desk’s **Details → Reuse task in Build project** and review the prompt before starting a new desk.
+
+Each build starts in a fresh folder under `~/Pipshift Projects`. Follow-ups reuse the folder and session. Click the computer to inspect files and see the location. Closing the desk or restarting Pipshift keeps the files. Reusing a room name groups the desks without sharing folders.
+
+Build mode requests OpenCode’s Build agent, file reads, edits and search plus General and Explore delegation. Other permissions, including shell commands and external directories, default to deny. OpenCode enforces the rules. This is not an operating system sandbox. Use trusted local profiles and plugins. Provider availability and model tool support still apply. A build turn has a 15-minute timeout.
+
+### Choose a model
+
+**Harness default** leaves the choice to your installed tool. Selecting a model applies to this desk and its follow-ups. You can run two desks on the same harness with different models. Check **Details** for the requested model. Start a new desk to switch. A listed ID does not guarantee account access.
+
+- Pi and OpenCode list models through their installed CLIs. Codex reads its local model cache. Claude Code offers the Sonnet, Opus and Haiku aliases. Where available, select **Enter model ID…** to use an exact identifier, including a provider prefix if required. The built-in Copilot launcher accepts an ID directly.
+- For [ACP sessions](https://agentclientprotocol.com/protocol/v1/session-config-options), choose **Load models**. This opens a temporary session without a prompt. Only models advertised by the harness are selectable. If a choice disappears before launch, Pipshift stops before sending the first prompt.
+- For Orca, pick the provider first. The list follows the active workspace. Choose the model inside Windsurf after handoff. The public demo has no access to local catalogs.
+
+### Launch behavior
+
+- **Native chat** uses the CLI's own session ID. In Chat only, Pipshift asks OpenCode to deny tools, disables Pi tools and extensions and starts Claude Code with tools and hooks disabled.
 - **ACP** uses the [Agent Client Protocol](https://agentclientprotocol.com/protocol/v1/overview). A desk keeps a single agent process and session between prompts. Pipshift declines permission requests and provides no filesystem or terminal services. The agent can still use its own tools, credentials and existing permissions. Sign in outside Pipshift. A stopped process starts fresh on your next prompt with recent desk history.
 - **CLI** runs a headless command per turn. Follow-ups send up to eight previous turns with truncated replies. Codex runs in ephemeral read-only mode and only its final agent message appears. The other tools use their individual settings. The temporary working directory is not a sandbox. Review each tool's defaults, especially unattended execution, before starting it.
-- **Lifetime** — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a desk clears its temporary work directory. CLIs and their providers may retain their own history.
+- **Lifetime** — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per ordinary chat turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a temporary desk clears its work directory. CLIs and their providers may retain their own history.
 - **Access** — omit `--launch` for monitoring alone. Only the loopback UI offers real creation and follow-ups. The bridge checks the browser origin and request headers. Other local programs can imitate these headers, so use launch mode on a trusted single-user computer. Existing sessions discovered in other apps remain read-only.
 
 Open [the local office](http://127.0.0.1:8765) on the same machine in a modern browser. The local page auto-connects and refreshes every 2.5 seconds. The Pages demo cannot inspect your machine by itself. To connect from Pages, choose **Demo office** and paste the printed bridge token if your browser allows loopback requests. For private projects use the local UI from a reviewed checkout.
@@ -231,11 +255,11 @@ Adapters may publish `"context":{"used":12000,"limit":64000}`, `"files":[{"name"
 
 ### Context compaction and handoffs
 
-A context reset can happen partway through a task. Pipshift treats structured compaction markers as bookkeeping. The agent keeps its seat and previous activity, and private handoff summaries stay out of the office. A marked session can disappear for up to 30 seconds while its transcript is replaced. Normal closes still take effect immediately. A completed task can still trigger a wave.
+A context reset can happen partway through a task. The same agent keeps its assigned desk. An explicit compaction or handoff can trigger one trip to the break room while work is paused. Resuming work recalls the agent. Private handoff summaries stay out of the office. A marked session can disappear for up to 30 seconds while its transcript is replaced. Normal closes still take effect immediately. A completed task can still trigger a wave.
 
 The bridge follows a stable session ID automatically. If a replacement transcript changes IDs, the Pi session header or JSONL session metadata can identify its predecessor with `continuedFromSessionId` or `continued_from_session_id` in the same harness. These links are separate from subagent parent IDs. Without an explicit link, unrelated sessions stay separate.
 
-For bridge adapters, keep using the same office `id` across workers. Leave the existing snapshot in place during compaction and resume updates from the new worker. Send `done` when the task finishes and `leave` when the desk closes. Never send the compaction summary as a public work summary.
+For bridge adapters, keep using the same office `id` across workers. Send an active update with `--compacting` during the pause and omit the flag on the next update. Send `done` when the task finishes and `leave` when the desk closes. Never send the compaction summary as a public work summary.
 
 ### Terminal previews
 
@@ -255,9 +279,9 @@ The HTTP equivalent is `"terminal":{"input":"npm test","output":"24 passed","exi
 ### What the animations mean
 
 - **Active** is a neutral, awake pose. A prompt, a chat response, progress updates and an open turn alone do not trigger typing. This is the default for CLI updates.
-- **Thinking** turns the robot toward the room with a hand at its chin when a harness reports a thinking phase. An adapter can provide a public summary.
+- **Thinking** shows the chin tap and expandable cloud only with a public summary. Without one, the agent types. During a running Codex turn, Pipshift also uses this fallback between steps after five quiet seconds.
 - **Working** faces the computer, moves the hands and animates the terminal. The readers look for active tool calls, commands, file edits and skill events. Adapters should report `--state working` during actual work, then send the next state when that action ends.
-- **Idle** sleeps. **Done** triggers the completion wave. Questions, conversations and breaks interrupt the desk animations.
+- **Idle** allows sleep, snack runs, water, workouts, parties, applause and baby-agent play. New work ends a break. **Done** triggers the completion wave. Questions, conversations and breaks interrupt the desk animations.
 
 The same rules apply to minis. Some harnesses expose only a turn’s start and finish. Short actions between polls can go unseen. Pipshift uses event types and status flags to select a pose and never shows private reasoning.
 
@@ -308,6 +332,7 @@ python3 bridge.py outfit lead --outfit Hoodie --color Mint --hat Headphones --ac
 python3 bridge.py desk lead --color mint --item cat --mug lemon
 python3 bridge.py meet lead review tests --venue b --seconds 30
 python3 bridge.py return lead
+python3 bridge.py update lead --name Codex --task "Between tasks" --state idle
 python3 bridge.py snack lead
 python3 bridge.py water review
 python3 bridge.py gym lead
@@ -315,12 +340,14 @@ python3 bridge.py gym lead
 
 The bridge returns HTTP 409 for trips to disabled amenities. Automatic meetings use the hall when conference rooms are off. Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
 
-These are independent examples. Replace the IDs with active managers from the roster. For example, an agent can call a review once a feature is ready, then take a break while tests run. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
+These are independent examples. Use active managers for meetings and idle managers for snacks, water and workouts. A busy agent receives HTTP 409 for a break request. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
 
 - **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. Choose plant, flowers, lamp, aquarium, rocket, cat, planet, arcade or none for the shelf. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
 - **Clothing** — `environment` lists supported options under `styleOptions.look`. Use `outfit`, `color`, `hat` and `accessory` to change only the desired parts. Set the outfit to Original, hat to None and accessory to None to return to the harness look. Agent preferences last until the agent leaves or the bridge stops.
 - **Meetings** — the first ID is the host, followed by one or more invitees. Use `--venue a`, `--venue b` or `--venue hall`. Additional rooms use `c`, `d` and so on. The default `auto` prefers the host’s project section, then another free room, then the hall. More than four go straight to the hall. Each space accepts one booking at a time. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
 - **Breaks** — a gym request reserves 30 seconds for travel and a 16-second workout on the mat. Snack and water requests clear after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
+
+For a tool with a known wait, send `--state working --tool-wait-seconds 45` on the initial update. The HTTP equivalent is `toolWaitUntil`, the earliest expected return time in Unix milliseconds, up to 24 hours ahead. Preserve that deadline across repeated snapshots and remove it on completion. Pipshift also recognizes a plain timed shell sleep in Orca and managed Codex calls. A timeout alone gives no reliable minimum duration.
 
 The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent, its adapter or the user can request meetings. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use `GET /roster` to observe invitations and its own communication channel to coordinate work.
 

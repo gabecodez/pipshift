@@ -129,7 +129,7 @@ export function workView({ link, current, append, action, section }) {
   append("h3", local ? "Desk files" : "Files");
   const hint = append(
     "small",
-    local ? "Temporary desk · text previews only" : "",
+    local ? (a.projectFolder ? "Saved project · text previews only" : "Temporary desk · text previews only") : "",
   );
   const files = append("div", "");
   files.className = "desk-files";

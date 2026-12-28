@@ -141,7 +141,7 @@ python3 bridge.py roster
 <p>Keep both terminals open for the next exercises. The bridge token covers the entire office. Never embed it in a prompt, commit, screenshot or query string.</p>
 </blockquote>
 <h2 id="publish-a-snapshot">Publish a snapshot</h2>
-<p>Send a JSON object to <code>POST /agents</code> with a bearer token and the content type <code>application/json</code>. A successful write returns HTTP 200 and the stored snapshot. The Python bridge replaces the previous task fields on each update.</p>
+<p>Send <code>application/json</code> to <code>POST /agents</code> with a bearer token. HTTP 200 returns the new snapshot. Each update replaces the previous task fields.</p>
 <pre><code class="language-json">{
   &quot;id&quot;: &quot;lead&quot;,
   &quot;name&quot;: &quot;Codex&quot;,
@@ -168,6 +168,14 @@ python3 bridge.py roster
 <td>Nonblank strings up to 40 and 500 characters respectively.</td>
 </tr>
 <tr>
+<td><code>compacting</code></td>
+<td>Optional. Set to <code>true</code> during an active context handoff.</td>
+</tr>
+<tr>
+<td><code>toolWaitUntil</code></td>
+<td>Fixed Unix deadline in milliseconds while working.</td>
+</tr>
+<tr>
 <td><code>state</code></td>
 <td>One of <code>active</code>, <code>thinking</code>, <code>working</code>, <code>idle</code> or <code>done</code>. A question derives the help state.</td>
 </tr>
@@ -185,7 +193,7 @@ python3 bridge.py roster
 </tr>
 </tbody></table>
 <blockquote>
-<p>Carry forward any field that should stay visible. Omitting a previous terminal excerpt clears it. The enabled inbox and its conversation have separate persistence rules.</p>
+<p>Repeat any field that should stay visible. An enabled inbox and its messages persist separately.</p>
 </blockquote>
 <h2 id="wire-an-event-source">Wire an event source</h2>
 <p>This Python example publishes a single transition. It reads the private token from the environment set in terminal B. Save it as <code>report.py</code> in a scratch directory. Run it while the manual bridge is active.</p>
@@ -228,7 +236,7 @@ python3 bridge.py environment links
 <h3 id="keep-the-relationship-stable">Keep the relationship stable</h3>
 <p>The mini shares its manager’s cubicle. A missing manager, self-reference or mini as parent produces a conflict. To move a mini, leave its old ID and register it under the new manager. Save outstanding replies before leaving. Removing a manager removes its registered minis too.</p>
 <h3 id="separate-continuation-from-parentage">Separate continuation from parentage</h3>
-<p>For a context handoff, keep the same office ID. Pause publication while context is replaced. Resume with the last task and current activity. Avoid a synthetic finish or departure. Never forward a private handoff summary as a thought bubble.</p>
+<p>For a context handoff, keep the same office ID. Send <code>--state active --compacting</code> to allow one arcade break during replacement. Omit the flag when work resumes. Avoid a synthetic finish or departure. Never forward a private handoff summary as a thought bubble.</p>
 <blockquote>
 <p>For supported discovery records, a predecessor link such as <code>continuedFromSessionId</code> can connect a replacement transcript within the same harness. A marked gap can last up to 30 seconds. Parent IDs describe simultaneous workers.</p>
 </blockquote>
@@ -299,7 +307,7 @@ python3 bridge.py outfit links --outfit Hoodie --hat Beanie
 python3 bridge.py note links &quot;All references checked.&quot;
 python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
-python3 bridge.py water review
+python3 bridge.py update lead --name Codex --task &quot;Between tasks&quot; --state idle
 python3 bridge.py gym lead
 </code></pre>
 <h3 id="translate-to-http">Translate to HTTP</h3>
@@ -327,7 +335,7 @@ python3 bridge.py gym lead
 </tr>
 <tr>
 <td><code>gym</code>, <code>water</code>, <code>snack</code> or <code>return</code></td>
-<td>One break at a time. Gym visits reserve 30 seconds, snacks and water 12. Recall early with <code>return</code>.</td>
+<td>Idle agents only. Work cancels a break. Gym visits reserve 30 seconds, snacks and water 12. Recall early with <code>return</code>.</td>
 </tr>
 </tbody></table>
 <blockquote>

@@ -28,8 +28,8 @@ export class Disputes {
         !upgrades.conference ||
         venueRow(d.venue) < 0 ||
         (!upgrades.extraRooms && d.venue !== "a") ||
-        !inProgress(agent) ||
-        !inProgress(owner) ||
+        (!inProgress(agent) && agent.state !== "idle") ||
+        (!inProgress(owner) && owner.state !== "idle") ||
         agent.outing ||
         agent.question ||
         agent.talkingTo != null ||

@@ -8,12 +8,22 @@ test("desk preferences override only the fields supplied", () => {
     item: "rocket",
   });
 });
+test("demo side activities never interrupt work", () => {
+  const people = ["thinking", "working", "active"].map((state, id) => ({
+    state, id, name: String(id), progress: 30,
+  }));
+  const decide = demoMind(people, () => {}, () => 0);
+  for (let t = 0; t < 160; t++) {
+    decide(t);
+    for (const a of people) assert(!a.outing && !a.meeting && a.talkingTo == null);
+  }
+});
 test("demo policies choose social activities and avoid pending requests", () => {
   const workers = [68, 42, 24, 83].map((progress, id) => ({
     id,
     name: String(id),
     progress,
-    state: "working",
+    state: "idle",
     question: id === 1 ? "Help" : "",
   }));
   const tick = demoMind(
@@ -40,9 +50,9 @@ test("demo workers choose valid outfits and change decorations between tasks", (
     id,
     name: "Worker" + id,
     progress: 0,
-    state: id === 1 ? "help" : "working",
+    state: id === 1 ? "help" : "idle",
   }));
-  team.push({ id: 4, name: "Mini", parentId: 0, state: "working" });
+  team.push({ id: 4, name: "Mini", parentId: 0, state: "idle" });
   const tick = demoMind(
     team,
     () => {},
@@ -59,7 +69,7 @@ test("demo workers choose valid outfits and change decorations between tasks", (
 });
 
 test("demo chats and kitchen breaks wait for an ongoing workout", () => {
-  const team = [0, 1].map((id) => ({ id, progress: 0, state: "working" }));
+  const team = [0, 1].map((id) => ({ id, progress: 0, state: "idle" }));
   const decide = demoMind(
     team,
     () => {},

@@ -1,5 +1,6 @@
 """Minimal ACP v1 stdio client. One process, session and outstanding turn per desk."""
 import json
+from contextlib import contextmanager
 import os
 from queue import Queue, Empty, Full
 import signal
@@ -10,6 +11,19 @@ import time
 
 class AgentError(Exception):
     """An error suitable for the office UI, without raw provider diagnostics."""
+
+
+def model_options(result):
+    """Return only model choices, never modes, approval policies or effort."""
+    for option in result.get("configOptions") or []:
+        if option.get("type") != "select" or option.get("category", option["id"]) != "model":
+            continue
+        ids = [item["value"] for group in option["options"]
+               for item in group.get("options", [group])]
+        return option["id"], ids, option.get("currentValue")
+    # Earlier ACP implementations expose a dedicated model selector.
+    models = result.get("models") or {}
+    return None, [row["modelId"] for row in models.get("availableModels", [])], models.get("currentModelId")
 
 
 def stop_process(process):
@@ -81,6 +95,7 @@ class Client:
         self.seq += 1
         self._send(id=self.seq, method=method, params=params)
         size = 0
+        running = set()
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -108,8 +123,13 @@ class Client:
                 content = update.get("content", {})
                 if activity and kind in ("tool_call", "tool_call_update", "agent_thought_chunk", "agent_message_chunk"):
                     if kind.startswith("tool_call"):
-                        activity("active" if update.get("status") in ("completed", "failed") else "working")
-                    else:
+                        key = update.get("toolCallId", "")
+                        if update.get("status") in ("completed", "failed", "cancelled"):
+                            running.discard(key)
+                        else:
+                            running.add(key)
+                        activity("working" if running else "active")
+                    elif not running or running == {""}:
                         activity("thinking" if kind == "agent_thought_chunk" else "active")
                 if kind == "agent_message_chunk" and content.get("type") == "text" and size < 16000:
                     chunk = content["text"][:16000-size]
@@ -131,19 +151,53 @@ class Client:
             raise AgentError("This harness needs ACP v1 support.")
         return result
 
-    def turn(self, prompt, activity=None):
+    @contextmanager
+    def _deadline(self):
         deadline = time.monotonic() + self.timeout
         # Bound blocked writes on every OS as well as reads.
         timer = Timer(self.timeout, stop_process, (self.process,))
         timer.daemon = True
         timer.start()
         try:
+            yield deadline
+        except Empty as exc:
+            raise subprocess.TimeoutExpired("ACP", self.timeout) from exc
+        finally:
+            timer.cancel()
+
+    def _start(self, deadline):
+        self.initialize(deadline)
+        result = self._call("session/new", {"cwd": self.directory, "mcpServers": []}, deadline)
+        self.session = result["sessionId"]
+        if not isinstance(self.session, str) or not self.session:
+            raise AgentError("Invalid ACP session.")
+        return result
+
+    def models(self):
+        with self._deadline() as deadline:
+            return model_options(self._start(deadline))[1]
+
+    def _select_model(self, result, model, deadline):
+        config, choices, current = model_options(result)
+        if model not in choices:
+            raise AgentError("Model unavailable. Reopen Create to refresh the harness’s models.")
+        if current == model:
+            return
+        if config is None:
+            self._call("session/set_model", {"sessionId": self.session, "modelId": model}, deadline)
+            return
+        changed = self._call("session/set_config_option", {
+            "sessionId": self.session, "configId": config, "value": model,
+        }, deadline)
+        if model_options(changed)[2] != model:
+            raise AgentError("The harness did not confirm the selected model. No prompt was sent.")
+
+    def turn(self, prompt, activity=None, model=None):
+        with self._deadline() as deadline:
             if self.session is None:
-                self.initialize(deadline)
-                result = self._call("session/new", {"cwd": self.directory, "mcpServers": []}, deadline)
-                self.session = result["sessionId"]
-                if not isinstance(self.session, str) or not self.session:
-                    raise AgentError("Invalid ACP session.")
+                result = self._start(deadline)
+                if model:
+                    self._select_model(result, model, deadline)
             chunks = []
             result = self._call("session/prompt", {"sessionId": self.session,
                                 "prompt": [{"type": "text", "text": prompt}]}, deadline, chunks, activity)
@@ -151,7 +205,3 @@ class Client:
             if result.get("stopReason") != "end_turn" or not answer:
                 raise AgentError("No complete reply. Check the harness for sign-in or permission requests.")
             return answer
-        except Empty as exc:
-            raise subprocess.TimeoutExpired("ACP", self.timeout) from exc
-        finally:
-            timer.cancel()

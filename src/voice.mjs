@@ -25,7 +25,7 @@ export class Voice {
     if (speaker) this.synth.cancel();
     finish?.(reason);
   }
-  start({ status, finish, submit, active }) {
+  start({ status, finish, submit, active, mini = false }) {
     this.stop();
     const token = this.epoch;
     this.finish = finish;
@@ -92,6 +92,7 @@ export class Voice {
               const utterance = (this.speaker =
                 new this.browser.SpeechSynthesisUtterance(chunks.shift()));
               utterance.lang = this.browser.navigator.language;
+              utterance.pitch = mini ? 1.45 : 1;
               utterance.onend = () => {
                 if (!current() || this.speaker !== utterance) return;
                 clearTimeout(this.timeout);

@@ -8,6 +8,8 @@ from contextlib import closing
 from hashlib import sha256
 import json
 import os
+import re
+import shlex
 from pathlib import Path
 import sqlite3
 import sys
@@ -66,7 +68,9 @@ def read_db(path):
 RUNNING = {"running", "in_progress", "in-progress", "executing", "started"}
 THINKING = {"thinking", "reasoning", "agent_reasoning", "reasoning_delta", "thinking_delta"}
 CALLS = {"tool_use", "toolCall", "tool_call", "functionCall", "function_call",
-         "custom_tool_call", "skill", "skill_call", "server_tool_use"}
+         "custom_tool_call", "skill", "skill_call", "server_tool_use", "tool", "mcp_tool_call",
+         "web_search_call", "local_shell_call", "computer_call", "command_execution", "file_change",
+         "collab_tool_call", "web_search", "dynamic_tool_call"}
 
 
 def block_state(blocks):
@@ -93,11 +97,11 @@ def orca_scope(turn, child):
     return f"session_id=? AND epoch=? AND turn_item_id=? AND hidden=0 AND {owner}", params
 
 
-def orca_state(db, turn, child=None, completed=False):
+def orca_state(db, turn, child=None, completed=False, between_steps=False):
     where, params = orca_scope(turn, child)
     running = not completed and db.execute(f"""SELECT 1 FROM journal_items WHERE {where}
-        AND kind IN ('tool-call','skill','command','file-change','diff')
-        AND lifecycle_state IN ('running','in_progress','executing','started') LIMIT 1""", params).fetchone()
+        AND kind IN ('tool-call','tool_call','skill','command','file-change','diff')
+        AND lifecycle_state IN ('running','in_progress','in-progress','executing','started') LIMIT 1""", params).fetchone()
     if running:
         return "working"
     last = db.execute(f"""SELECT kind,lifecycle_state,
@@ -108,6 +112,12 @@ def orca_state(db, turn, child=None, completed=False):
         return "compacting"
     if completed:
         return "done"
+    # Orca records a running Codex turn without separate reasoning events.
+    # Allow fresh public messages to play before showing a waiting pose.
+    if between_steps and (not last or last[0] in ("message", "diff") or
+                          (last[0] in ("tool-call", "command", "skill", "file-change")
+                           and last[1] in ("completed", "failed"))):
+        return "thinking"
     return "thinking" if last and any(value in THINKING for value in last) else "active"
 
 
@@ -115,6 +125,51 @@ def with_screen(item, snippet):
     if snippet and not item[1].get("_compacting"):
         item[1]["terminal"] = snippet
     return item
+
+
+def known_wait(command, started):
+    """Only explicit delays have a predictable duration. A timeout is not an ETA."""
+    if type(started) is not int or not isinstance(command, (str, list)):
+        return None
+    try:
+        words = shlex.split(command) if isinstance(command, str) else command
+        if not all(isinstance(word, str) for word in words):
+            return None
+        if len(words) == 3 and Path(words[0]).name in ("bash", "sh", "zsh") and words[1] in ("-lc", "-c"):
+            words = shlex.split(words[2])
+    except ValueError:
+        return None
+    if len(words) == 2 and words[0] in ("sleep", "/bin/sleep", "/usr/bin/sleep"):
+        duration = re.fullmatch(r"([0-9]{1,5})([sm]?)", words[1])
+        if duration:
+            seconds = int(duration[1]) * (60 if duration[2] == "m" else 1)
+            if 1 <= seconds <= 86400:
+                return started + seconds * 1000
+    return None
+
+
+def with_orca_activity(item, db, scope, child=None):
+    # A complete call can fit between two polls. Report only a stable opaque
+    # marker for the latest one, without transmitting arguments or results.
+    if item[1]["state"] in ("active", "thinking", "working") and not item[1].get("_compacting"):
+        where, params = orca_scope(scope, child)
+        row = db.execute(f"""SELECT item_id, lifecycle_state,
+            CASE WHEN json_valid(payload_json) THEN json_extract(payload_json,'$.observedAt') END,
+            CASE WHEN json_valid(payload_json) AND json_extract(payload_json,'$.body.name')='shell'
+                THEN json_extract(payload_json,'$.body.input.command') END
+            FROM journal_items WHERE {where}
+            AND kind IN ('tool-call','tool_call','skill','command','file-change')
+            ORDER BY ordinal DESC LIMIT 1""", params).fetchone()
+        if row:
+            item[1]["toolEvent"] = local_id("tool", row[0])
+            until = known_wait(row[3], row[2]) if row[1] in RUNNING else None
+            if (until and item[1]["state"] == "working" and not db.execute(f"""
+                    SELECT 1 FROM journal_items WHERE {where} AND item_id<>?
+                    AND kind IN ('tool-call','tool_call','skill','command','file-change','diff')
+                    AND lifecycle_state IN ('running','in_progress','in-progress','executing','started')
+                    LIMIT 1""", (*params, row[0])).fetchone()):
+                item[1]["toolWaitUntil"] = until
+    return with_screen(item, orca_screen(db, scope, child))
 
 
 def orca_screen(db, scope, child=None):
@@ -205,9 +260,11 @@ def orca(path, now):
                 if text:
                     break
             scope = (sid, epoch, turn[0])
-            manager_phase = orca_state(db, scope, completed=state == "done")
+            provider = orca_provider(db, sid)
+            manager_phase = orca_state(db, scope, completed=state == "done",
+                                       between_steps=bool(provider) and now - stamp >= 5000)
             manager = snapshot("Orca", sid, stamp, manager_phase, text)
-            manager[1].update(orca_provider(db, sid))
+            manager[1].update(provider)
             usage = inspection.orca_context(db, sid, epoch)
             if usage:
                 manager[1]["context"] = usage
@@ -216,7 +273,7 @@ def orca(path, now):
                 # Orca identifies a checkout as <workspace uuid>::<absolute path>.
                 folder = str(workspace_id).split("::", 1)[-1]
                 manager[1].update(detected(folder) or {"project": "Workspace " + key[:5], "projectId": key})
-            yield with_screen(manager, orca_screen(db, scope))
+            yield with_orca_activity(manager, db, scope)
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
                 AND producer_agent_id IS NOT NULL AND root=0
@@ -237,7 +294,7 @@ def orca(path, now):
                 mini[1].update(parentId=manager[1]["id"], name="Baby " + manager[1]["harness"], task="Orca subagent")
                 if manager[1].get("hostHarness"):
                     mini[1].update(harness="Codex", hostHarness="Orca", task="Codex subagent in Orca")
-                yield with_screen(mini, orca_screen(db, scope, child))
+                yield with_orca_activity(mini, db, scope, child)
 
 
 def linked(db, tables, table, sid, stamp, state, text):
@@ -370,10 +427,12 @@ def codex_phase(kind):
     if kind in THINKING:
         return "thinking"
     if kind in CALLS or kind in ("exec_command_begin", "patch_apply_begin", "mcp_tool_call_begin",
-                                "web_search_begin", "skill_started"):
+                                "web_search_begin", "skill_started", "tool_call_begin",
+                                "dynamic_tool_call_begin", "tool_call_started"):
         return "working"
     if kind.endswith("_end") or kind in (
-            "function_call_output", "custom_tool_call_output", "tool_result", "skill_completed"):
+            "function_call_output", "custom_tool_call_output", "tool_result", "skill_completed",
+            "tool_call_completed", "tool_call_failed"):
         return "active"
     return None
 
@@ -401,8 +460,19 @@ def transcript_activity(source, lines):
             event_type = msg.get("type", "")
             if event_type == "agent_message":
                 return state or "active", msg.get("message", "")
+            if event_type == "message" and msg.get("role") == "assistant":
+                public = " ".join(part["text"] for part in msg.get("content", [])
+                                  if isinstance(part, dict) and part.get("type") == "output_text"
+                                  and isinstance(part.get("text"), str))
+                if public:
+                    return state or "active", public
+            if event_type == "message" and msg.get("role") == "user":
+                return state or "active", ""
             if event_type in ("task_started", "user_message"):
                 return state or "active", ""
+            if event_type in CALLS and msg.get("status") in ("completed", "failed", "cancelled"):
+                state = state or "active"
+                continue
             state = state or codex_phase(event_type)
         elif source == "GitHub Copilot":
             if kind == "assistant.message":
@@ -469,6 +539,8 @@ def transcript(source, path, now):
     result = snapshot(source, key, stamp, state, text)
     result[1].update(detected(metadata.get("cwd")))
     if source == "Codex":
+        if state == "active" and 5000 <= now - stamp < IDLE_MS:
+            result[1]["state"] = "thinking"
         usage = inspection.transcript_context(lines)
         if usage:
             result[1]["context"] = usage
@@ -616,7 +688,8 @@ def discover():
             parent = results[parent][1].get("parentId")
         if parent in chain:
             item.pop("parentId", None)
-        if item["state"] in ("active", "thinking", "working") and stamp < now - IDLE_MS:
+        if (item["state"] in ("active", "thinking", "working") and stamp < now - IDLE_MS
+                and item.get("toolWaitUntil", 0) <= now):
             item["state"] = "idle"
     rows = sorted(results.values(), key=lambda r: (r[1]["state"] == "done", -r[0]))
     return [item for _, item in rows]

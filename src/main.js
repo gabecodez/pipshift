@@ -12,7 +12,7 @@ import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
 import { monitorText } from "./monitor.mjs";
-import { inProgress } from "./activity.mjs";
+import { inProgress, noticeTools } from "./activity.mjs";
 import {
   setOffice,
   look,
@@ -298,6 +298,7 @@ function renderNotes() {
   if (top > 0) modal.scrollTop = top + modal.scrollHeight - oldHeight;
 }
 function bulletin() {
+  effect("paper", 0.4);
   panel("Bulletin board", '<div class="pinboard"></div>');
   modal.classList.add("bulletin");
   renderNotes();
@@ -336,7 +337,7 @@ function demo() {
     project: id < 2 ? "Website" : "Release tools",
     summary: state === "thinking" ? demoLines[id][0] : undefined,
   }));
-  logs = [];
+  clearActivity();
   agents.push(
     {
       id: 4,
@@ -383,6 +384,11 @@ function demo() {
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
 }
+function clearActivity() {
+  logs = [];
+  $(".activity-cards").replaceChildren();
+  if (!$("#activity-drawer").hidden) renderActivity();
+}
 function log(msg) {
   logs.unshift({
     msg,
@@ -392,6 +398,7 @@ function log(msg) {
     }),
   });
   logs.length = Math.min(logs.length, 80);
+  if (!$("#activity-drawer").hidden) renderActivity();
 }
 demo();
 function tick() {
@@ -405,6 +412,23 @@ function tick() {
   }
   expireBookings(agents, n);
   const exercising = gymVisitor();
+  // Give the simulated team staggered gaps between work blocks. The same
+  // idle-only break rules then apply to demo and connected desks.
+  for (const a of agents) {
+    if (a.managed || a.question || a.meeting || a.dispute || a.outing ||
+        a.id === exercising || a.talkingTo != null ||
+        agents.some((other) => other.talkingTo === a.id)) continue;
+    const id = a.parentId ?? a.id;
+    if ((n + 45 + id * 11) % 90 < 36) {
+      if (inProgress(a)) {
+        a.resumeState = a.state;
+        a.state = "idle";
+      }
+    } else if (a.state === "idle" && a.resumeState) {
+      a.state = a.resumeState;
+      delete a.resumeState;
+    }
+  }
   decide(n, exercising);
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
@@ -429,6 +453,7 @@ function tick() {
     agents.forEach((a, i) => {
       if (
         completions.pending(a) ||
+        a.state === "idle" ||
         a.managed ||
         a.id === exercising ||
         a.dispute ||
@@ -577,6 +602,11 @@ function frame(ms) {
 requestAnimationFrame(frame);
 let drag = null,
   press;
+const objectSounds = {
+  Arcade: "arcade", Clock: "clock", Fridge: "fridge", Sink: "sink",
+  "Water cooler": "cooler", Cookies: "bite", "Coffee machine": "espresso",
+  "Fruit bowl": "fruit", Gym: "weights", Reception: "bell",
+};
 function activate(name) {
   playItem(name);
   if (name === "Reception") dialogue(null);
@@ -590,11 +620,12 @@ function activate(name) {
         minute: "2-digit",
       }),
     );
-  beep();
+  const sound = key ? "meeting" : objectSounds[name];
+  if (sound) effect(sound, 0.45);
 }
 function petAgent(a) {
   pat(a);
-  beep();
+  effect("pet", 0.42);
 }
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
@@ -662,9 +693,10 @@ canvas.onpointerup = (e) => {
     if (typeof i === "string") {
       hover(-1);
       if (i === "Bulletin board") bulletin();
-      else if (i.startsWith("Screen "))
+      else if (i.startsWith("Screen ")) {
+        effect("screen", 0.35);
         inspectView(agents[Number(i.slice(7))]?.id, "Files");
-      else activate(i);
+      } else activate(i);
     } else if (i >= 0 && agents[i]) dialogue(i);
   }
   drag = null;
@@ -713,6 +745,7 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3600);
 }
 function panel(title, html = "") {
+  showActivity(false);
   address();
   modal.classList.remove(
     "dialogue",
@@ -784,7 +817,7 @@ function action(parent, text, handler, cls = "") {
   b.onclick = handler;
   return b;
 }
-function record(input, parent, submit) {
+function record(input, parent, submit, mini = false) {
   const bar = append("div", "", parent);
   bar.className = "mic-bar";
   const status = append("small", "", parent);
@@ -828,6 +861,7 @@ function record(input, parent, submit) {
     button.textContent = auto ? "End voice" : "Cancel mic";
     voice.start({
       active,
+      mini,
       submit: auto ? submit : null,
       status(state, text) {
         if (state === "Draft") {
@@ -997,6 +1031,12 @@ function inspector(a, selected) {
   tabs.role = "group";
   tabs.setAttribute("aria-label", "Agent views");
   $("h2").after(tabs);
+  if (a.projectFolder && live?.local) {
+    const path = document.createElement("div");
+    path.className = "project-path";
+    path.textContent = "Saved in " + a.projectFolder;
+    tabs.after(path);
+  }
   for (const [label, open] of [
     ["Chat", () => chat(a.id)],
     ["Files", () => inspectView(a.id, "Files")],
@@ -1107,6 +1147,7 @@ function chat(id) {
         (b) =>
           new Option(
             b.name +
+              (b.model ? " · " + b.model : "") +
               (b.parentId != null &&
               options.some(
                 (other) => other.id !== b.id && other.name === b.name,
@@ -1197,7 +1238,7 @@ function chat(id) {
       if (available()) update();
     }
   }
-  const controls = record(input, section, (text) => post(text, true));
+  const controls = record(input, section, (text) => post(text, true), a.parentId != null);
   append(
     "small",
     !link
@@ -1285,7 +1326,7 @@ function demoTurn(id, harness, prompt, environment, pin, personalize, project) {
   paused = false;
   sync();
 }
-function studioForm(a) {
+function studioForm(a, retry) {
   const form = append("form", "");
   form.className = "composer";
   const link = live;
@@ -1309,19 +1350,23 @@ function studioForm(a) {
       choices.append(new Option(group.label, group.label));
     select.disabled = true;
   }
-  const label = append("label", a ? "Follow-up prompt" : "First prompt", form);
+  const label = append("label", a ? "Follow-up prompt" : "Task", form);
   const input = append("textarea", "", label);
   input.placeholder = a
     ? "Ask another question…"
     : "Suggest three names for a tiny moon base.";
   input.rows = 3;
+  if (retry) {
+    input.value = retry.task;
+    project.value = retry.project || "";
+  }
   input.required = true;
   input.maxLength = 4000;
   record(input, form);
   const note = append(
     "small",
     link
-      ? launchNote(a?.launchMode || "chat") + " Provider fees may apply."
+      ? launchNote(a?.launchMode || "chat", a?.harness, a?.projectFolder) + " Provider fees may apply."
       : "Simulated replies only.",
     form,
   );
@@ -1338,6 +1383,10 @@ function studioForm(a) {
   personalize.checked = a?.personalize ?? true;
   permission.append("Let agent choose clothes and desk decor");
   const pin = pinChoice(form);
+  const options = append("details", "", form);
+  options.className = "desk-options";
+  append("summary", "Office options", options);
+  options.append(share, permission, pin.parentElement);
   if (!link) {
     const setup = append("a", "Run real agents locally ↗", note);
     setup.href = "https://github.com/gabecodez/pipshift#start-your-office";
@@ -1398,6 +1447,7 @@ function studioForm(a) {
   let picker;
   if (!a) {
     picker = harnessPicker({
+      retry,
       select,
       form,
       input,
@@ -1417,7 +1467,11 @@ function studioForm(a) {
     e.preventDefault();
     const prompt =
       input.value.trim() ||
-      (!a ? "Say hello and tell me you are ready in one short sentence." : "");
+      (!a && !input.required ? "Say hello and tell me you are ready in one short sentence." : "");
+    if (!prompt) {
+      error.textContent = "Describe your task first.";
+      return;
+    }
     if (input.readOnly || submit.disabled || !prompt) return;
     pending = true;
     toggle(a);
@@ -1432,7 +1486,7 @@ function studioForm(a) {
       const name = group?.name || project?.value.trim();
       if (link) {
         await api(link, a ? "prompt" : "create", {
-          ...(a ? { id: a.id } : { harness: select.value }),
+          ...(a ? { id: a.id } : { harness: select.value, ...picker.selection() }),
           ...(name ? { project: name } : {}),
           ...(group?.id ? { projectId: group.id } : {}),
           prompt,
@@ -1551,14 +1605,53 @@ function list(help) {
 }
 $("#agents").onclick = () => list(false);
 $("#inbox").onclick = () => list(true);
-$("#activity").onclick = () => {
-  panel("Activity");
-  if (!logs.length) append("p", "No activity yet.");
-  logs.forEach((item) => {
-    append("small", item.time);
-    append("p", item.msg);
-  });
+// This stays open beside the live scene. Keep the same card in view if a
+// new update arrives while the user is reading further down the stack.
+function renderActivity() {
+  const cards = $(".activity-cards");
+  const old = cards.firstElementChild;
+  if (old?.entry === logs[0] && old) return;
+  const offset = cards.scrollTop;
+  const fragment = document.createDocumentFragment();
+  if (!logs.length) append("p", "No activity yet.", fragment);
+  for (const item of logs) {
+    if (old?.entry === item) break;
+    const card = append("article", "", fragment);
+    card.entry = item;
+    const split = item.msg.indexOf(" · ");
+    const who = split < 0 ? "Office" : item.msg.slice(0, split);
+    const heading = append("div", "", card);
+    const agent = agents.find((a) => a.name === who);
+    if (agent) heading.append(harnessIcon(agent.harness || who));
+    append("b", who, heading);
+    append("time", item.time, heading);
+    append("p", split < 0 ? item.msg : item.msg.slice(split + 3), card);
+  }
+  if (!old?.entry || !logs.includes(old.entry)) cards.replaceChildren(fragment);
+  else {
+    const top = old.offsetTop;
+    cards.prepend(fragment);
+    if (offset > 0) cards.scrollTop = offset + old.offsetTop - top;
+    while (cards.children.length > logs.length) cards.lastElementChild.remove();
+  }
+}
+function showActivity(open) {
+  $("#activity-drawer").hidden = !open;
+  $("#activity").setAttribute("aria-expanded", String(open));
+  if (open) {
+    renderActivity();
+    $(".activity-cards").focus({ preventScroll: true });
+  }
+}
+$("#activity").onclick = () => showActivity(true);
+$("#activity-drawer button").onclick = () => {
+  showActivity(false);
+  $("#activity").focus();
 };
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("#activity-drawer").hidden)
+    $("#activity-drawer button").click();
+});
 function closet(a, initialLook = look(a)) {
   panel("Wardrobe");
   const draft = { ...initialLook };
@@ -1657,6 +1750,11 @@ function detail(i) {
   if (!a) return list(false);
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
   inspector(a, "Details");
+  if (a.managed && live?.local && a.harness === "OpenCode" && a.launchMode === "chat" && !a.projectFolder)
+    action(section, "Reuse task in Build project", () => {
+      panel("Start a harness");
+      studioForm(null, a);
+    });
   const tools = append("div", "");
   tools.className = "agent-actions";
   if (a.parentId == null && (!live || live.local))
@@ -1736,6 +1834,7 @@ function detail(i) {
           ? "Chatting with " + peer.name
           : current.state,
       percent(current),
+      current.model,
       current.detected
         ? "Local · read only"
         : live
@@ -2072,6 +2171,7 @@ $("#settings").onclick = () => {
 function receive(next, walkIn = false) {
   next = completions.retain(agents, next);
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
+  noticeTools(agents, next);
   const { departures, arrivals, updates } = rosterChanges(agents, next);
   for (const { agent } of departures) {
     drafts.delete(agent.id);
@@ -2187,7 +2287,7 @@ $("#connect").onclick = () => {
       modal.close();
       drafts.clear();
       live = link;
-      logs = [];
+      clearActivity();
       agents = [];
       messages.clear();
       completions.clear();
@@ -2214,7 +2314,7 @@ if (
 ) {
   live = { local: true, url: location.origin, status: "Local office", seq: 0 };
   agents = [];
-  logs = [];
+  clearActivity();
   updateBoard([], false);
   sync();
   poll(live);

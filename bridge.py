@@ -124,6 +124,21 @@ def update_agent(data):
             return 409, {"error": "Meeting space occupied."}
         item["venue"] = venue
     old = agents.get(uid, {})
+    if data.get("compacting") is not None:
+        if type(data["compacting"]) is not bool:
+            raise ValueError("compacting")
+        if data["compacting"]:
+            if item["state"] != "active" or data.get("question"):
+                raise ValueError("compacting")
+            item["compacting"] = True
+    if data.get("toolWaitUntil") is not None:
+        until = data["toolWaitUntil"]
+        if (item["state"] != "working" or data.get("question") or type(until) is not int
+                or not 0 < until <= int(time.time() * 1000) + 86400000):
+            raise ValueError("toolWaitUntil")
+        item["toolWaitUntil"] = until
+        item["toolEvent"] = (old["toolEvent"] if old.get("toolWaitUntil") == until
+                             else secrets.token_hex(8))
     if data.get("question"):
         question = field(data, "question", 1000)
         rid = old["requestId"] if old.get("question") == question else secrets.token_hex(12)
@@ -269,7 +284,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
         studio = self.server.studio
-        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal", "/files", "/providers", "/handoff")
+        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal", "/files", "/providers", "/models", "/handoff")
         same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)
@@ -301,7 +316,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403, {})
             if not booking and parts.path == "/actions" and data.get("action") in ("project", "upgrades"):
                 return self.reply(403, {})
-            if parts.path in ("/providers", "/handoff"):
+            if parts.path in ("/providers", "/models", "/handoff"):
                 status, result = studio.external(parts.path[1:], data)
                 return self.reply(status, result)
             share = parts.path in ("/create", "/prompt") and data.get("environment") is True
@@ -314,6 +329,11 @@ class Handler(BaseHTTPRequestHandler):
                     if not hasattr(self.server, "continuity"):
                         self.server.continuity = Continuity()
                     rows = self.server.continuity.reconcile(rows)
+                    # Mark only the returned copies. Continuity retains the
+                    # previous seat and activity until the replacement arrives.
+                    for row in rows:
+                        if row["id"] in self.server.continuity.holds:
+                            row["compacting"] = True
                 # Only the loopback UI gets automatically detected shell excerpts.
                 if not local_ui or parts.path != "/agents":
                     for row in rows:
@@ -382,6 +402,7 @@ def main():
     update.add_argument("--name")
     update.add_argument("--task", required=True)
     update.add_argument("--state", choices=STATES, default="active")
+    update.add_argument("--compacting", action="store_true", help="Context replacement in progress")
     update.add_argument("--progress", type=int, default=0)
     update.add_argument("--question")
     update.add_argument("--meeting")
@@ -392,6 +413,7 @@ def main():
     update.add_argument("--output")
     update.add_argument("--summary")
     update.add_argument("--terminal-input")
+    update.add_argument("--tool-wait-seconds", type=int, help="Known time before this working tool can return")
     update.add_argument("--terminal-output")
     update.add_argument("--exit-code", type=int)
     update.add_argument("--talking-to", dest="talkingTo")
@@ -436,6 +458,11 @@ def main():
         parser.error("Set PIPSHIFT_TOKEN to the bridge token")
     if cmd == "update":
         data["name"] = data.get("name") or data["id"]
+        seconds = data.pop("tool_wait_seconds")
+        if seconds is not None:
+            if not 1 <= seconds <= 86400 or data["state"] != "working":
+                parser.error("Tool waits need --state working and 1 to 86400 seconds.")
+            data["toolWaitUntil"] = int(time.time() * 1000) + seconds * 1000
         screen = {"input": data.pop("terminal_input"), "output": data.pop("terminal_output"),
                   "exitCode": data.pop("exit_code")}
         if any(value is not None for value in screen.values()):

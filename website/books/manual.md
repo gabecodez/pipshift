@@ -16,7 +16,7 @@ Start with the kind of work you want to see. A robot can represent a real conver
 
 ## Set up your first desk
 
-The full-screen guide opens once. Entering the office zooms in as your team walks through the door. Refreshing restores occupied desks. **Skip** takes you straight to the room. Reopen it from **Settings → Replay setup guide**. A browser or app with local storage disabled may show the guide again.
+Pippy leads the first-run guide. Entering the office zooms in as your team walks through the door. Refreshing restores occupied desks. **Skip** takes you straight to the room. Reopen it from **Settings → Replay setup guide**. A browser or app with local storage disabled may show the guide again.
 
 1. **Check the connection.** Desktop and mobile apps start with sound on and remember a mute choice. Web sound starts off. The web demo uses a sample team. Choose **Connect my office** at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.
 2. **Choose your office.** Select a design. The choice applies immediately. Change it later with the paint roller.
@@ -109,7 +109,7 @@ The film button holds a compass angle at each desk. Nearby sounds stand out. Hel
 
 Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and a cheer from idle coworkers and reception.
 
-Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, sleep or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
+Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, take a break or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
 
 > A command can finish between two refreshes. A neutral pose tells you the office has no more specific activity signal at that instant. Check the harness before interpreting silence as a stalled job.
 
@@ -195,7 +195,7 @@ A manager may visit the arcade during context compaction and return when work re
 
 ### Understand a meeting
 
-Open **Agents → Meet in the hall** in any layout. With reception enabled, click the secretary or bell and choose **Meetings**. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
+Open **Agents → Meet in the hall** in any layout. With reception enabled, click Pippy or the bell and choose **Meetings**. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
 > Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
 
@@ -235,7 +235,7 @@ Reception waves when the door opens. Idle workers can dance or cheer. New mini r
 
 Enable sound to hear footsteps, speech, snores and object effects. Soft mouse clicks accompany typing and stop when work pauses. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.
 
-Follow the center aisle to the kitchen. Try the fridge, coffee machine or sink. Click either couch or the arcade in the break room to invite an idle agent. The kitchen upgrade controls both rooms. For keyboard access use **Settings → Explore office items**.
+Follow the kitchen aisle to the lounge, then the arcade. Click a couch or the arcade cabinet to invite an idle agent. Between trips, agents stretch or nod off before a short nap. For keyboard access use **Settings → Explore office items**.
 
 Click the gym mat behind reception to invite an idle agent for two sets of five presses. An adapter can also request workouts, snacks or drinks. A busy station may decline.
 

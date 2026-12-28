@@ -15,6 +15,25 @@ import { tableCenter, floorEnd, rowVenue, pitch, rowZ } from "./navigation.mjs";
 import { completions } from "./lifecycle.mjs";
 import { MeshStandardMaterial } from "three";
 
+// The setup portrait and the lobby share Pippy’s outfit and headset.
+export function createPippy(parent, x = 0, z = 0) {
+  const bot = createRobot(parent, x, z, {
+    Pippy: ["#ff94ab", "#ffed9c", "terminal"],
+  });
+  bot.dress(
+    { name: "Pippy" },
+    {
+      outfit: "Cardigan",
+      color: "Honey",
+      hat: "Headphones",
+      accessory: "Bow tie",
+    },
+  );
+  box(bot.head, ink, 0.81, -0.3, 0.73, 0.1, 0.11, 0.63);
+  box(bot.head, ink, 0.59, -0.3, 1, 0.48, 0.11, 0.12);
+  return bot;
+}
+
 // A cutaway front and two open doorways keep both cross aisles visible.
 export function buildAnnex({
   room,
@@ -239,22 +258,9 @@ export function buildAnnex({
       0.16,
     ).rotation.y = -k * 0.6;
   mat.traverse(node => node.userData.personal = true);
-  const bot = createRobot(lobby, 10.05, 7.08, {
-    Reception: ["#ff94ab", "#ffed9c", "terminal"],
-  });
-  bot.dress(
-    { name: "Reception" },
-    {
-      outfit: "Cardigan",
-      color: "Honey",
-      hat: "Headphones",
-      accessory: "Bow tie",
-    },
-  );
+  const bot = createPippy(lobby, 10.05, 7.08);
   bot.p.rotation.y = 0.3;
   bot.p.position.y = 0.32;
-  box(bot.head, ink, 0.81, -0.3, 0.73, 0.1, 0.11, 0.63);
-  box(bot.head, ink, 0.59, -0.3, 1, 0.48, 0.11, 0.12);
   target(lobby, "Reception", 10.05, 1.65, 7.61, 4.23, 3.34, 2.55);
   function animate(agents, t, reduce, sections, preview) {
     for (const [index, { venue, lamp, update }] of rooms.entries()) {

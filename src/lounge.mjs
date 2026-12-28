@@ -1,5 +1,5 @@
 import { box, cyl, group, soft, orb, ink, rose, paper, gold, lit } from "./geometry.mjs";
-import { arcadeX, arcadeZ, loungePath, sofaX, sofaZ } from "./navigation.mjs";
+import { arcadeX, arcadeZ, arcadeWest, arcadeEast, loungePath, sofas } from "./navigation.mjs";
 
 // One trip per continuous handoff, even if the same marker survives many polls.
 export function contextTrip(actor, agent, traffic) {
@@ -12,20 +12,30 @@ export function contextTrip(actor, agent, traffic) {
 }
 
 export function buildLounge(room, finish, wall, target, movable) {
-  const floor = group(room, 15.715, 0, -14.4);
-  box(floor, finish.base, 0, -0.49, 0, 12.27, 0.42, 9.6);
-  box(floor, finish.edge, 0, -0.22, 0, 12.35, 0.21, 9.7);
-  box(floor, finish.lip, 0, -0.06, 0, 12.35, 0.12, 9.7);
-  wall(15.715, -19.03, 12.27, 0, room);
-  // Keep the route from the kitchen clear in front of the rug.
-  const divider = group(room, 9.58, 0, -15.925);
-  divider.userData.wallSide = "west";
-  box(divider, finish.panel, 0, 0.83, 0, 0.19, 1.66, 6.55);
-  box(divider, finish.sill, 0, 1.68, 0, 0.26, 0.14, 6.55);
+  const west = 9.58;
+  const width = arcadeEast - west;
+  const floor = group(room, west + width / 2, 0, -14.4);
+  box(floor, finish.base, 0, -0.49, 0, width, 0.42, 9.6);
+  box(floor, finish.edge, 0, -0.22, 0, width + 0.08, 0.21, 9.7);
+  box(floor, finish.lip, 0, -0.06, 0, width + 0.08, 0.12, 9.7);
+  wall(floor.position.x, -19.03, width, 0, room);
+  // Leave an uninterrupted three-unit aisle along the front of both rooms.
+  for (const x of [west, arcadeWest]) {
+    const divider = group(room, x, 0, -15.925);
+    divider.userData.wallSide = "west";
+    box(divider, finish.panel, 0, 0.83, 0, 0.19, 1.66, 6.55);
+    box(divider, finish.sill, 0, 1.68, 0, 0.26, 0.14, 6.55);
+  }
+  // Contrast the arcade's checkerboard with the soft lounge rug.
+  const tile = (arcadeEast - arcadeWest) / 6;
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 8; j++)
+    box(room, (i+j)%2 ? 0x7860b6 : 0x57488a,
+      arcadeWest + (i+0.5)*tile, 0.012, -18.6+j*1.2, tile, 0.024, 1.2);
   for (const [i, color] of [0xb888ca, paper, 0xc9adf7].entries())
-    box(floor, color, -1.42, 0.015 + i * 0.014, 0.3, 8.36-i*0.28, 0.025, 4.32-i*0.28);
-  for (const [index, x] of sofaX.entries()) {
-    const sofa = group(room, x, 0, sofaZ);
+    box(room, color, 14.42, 0.015 + i * 0.014, -14.44, 8.36-i*0.28, 0.025, 4.32-i*0.28);
+  for (const [index, seat] of sofas.entries()) {
+    const sofa = group(room, seat.x, 0, seat.z);
+    sofa.rotation.y = Math.atan2(seat.dx, seat.dz);
     target(sofa, index ? "Peach couch" : "Mint couch", 0, 1, 0, 4.25, 2, 1.9);
     soft(sofa, 0x427790, 0, 0.45, 0, 4, 0.68, 1.72);
     for (const sign of [-1,1]) {
@@ -34,7 +44,7 @@ export function buildLounge(room, finish, wall, target, movable) {
       soft(sofa, index ? 0xe58980 : 0x58b4b1, sign*1.91, 0.99, 0, 0.5, 1.03, 1.85);
       soft(sofa, sign > 0 ? gold : rose, sign*1.21, 1.41, -0.07, 0.85, 0.85, 0.43).rotation.z=0.19*sign;
     }
-    const picture = group(sofa);
+    const picture = group(room, index ? 16.98 : seat.x, 0, -17.44);
     picture.userData.wallSide = "north";
     box(picture, finish.frame, 0, 3.13, -1.4, 3.5, 1.72, 0.18);
     box(picture, index ? 0x85cce7 : 0xffb18a, 0, 3.13, -1.28, 3.24, 1.48, 0.05);
@@ -74,13 +84,15 @@ export function playArcade({ hands, head, body }, time, still) {
 
 // Traffic holds the landing spot in front of the sofa. Move just the rig
 // onto the cushion, with the shoes dangling over the front edge.
-export function restOnSofa(worker, age, still) {
+export function restOnSofa(worker, age, still, couch) {
   const { p, body, feet, hands, head } = worker;
   const fraction = still ? 1 : Math.max(0, Math.min(1, (age - 0.26) / 0.72, (12 - age) / 0.72));
   const amount = fraction * fraction * (3 - 2 * fraction);
   const hop = Math.sin(Math.PI * amount);
   const swing = still ? 0 : Math.sin(age * 4.2);
-  p.position.z -= 1.68 * amount;
+  const seat = sofas[couch];
+  p.position.x -= seat.dx * 1.68 * amount;
+  p.position.z -= seat.dz * 1.68 * amount;
   body.position.y += 0.85 * amount + 0.48 * hop;
   body.rotation.x = -0.08 * amount;
   head.rotation.z = 0.08 * amount * swing;

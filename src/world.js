@@ -1,3 +1,4 @@
+import { offDuty, kitchenSchedule, deskBreak, relax, wakeUp } from "./downtime.mjs";
 import { Gaze } from "./gaze.mjs";
 import { enclosure, kitchenWest } from "./perimeter.mjs";
 import { Orbit, OfficeTour, wrap, frameOffice, wallAlpha } from "./camera.mjs";
@@ -14,7 +15,7 @@ import { buildLounge, contextTrip, playArcade, restOnSofa } from "./lounge.mjs";
 import { approachChair, enterDoor, queueReturns } from "./homecoming.mjs";
 import { seasonal } from "./seasonal.mjs";
 import { projectSigns } from "./project-signs.mjs";
-import { buildAnnex } from "./annex.mjs";
+import { buildAnnex, createPippy } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { climb, shareKeys, onDesk, leanToShare } from "./mini-keys.mjs";
 import { runRoundups } from "./roundup.mjs";
@@ -36,6 +37,8 @@ import {
   chairZ,
   gymPath,
   loungePath,
+  sofas,
+  arcadeEast,
   kitchenPath,
   coolerOffset,
   kitchenX,
@@ -547,7 +550,7 @@ const gym = buildGym({
   wall: (...args) => wall(...args, gymRoom),
   target,
 });
-let arcadeRequest = false, nextGame = 95, loungeTurn = 0;
+let arcadeRequest = false, kitchenBreak = kitchenSchedule(), loungeTurn = 0;
 let workouts = workoutSchedule(),
   gymRequest = false;
 const started = new Map();
@@ -1033,7 +1036,10 @@ function accessories(p, i, panels, cup) {
       orb(planet, paper, -0.19, 0.27, 0.25, 0.07, 0.07);
     }
     if (name === "arcade") {
-      o.rotation.y = 0.36;
+      // Keep the tilted cabinet between the mug and both cubicle panels.
+      o.position.x = 0.1;
+      o.rotation.y = 0.24;
+      o.scale.set(0.71, 0.9, 0.76);
       box(o, ink, 0, 0.68, 0, 0.86, 1.36, 0.55);
       box(o, cup, 0, 1.29, 0.09, 0.96, 0.22, 0.79);
       box(o, gold, 0, 1.29, 0.5, 0.58, 0.077, 0.04);
@@ -1043,7 +1049,9 @@ function accessories(p, i, panels, cup) {
         box(o, mint, side * 0.2, 0.77, 0.32, 0.09, 0.1, 0.03);
         box(o, ink, side * 0.09, 0.9, 0.34, 0.056, 0.06, 0.02);
       }
-      box(o, cup, 0, 0.5, 0.19, 0.96, 0.18, 0.93);
+      // Recess the controls into the case. Only the case owns the rear
+      // face at z = -0.275. The front edge stays at the joystick ledge.
+      box(o, cup, 0, 0.5, 0.225, 0.96, 0.18, 0.86);
       cyl(o, paper, -0.24, 0.68, 0.5, 0.035, 0.18);
       orb(o, rose, -0.24, 0.78, 0.5, 0.094, 0.094);
       for (const x of [0.12, 0.3]) cyl(o, gold, x, 0.62, 0.51, 0.065, 0.07);
@@ -1103,9 +1111,11 @@ function desk(x, z, i, owner = room) {
     if (w > d || u < 0) panel.userData.wallSide = w > d ? "north" : "west";
     // Keep the pedestal and rear rail attached to the desk when the near
     // partition fades. The short logo panel remains solid at every angle.
-    box(p, wallColor, u, 0.56, v, w, 1.11, d);
-    box(p, finish.frame, u, 1.14, v, w + 0.02, 0.08, d + 0.02);
-    box(panel, wallColor, u, 1.56, v, w, 0.78, d);
+    if (panel.userData.wallSide) {
+      box(p, wallColor, u, 0.56, v, w, 1.11, d);
+      box(p, finish.frame, u, 1.14, v, w + 0.02, 0.08, d + 0.02);
+      box(panel, wallColor, u, 1.56, v, w, 0.78, d);
+    } else box(panel, wallColor, u, 0.98, v, w, 1.95, d);
     box(panel, finish.frame, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
     box(p, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
   }
@@ -1295,6 +1305,9 @@ function showOutfit() {
 function renderSample({ canvas: sample, agent, data, angle, face }) {
   if (!sample.isConnected) return;
   const side = drawPortrait(agent, data, angle, face, sample.width, face === false);
+  copyPortrait(sample, side);
+}
+function copyPortrait(sample, side) {
   sample.getContext("2d").clearRect(0, 0, sample.width, sample.height);
   sample
     .getContext("2d")
@@ -1312,24 +1325,58 @@ function renderSample({ canvas: sample, agent, data, angle, face }) {
   gl.setViewport(0, 0, canvas.width, canvas.height);
 }
 
+function portraitStudio(model) {
+  const studio = new T.Scene();
+  studio.add(model.p, new T.HemisphereLight(0xfffaff, 0xffdeec, 2.35));
+  const lamp = new T.DirectionalLight(0xfff7ed, 1.95);
+  lamp.position.set(3, 7, 4);
+  studio.add(lamp);
+  model.p.position.set(0, 0, 0);
+  model.body.position.y = -0.58;
+  model.feet.forEach((f) => (f.position.y = 0.2));
+  model.hands.forEach((h, i) => h.position.set(i ? 0.67 : -0.67, 1.16, 0.23));
+  const lens = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 40);
+  lens.position.set(0, 3.25, 9);
+  lens.lookAt(0, 1.39, 0);
+  return { studio, model, lens };
+}
+
+// Keep the guide independent of the lobby upgrade and the live office clock.
+let guide;
+export function drawGuide(sample, dt, reduce) {
+  if (!guide) {
+    guide = portraitStudio(createPippy(new T.Group()));
+    guide.gaze = new Gaze();
+    guide.lens.zoom = 1.3;
+    guide.lens.lookAt(0, 1.18, 0);
+    guide.lens.updateProjectionMatrix();
+  }
+  if (guide.sample !== sample) {
+    guide.sample = sample;
+    guide.age = 0;
+  } else if (reduce) return;
+  const { model, studio, lens } = guide;
+  const t = reduce ? 0 : (guide.age += dt);
+  const wave = sample.dataset.step === "0" && t < 1.7;
+  model.p.rotation.y = 0.18;
+  model.head.rotation.z = reduce ? 0 : 0.08 * Math.sin(3 * t);
+  model.body.position.y = -0.58 + 0.045 * Math.sin(3.5 * t);
+  model.hands[0].position.set(wave ? -1.05 + 0.18 * Math.sin(12 * t) : -0.64,
+    wave ? 2.05 : 1.18, 0.42);
+  model.hands[1].position.set(0.7, 1.32 + 0.08 * Math.sin(5 * t), 0.45);
+  model.mouth.scale.y = t < 2.7 ? 1 + 1.7 * Math.abs(Math.sin(13 * t)) : 1;
+  for (const eye of model.eyes) eye.scale.y = 1;
+  guide.gaze.add(model, model, "dialogue");
+  guide.gaze.update(dt, reduce);
+  const side = Math.min(canvas.width, canvas.height, sample.width);
+  gl.setViewport(0, 0, side, side);
+  gl.render(studio, lens);
+  copyPortrait(sample, side);
+}
+
 // The homepage turntable and in-office wardrobe share a camera and rig.
 export function drawPortrait(agent, data, angle, face = false, limit = Infinity, card = false) {
-  if (!portrait) {
-    const studio = new T.Scene(),
-      model = robotAtSeat(0);
-    studio.add(model.p, new T.HemisphereLight(0xfffaff, 0xffdeec, 2.35));
-    const lamp = new T.DirectionalLight(0xfff7ed, 1.95);
-    lamp.position.set(3, 7, 4);
-    studio.add(lamp);
-    model.p.position.set(0, 0, 0);
-    model.body.position.y = -0.58;
-    model.feet.forEach((f) => (f.position.y = 0.2));
-    model.hands.forEach((h, i) => h.position.set(i ? 0.67 : -0.67, 1.16, 0.23));
-    const lens = new T.OrthographicCamera(-2, 2, 2, -2, 0.1, 40);
-    lens.position.set(0, 3.25, 9);
-    lens.lookAt(0, 1.39, 0);
-    portrait = { studio, model, lens };
-  }
+  portrait ??= portraitStudio(robotAtSeat(0));
   const { studio, model, lens } = portrait;
   model.dress(agent, data);
   model.p.rotation.y = angle;
@@ -1591,10 +1638,10 @@ function exits(t, dt, reduce, returning, closing) {
 }
 let outing = null;
 const seenBreaks = new Map();
-export function gymVisitor() {
-  return outing?.gym ? outing.uid : undefined;
+export function breakVisitor() {
+  return outing?.uid;
 }
-function breaks(agents, groups, t, bays, plans) {
+function breaks(agents, groups, t, bays, plans, busy, reduce) {
   for (const a of agents)
     if (!a.compacting) delete movement.actors.get(a.id).tookBreak;
   if (outing) {
@@ -1617,7 +1664,8 @@ function breaks(agents, groups, t, bays, plans) {
       a.summary !== outing.summary ||
       groups[i].length > 1 ||
       (arrival != null && t >= arrival + (outing.gym ? workoutSeconds : outing.lounge ? 12 : 4)) ||
-      (outing.handoff ? !a.compacting : outing.call ? !stillWaiting(outing, a) : a.state !== "idle")
+      (outing.handoff ? !a.compacting : outing.call ? !stillWaiting(outing, a)
+        : outing.automatic ? !offDuty(a, completions.pending(a)) : a.state !== "idle")
     )
       outing = null;
   }
@@ -1652,36 +1700,31 @@ function breaks(agents, groups, t, bays, plans) {
       }
     }
   }
-  if (automatic && upgrades.kitchen && !preview && (arcadeRequest || (!gymRequest && t >= nextGame))) {
-    const choice = arcadeRequest || ["Mint couch", "Arcade", "Peach couch"][loungeTurn++ % 3];
-    const couch = choice === "Arcade" ? null : Number(choice === "Peach couch");
+  const available = j => {
+    const a = agents[j];
+    const actor = movement.actors.get(a.id);
+    return offDuty(a, completions.pending(a)) && !busy.has(a.id) && !actor.leg &&
+      !actor.play?.trip && !plans.has(a.id) && !arrivals.has(a.id) &&
+      !visits.has(j) && groups[j].length === 1;
+  };
+  if (automatic && !preview && upgrades.gym && !arcadeRequest && (!reduce || gymRequest)) {
+    i = workouts(agents, t, available, gymRequest);
+    gymRequest = false;
+  }
+  if (automatic && i < 0 && !preview && upgrades.kitchen && (!reduce || arcadeRequest)) {
+    const trip = kitchenBreak(agents.length, t, available, arcadeRequest);
     arcadeRequest = false;
-    nextGame = t + 136;
-    const j = agents.findIndex((a, index) => a.state === "idle" && !a.question && !a.outing &&
-      !a.meeting && !a.dispute && a.talkingTo == null && groups[index].length === 1 &&
-      !visits.has(index) && !arrivals.has(a.id) && !plans.has(a.id) && !pats.has(a.id) &&
-      dialogue?.id !== a.id);
-    if (j >= 0) {
-      const a = agents[j];
-      outing = { i:j, uid:a.id, path:loungePath(pets[bays[j]].home, couch), lounge:true, couch,
-        automatic, output:a.output, summary:a.summary };
+    if (trip) {
+      const { i: j, activity } = trip;
+      const a = agents[j], home = pets[bays[j]].home;
+      const lounge = activity !== "water" && activity !== "snack";
+      const snack = activity === "snack";
+      const couch = activity === "Mint couch" ? 0 : activity === "Peach couch" ? 1 : null;
+      const path = lounge ? loungePath(home, couch) : kitchenPath(home, snack);
+      outing = { i: j, uid: a.id, path, lounge, snack, couch,
+        automatic, output: a.output, summary: a.summary };
       return;
     }
-  }
-  if (automatic && upgrades.gym && !preview) {
-    i = workouts(
-      agents,
-      t,
-      (j) =>
-        groups[j].length === 1 &&
-        !visits.has(j) &&
-        !arrivals.has(agents[j].id) &&
-        !agents[j].dispute &&
-        !plans.has(agents[j].id) &&
-        !pats.has(agents[j].id),
-      gymRequest,
-    );
-    gymRequest = false;
   }
   if (i >= 0) {
     const { id, kind } = agents[i].outing ?? { kind: "gym" };
@@ -1759,7 +1802,7 @@ function drawMinis(
         m.p.visible && !actor.leg && !actor.visit && play?.reading == null
           ? completions.wave(a, t)
           : null;
-      const sleeping =
+      const quiet =
         m.p.visible &&
         !actor.leg &&
         !actor.visit &&
@@ -1769,7 +1812,9 @@ function drawMinis(
         wave == null &&
         dialogue?.id !== a.id &&
         !chatting &&
-        (a.state === "idle" || a.state === "done");
+        !pats.has(a.id) && offDuty(a, completions.pending(a));
+      const rest = deskBreak(actor, quiet, dt, index, reduce);
+      const sleeping = rest === "nap";
       const pose = deskPose(a, interrupted || actor.leg || actor.visit);
       const playing = play && (actor.visit || play.settled);
       if (!actor.leg) {
@@ -1804,7 +1849,7 @@ function drawMinis(
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) => h.position.set(k ? 0.47 : -0.47, 1.34, 0.49));
       m.eyes.forEach((e) => (e.scale.y = sleeping ? 0.1 : 1));
-      gaze.add(actor, m, sleeping ? "sleep" : dialogue?.id === a.id ? "dialogue"
+      gaze.add(actor, m, sleeping || rest === "doze" ? "sleep" : dialogue?.id === a.id ? "dialogue"
         : perch?.typing || perch?.watching ? "screen" : "free");
       if (perch) perchMini(m, perch, s, reduce);
       else if (
@@ -1814,6 +1859,7 @@ function drawMinis(
         !cheerFor(a, t)
       )
         deskGesture(m, pose, s, reduce);
+      relax(m, rest, actor.quietTime);
       if (playing) toddle(m, actor, play, s);
       if (play?.reading >= 0) {
         if (play.reading < 1.55) {
@@ -1832,6 +1878,7 @@ function drawMinis(
       );
       affection(m, a, reduce);
       snore(m, sleeping, s, reduce);
+      wakeUp(m, actor, rest, dt, reduce);
       if (dt > 0 && actor.visible) {
         if (play?.reply) effect("reply", 0.2, 0, loudness(m.p.position));
         if (sleeping)
@@ -2028,7 +2075,7 @@ export function resize(factor = 1, x = 0, y = 0, anchor = null, shotScale = null
     const rooms = focus
       ? [[west, 7.65, rowZ(focus.start) - 2.5, rowZ(focus.end - 1) + 6]]
       : [[west, 7.65, -5.85, maxZ], [7.65, east, -5.85, 12.3]];
-    if (hasHall) rooms.push([kitchenWest - 0.13, 22, -19.4, -9.6]);
+    if (hasHall) rooms.push([kitchenWest - 0.13, arcadeEast + 0.25, -19.4, -9.6]);
     if (!focus && upgrades.extraRooms) rooms.push([7.65, 21.85, 3.58, maxZ]);
     const view = frameOffice(orbit.yaw, rooms, w, h - (w < 650 ? 144 : 128));
     if (shotScale) zoom = view.scale / shotScale;
@@ -2117,7 +2164,7 @@ export function reset() {
   seenBreaks.clear();
   workouts = workoutSchedule();
   arcadeRequest = false;
-  nextGame = 95;
+  kitchenBreak = kitchenSchedule();
   gymRequest = false;
   movement = new OfficeTraffic();
   for (const d of departures) d.active = d.p.visible = false;
@@ -2300,7 +2347,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!computers.has(bay)) computers.set(bay, index);
   plaques.forEach((apply, i) => apply(seated.get(i)));
   const groups = meetingGroups(agents);
-  breaks(agents, groups, t, bays, plans);
+  breaks(agents, groups, t, bays, plans, busy, reduce);
   if (outing && returning.has(outing.uid)) outing = null;
   animateLounge(t, (outing?.lounge && outing.couch == null) || started.has("Arcade"), reduce);
   for (const weight of gym.weights) weight.visible = false;
@@ -2464,7 +2511,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       other === undefined &&
       !pats.has(agent.id) &&
       canDance(agent);
-    const sleeping =
+    const quiet =
       !dancing &&
       !cheering &&
       !play &&
@@ -2472,7 +2519,9 @@ export function draw(all, t, dt, labels, reduce, demo) {
       !away &&
       other === undefined &&
       wave == null &&
-      (agent.state === "idle" || agent.state === "done");
+      !pats.has(agent.id) && offDuty(agent, completions.pending(agent));
+    const rest = deskBreak(actor, quiet, dt, i, reduce);
+    const sleeping = rest === "nap";
     const walk = actor.angle != null,
       pose = deskPose(
         agent,
@@ -2490,7 +2539,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       waiting = typeCall(actor, agent, pose === "typing" && !walk, dt),
       work = pose === "typing" && !waiting,
       watching = (pose === "typing" && waiting) || (pose === "listening" && !!agent.toolEvent);
-    gaze.add(actor, pets[i], sleeping ? "sleep" : addressing ? "dialogue"
+    gaze.add(actor, pets[i], sleeping || rest === "doze" ? "sleep" : addressing ? "dialogue"
       : work || watching ? "screen" : "free");
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
@@ -2524,7 +2573,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       face(p, Math.atan2(dir.x, dir.z), dt, reduce);
     } else if (stop) {
       const reach = Math.PI;
-      face(p, seatedBreak ? 0 : holding || training ? 0.52 : reach, dt, reduce);
+      face(p, seatedBreak ? Math.atan2(sofas[outing.couch].dx, sofas[outing.couch].dz) : holding || training ? 0.52 : reach, dt, reduce);
     } else if (!walk) {
       const monitor = new T.Vector3(
         seats[bays[i]][0] - 1.18,
@@ -2600,6 +2649,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     body.rotation.x = 0;
     if (!calling) deskGesture(pets[i], watching ? "watching" : pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
+    relax(pets[i], rest, actor.quietTime);
     if (work && sharing.has(bays[i]))
       leanToShare(pets[i], seats[bays[i]], sharing.get(bays[i]), s, reduce);
     if (calling && play.reading >= 0) {
@@ -2616,9 +2666,10 @@ export function draw(all, t, dt, labels, reduce, demo) {
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, cheering, s);
     affection(pets[i], agent, reduce);
     if (training) exercise(pets[i], gym.weights, atStation, reduce);
-    if (seatedBreak) restOnSofa(pets[i], atStation, reduce);
+    if (seatedBreak) restOnSofa(pets[i], atStation, reduce, outing.couch);
     else if (gaming) playArcade(pets[i], atStation, reduce);
     snore(pets[i], sleeping, s, reduce);
+    wakeUp(pets[i], actor, rest, dt, reduce);
     if (dt > 0) {
       if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));
       if (work) audio.typing = Math.max(audio.typing, loudness(p.position));

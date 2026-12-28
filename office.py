@@ -83,17 +83,19 @@ def environment(rows, uid=None, upgrades=None):
         "styleOptions": {"look": LOOK} if occupant.get("parentId") else STYLE,
         "entrance": {"location": "front right", "door": "automatic"},
         "bulletinBoard": {"location": "reception corridor", "maxCharacters": NOTE_LIMIT},
-        "breakRoom": {"location": "beside the kitchen", "stations": ["sofa", "arcade"]},
+        "breakRoom": {"location": "beside the kitchen", "stations": ["sofa"]},
+        "arcade": {"location": "past the break room", "stations": ["arcade"]},
         "kitchen": {"location": "through the back hallway", "stations": ["water", "snack"],
                     "busy": any((a.get("outing") or {}).get("kind") in ("snack","water") for a in rows)},
         "gym": {"location": "back right, along the first aisle", "stations": ["dumbbells"],
                 "busy": any((a.get("outing") or {}).get("kind") == "gym" for a in rows)},
-        "lobby": {"location": "front entrance", "service": "office status"},
+        "lobby": {"location": "front entrance", "service": "office status", "receptionist": "Pippy"},
         "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}
                             for key in rooms if room_enabled(upgrades, key)},
         "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
-    for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("kitchen", "breakRoom"), ("gym", "gym")):
+    for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("kitchen", "breakRoom"),
+                      ("kitchen", "arcade"), ("gym", "gym")):
         if not upgrades.get(key):
             del scene[room]
     return scene

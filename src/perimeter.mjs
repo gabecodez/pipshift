@@ -1,5 +1,5 @@
 import { box, group } from "./geometry.mjs";
-import { entranceX, floorEnd, pitch, kitchenX } from "./navigation.mjs";
+import { entranceX, floorEnd, pitch, kitchenX, arcadeEast } from "./navigation.mjs";
 
 export const kitchenWest = kitchenX - 0.4;
 
@@ -28,8 +28,8 @@ export function outline(upgrades, extraRows) {
     add("west", -1.7, -9.6, -5.68);
     add("east", 1.7, -9.6, -5.68);
     add("south", -9.6, kitchenWest, -1.7);
-    add("south", -9.6, 1.7, 21.85);
-    add("east", 21.85, -19.2, -9.6);
+    add("south", -9.6, 1.7, arcadeEast);
+    add("east", arcadeEast, -19.2, -9.6);
   }
   return {door, spans};
 }

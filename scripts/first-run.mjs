@@ -107,12 +107,16 @@ try {
           el.offsetWidth === innerWidth && el.offsetHeight === innerHeight,
       ),
   );
+  await page.locator(".guide-line").getByText("Pippy", { exact: true }).waitFor();
+  assert(await button("Skip").isVisible());
   await save("welcome");
   await click("Next");
   await page.click('[data-design="arcade"]');
   await page.waitForSelector('[data-design="arcade"][aria-pressed=true]');
+  assert(await button("Skip").isVisible());
   await save("room");
   await click("Next");
+  assert(await button("Skip").isVisible());
   await click("Enter office");
   await page.reload();
   await page.waitForSelector(".tag", { state: "attached" });

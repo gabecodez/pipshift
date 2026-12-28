@@ -91,11 +91,11 @@ export function demoMind(
     lastChat = -10,
     lastBreak = -15,
     lastMeeting = -10;
-  let exercising;
+  let onBreak;
   function available(a) {
     return (
       !a.question &&
-      a.id !== exercising &&
+      a.id !== onBreak &&
       !a.dispute &&
       !a.outing &&
       !a.meeting &&
@@ -115,8 +115,8 @@ export function demoMind(
     lastChat = t;
     gathering = null;
   }
-  return function decide(t, gymVisitor) {
-    exercising = gymVisitor;
+  return function decide(t, visitor) {
+    onBreak = visitor;
     for (const a of workers)
       if (a.outing && (a.state !== "idle" || !upgrades.kitchen || t >= a.outing.end || a.question))
         delete a.outing;
@@ -241,7 +241,7 @@ export function demoMind(
       }
       if (
         upgrades.kitchen &&
-        exercising == null &&
+        onBreak == null &&
         t >= plan.breakAt &&
         t - lastBreak >= 15
       ) {

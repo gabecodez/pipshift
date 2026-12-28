@@ -146,16 +146,23 @@ export function kitchenPath(home, snack) {
   return path;
 }
 // Pass in front of the island and stools before turning up to the cabinet.
-export const arcadeX = 20.15, arcadeZ = -16.03;
-export const sofaX = [12.08, 16.46], sofaZ = -17.44;
+export const arcadeWest = 19.75, arcadeEast = 25.85;
+export const arcadeX = (arcadeWest + arcadeEast) / 2, arcadeZ = -15.48;
+// The approach, seat animation and furniture share a single outward normal.
+export const sofas = [
+  { x: 12.65, z: -17.44, dx: 0, dz: 1 },
+  { x: 18.32, z: -15.28, dx: -1, dz: 0 },
+];
 export function loungePath(home, couch = null) {
-  const x = couch == null ? arcadeX : sofaX[couch];
+  const seat = sofas[couch];
+  const x = seat ? seat.x + seat.dx * 2.03 : arcadeX;
+  const z = seat ? seat.z + seat.dz * 2.03 : arcadeZ;
   return [
     ...kitchenPath(home, true),
     point(3.5, kitchenZ - 0.34),
     point(3.5, -11.07),
     point(x, -11.07),
-    point(x, couch == null ? arcadeZ : sofaZ + 2.03),
+    point(x, z),
   ];
 }
 export function visitPath(home, host) {

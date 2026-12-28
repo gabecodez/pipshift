@@ -2,7 +2,7 @@ import { cameraControls, wrap } from "./camera.mjs";
 import { attachText, healthView, workView } from "./inspection.mjs";
 import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
 import "./cursor.mjs";
-import { effect, soundOn, audioEnabled } from "./sounds.mjs";
+import { effect, soundOn, audioEnabled, stopLoops } from "./sounds.mjs";
 import { markPicker, harnessIcon } from "./harness-icons.mjs";
 import { layout } from "./navigation.mjs";
 import { projectDirectory, projectPicker } from "./directory.mjs";
@@ -40,7 +40,7 @@ import {
   focusAgent,
   queueFace,
   openOffice,
-  gymVisitor,
+  breakVisitor,
   address,
   leave,
   enter,
@@ -54,6 +54,7 @@ import {
   pat,
   tryOn,
   drawPortrait,
+  drawGuide,
   changeDesign,
   currentDesign,
 } from "./world";
@@ -438,12 +439,12 @@ function tick() {
     return;
   }
   expireBookings(agents, n);
-  const exercising = gymVisitor();
+  const onBreak = breakVisitor();
   // Give the simulated team staggered gaps between work blocks. The same
   // idle-only break rules then apply to demo and connected desks.
   for (const a of agents) {
     if (a.managed || a.question || a.meeting || a.dispute || a.outing ||
-        a.id === exercising || a.talkingTo != null ||
+        a.id === onBreak || a.talkingTo != null ||
         agents.some((other) => other.talkingTo === a.id)) continue;
     const id = a.parentId ?? a.id;
     if ((n + 45 + id * 11) % 90 < 36) {
@@ -456,7 +457,7 @@ function tick() {
       delete a.resumeState;
     }
   }
-  decide(n, exercising);
+  decide(n, onBreak);
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
       a.state = "done";
@@ -482,7 +483,7 @@ function tick() {
         completions.pending(a) ||
         a.state === "idle" ||
         a.managed ||
-        a.id === exercising ||
+        a.id === onBreak ||
         a.dispute ||
         a.parentId != null ||
         a.meeting ||
@@ -527,7 +528,7 @@ function tick() {
         !b.managed &&
         !completions.pending(b) &&
         !b.outing &&
-        b.id !== exercising &&
+        b.id !== onBreak &&
         !b.dispute &&
         !b.meeting &&
         b.talkingTo == null &&
@@ -611,6 +612,12 @@ if (preview) {
 }
 function frame(ms) {
   requestAnimationFrame(frame);
+  if (modal.open && modal.classList.contains("setup-tour")) {
+    if (ms - last < 60) return;
+    drawGuide(section.querySelector(".pippy"), Math.min(0.1, (ms - last) / 1000), reduce);
+    last = ms;
+    return;
+  }
   if (firstTour || (preview && previewReady && paused)) return;
   if (ms - last < (preview ? 49 : 33)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
@@ -1029,7 +1036,7 @@ function dialogue(index) {
   const a = desk ? null : agents[index];
   if (!desk && !a) return;
   hover(-1);
-  panel(desk ? "Reception" : a.name);
+  panel(desk ? "Pippy" : a.name);
   modal.classList.add("dialogue");
   address(desk ? null : a.id, modal);
   const line = append("p", "");
@@ -2171,6 +2178,7 @@ function completeTour() {
   openOffice(agents, reduce);
 }
 function setupTour() {
+  stopLoops();
   startGuide({
     panel,
     append,

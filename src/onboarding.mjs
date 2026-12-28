@@ -44,26 +44,34 @@ export function startGuide({
     modal.classList.add("setup-tour");
     const header = append("div", "");
     header.className = "tour-header";
-    const img = append("img", "", header);
-    img.src = "logo.svg";
-    img.alt = "";
     const status = append("div", "", header);
     append("strong", "Step " + (step + 1) + " of 3", status);
     const track = append("div", "", status);
     track.className = "tour-track";
     for (let i = 0; i < 3; i++)
       append("span", "", track).classList.toggle("filled", i <= step);
+    action(header, "Skip", () => finish(), "skip-guide");
+    const host = append("div", "");
+    host.className = "guide-host";
+    const portrait = append("canvas", "", host);
+    portrait.width = portrait.height = 96;
+    portrait.className = "pippy";
+    portrait.dataset.step = step;
+    portrait.setAttribute("aria-hidden", "true");
+    const bubble = append("div", "", host);
+    bubble.className = "guide-line";
+    bubble.setAttribute("role", "status");
+    append("strong", "Pippy", bubble);
+    const say = message => append("p", message, bubble);
     if (!step) {
-      append(
-        "p",
-        local
-          ? "Your local office finds supported sessions on this computer. Open a harness and start a task to see its agent walk in."
-          : link
-            ? "Your office is connected. Each desk shows the activity reported by your bridge."
-            : phone
-              ? "Explore the sample team or connect to your own office with a trusted HTTPS bridge and a Pipshift token."
-              : "Start with the sample team. Their replies are scripted, so you can explore without an account.",
-      );
+      const hello = "Hi, I’m Pippy! I run the front desk. ";
+      say(hello + (local
+        ? "Open a supported harness and start a task. I’ll show you where your agent sits."
+        : link
+          ? "Your office is connected. I’ll show you how to check on your team."
+          : phone
+            ? "I’ll show you around. You can try the sample team or connect to your own office."
+            : "I’ll show you how to talk to your team."));
       const soundLabel = append("label", "");
       const sound = append("input", "", soundLabel);
       sound.type = "checkbox";
@@ -90,8 +98,8 @@ export function startGuide({
         append(
           "p",
           phone
-            ? "Start real agents on your computer. This app can read updates and message connected inboxes."
-            : "To see local agents, open the desktop app or run the bridge on your computer. You can also connect with a bridge URL and token.",
+            ? "Start agents on your computer. Connect here with your trusted HTTPS bridge and Pipshift token."
+            : "The demo uses scripted replies. Connect a bridge or open the desktop app for live agents.",
         ).className = "tour-note";
         const guide = append("a", "Setup instructions ↗");
         guide.href = "https://pipshift.tech/manual.html";
@@ -99,10 +107,7 @@ export function startGuide({
         guide.rel = "noopener";
       }
     } else if (step === 1) {
-      append(
-        "p",
-        "Pick a design. You start with a kitchen, gym, reception and one shared conference room. Use the paint roller to change them later.",
-      );
+      say("Pick a room you like. You can use the paint roller later to change the design or add rooms.");
       roomChoices((saved) => {
         note.textContent = saved
           ? "Saved on this device."
@@ -110,13 +115,10 @@ export function startGuide({
       });
       const note = append("small", "");
     } else {
+      say("Tap a robot to chat or check its work. If you lose track of someone, open Agents. You can ask me for an update at reception.");
       append(
         "p",
-        "Select a robot or open Agents. Use Chat for messages, Terminal for console commands and Details for progress, outfits and finished work.",
-      );
-      append(
-        "p",
-        "Open Inbox to answer questions. A waving agent has a result for you.",
+        "When an agent waves, open Inbox to review its work. Questions arrive there too.",
       ).className = "tour-note";
       if (!link)
         action(section, "Connect my office", () => finish("connect"), "row");
@@ -131,9 +133,7 @@ export function startGuide({
     }
     const footer = append("div", "");
     footer.className = "tour-actions";
-    action(footer, step ? "Back" : "Skip", () =>
-      step ? show(step - 1) : finish(),
-    );
+    if (step) action(footer, "Back", () => show(step - 1));
     const next = action(
       footer,
       step === 2 ? "Enter office" : "Next",

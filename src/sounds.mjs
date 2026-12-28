@@ -185,7 +185,7 @@ export const snoring = loop("snore", () => 1);
 export const typing = loop("keys", () => 2 ** (-2 / 12));
 export const talking = loop("babble", () => 0.94 + Math.random() * 0.16);
 export const babyTalking = loop("babble", () => 1.49 + Math.random() * 0.15);
-function stopLoops() {
+export function stopLoops() {
   snoring(false);
   typing(false);
   talking(false);

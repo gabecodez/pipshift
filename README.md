@@ -12,7 +12,7 @@
 
 ## Explore the office
 
-The first-run guide fills the screen. The desktop and mobile apps start with sound on and remember when you mute it. The web office starts muted. Pick a design and enter the office. The camera zooms in while agents arrive. Reloading restores occupied desks. Replay the guide from **Settings → Replay setup guide**.
+Pippy, the office secretary, shows you around on first launch. Choose **Skip** at any step to enter the office. The desktop and mobile apps start with sound on and remember when you mute it. The web office starts muted. Pick a design and enter the office. The camera zooms in while agents arrive. Reloading restores occupied desks. Replay the guide from **Settings → Replay setup guide**.
 
 Select an avatar for a short conversation. Click a computer for its current task, output, terminal excerpt and files. **Agents** opens the full panel with **Chat**, **Files**, **Terminal**, **Health** and **Details**. Use **+ File** in chat to copy a UTF-8 text file into a draft. Review it before sending. The message limit is 4,000 characters including the filename.
 
@@ -52,7 +52,7 @@ The local bridge uses a reported working directory, the nearest Git worktree or 
 
 ### Lobby and meetings
 
-Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster and flags questions and completed tasks. Choose **Meetings** to see available spaces. Open the Inbox from there to respond. An offline office shows the last known status.
+Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. Pippy summarizes the roster and flags questions and completed tasks. Choose **Meetings** to see available spaces. Open the Inbox from there to respond. An offline office shows the last known status.
 
 Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. Competing requests from separate projects can trigger a ten-second paper-ball fight. The original booking stands. These are visual meetings. Messages still travel through the harnesses.
 
@@ -72,7 +72,7 @@ Click the board behind reception or the yellow note button beside the paint roll
 
 In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
 
-Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Walk past the fruit bowl to the break room. Click either couch to invite an idle agent to sit or the arcade to invite one to play. The kitchen upgrade includes this room. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Walk past the fruit bowl to the break room, then continue to the separate arcade. Both rooms come with the kitchen. Select a couch or the arcade cabinet to invite an idle agent. Between tasks, agents take turns visiting these rooms, grabbing a drink or snack and exercising. At their desks they stretch, look around and sometimes get drowsy. After seven uninterrupted seconds of nodding off, they nap for six seconds. They wake with a bounce and a stretch. A new task or conversation wakes them immediately. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
 
 ### Talk to a robot
 
@@ -257,7 +257,7 @@ Adapters may publish `"context":{"used":12000,"limit":64000}`, `"files":[{"name"
 
 ### Context compaction and handoffs
 
-A context reset can happen partway through a task. The same agent keeps its assigned desk. An explicit compaction or handoff can trigger one trip to the break room while work is paused. Resuming work recalls the agent. Private handoff summaries stay out of the office. A marked session can disappear for up to 30 seconds while its transcript is replaced. Normal closes still take effect immediately. A completed task can still trigger a wave.
+A context reset can happen partway through a task. The same agent keeps its assigned desk. An explicit compaction or handoff can trigger one trip to the arcade while work is paused. Resuming work recalls the agent. Private handoff summaries stay out of the office. A marked session can disappear for up to 30 seconds while its transcript is replaced. Normal closes still take effect immediately. A completed task can still trigger a wave.
 
 The bridge follows a stable session ID automatically. If a replacement transcript changes IDs, the Pi session header or JSONL session metadata can identify its predecessor with `continuedFromSessionId` or `continued_from_session_id` in the same harness. These links are separate from subagent parent IDs. Without an explicit link, unrelated sessions stay separate.
 

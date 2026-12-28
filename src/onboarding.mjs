@@ -93,7 +93,7 @@ export function startGuide({
     } else if (step === 1) {
       append(
         "p",
-        "Pick a room to preview it. You can switch again with Office design.",
+        "Pick a design. Use the paint roller later to add a kitchen, gym, reception or conference rooms.",
       );
       roomChoices((saved) => {
         note.textContent = saved

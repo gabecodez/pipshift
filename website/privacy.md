@@ -12,6 +12,8 @@ By default, the office requests the latest public release from GitHub at startup
 
 ## Connecting an office
 
+The local bridge saves four office upgrade switches in its configuration folder under `pipshift/office.json`. The demo saves its own switches in your browser. An Orca journal can identify a Codex session and its thread changes. Pipshift matches those identifiers locally.
+
 The local office groups agents using working directories, Git worktree roots and workspace identifiers when available. It uses folder names and opaque identifiers in the local roster. The grouping feature keeps full paths off the roster. Project labels supplied by an adapter can be visible to connected clients.
 
 The local bridge can read supported session records and, on Linux, check running processes for agents. An office can show names, status, tasks, visible assistant text and selected command previews. These can contain sensitive project details. Use a trusted computer. To turn off automatic discovery, start the bridge with `python3 bridge.py serve --manual`.

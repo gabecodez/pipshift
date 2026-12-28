@@ -79,13 +79,19 @@ Stop your own foreground server with Ctrl+C. To restart, change into the same ch
 
 Open **Agents** to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use **Reset view** to see everyone. Questions and finished tasks from every project still appear in **Inbox**.
 
-A project gets adjacent rows of two cubicles. Each row has a matching conference room across the aisle. The kitchen and front desk serve everyone. A manager’s miniatures stay in the same project.
+Walls with open doorways separate projects. A team can fill several rows without a wall between them. Miniatures stay with their manager. Desk labels show the project and current activity. Zoom in to read short task previews. Hover over an agent for its name.
+
+### Add office upgrades
+
+Choose the paint roller and check **Conference rooms**, **Kitchen**, **Reception** or **Gym**. Clear a box to remove that upgrade. The office starts with all four off. Conference rooms line up with rows of cubicles. The other upgrades serve the entire office. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.
 
 ### Choose a room
 
 Pipshift groups local desks by reported working directory, Git checkout or workspace. Desks without this information share General. When creating a desk, enter a **Project room** or choose an existing one. To move a manager and its subagents, open **Details → Project**. **Automatic** restores the original grouping. Seating changes leave the harness and its working directory alone. Manual assignments last for the bridge session.
 
 ### Read activity
+
+When Orca identifies a Codex provider, one **Codex · Orca** desk follows the journal across thread changes. Independent Codex sessions keep their own desks.
 
 Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use **Settings → Reduce motion** for still poses.
 
@@ -153,7 +159,7 @@ A marked context compaction keeps the same seat and previous activity. A support
 
 ### Understand a meeting
 
-Click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
+Open **Agents → Meet in the hall** in any layout. With reception enabled, click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
 > Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
 
@@ -189,7 +195,7 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
-Agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+With the gym enabled, agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 

@@ -223,7 +223,7 @@ class Studio:
                 visible.append(agent)
         return visible
 
-    def action(self, command, data, rows=()):
+    def action(self, command, data, rows=(), upgrades=None):
         if command == "tools":
             self.reload()
             return 200, {"tools": list(self.tools), "modes": {k: p.mode for k, p in self.tools.items()},
@@ -286,7 +286,7 @@ class Studio:
         if data.get("environment") is True:
             team = {a["id"]: a for a in rows}
             team[uid] = agent
-            context = environment(list(team.values()), uid)
+            context = environment(list(team.values()), uid, upgrades)
             # Only the optional style prompt needs to include this catalog.
             context.pop("styleOptions")
         Thread(target=self.turn, args=(session, prompt, context), daemon=True).start()

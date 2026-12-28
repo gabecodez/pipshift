@@ -53,6 +53,13 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
     [8.84, 3, 11.2, 5.36],
     [8.08, 3.97, 9.04, 4.93],
     [11, 3.97, 11.96, 4.93],
+    ...[1, 2, 3, 4].flatMap((row) =>
+      [-1, 1].map((side) => {
+        const x = side * 4.43,
+          z = rowZ(row) - 1.57;
+        return [x - 3.03, z - 0.115, x + 3.03, z + 0.115];
+      }),
+    ),
     ...seats.flatMap(([x, z]) => [
       [x - 2.24, z - 1.56, x + 2.24, z - 1.33],
       [x - 2.24, z - 1.53, x - 2.03, z + 1.49],
@@ -87,6 +94,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   for (const h of homes) {
     for (const path of [
       exitPath(h),
+      exitPath(h, false),
       ...["a", "b"].flatMap((key) =>
         [0, 1, 2, 3].map((k) => conferencePath(h, key, k, 4)),
       ),

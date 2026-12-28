@@ -54,6 +54,7 @@
 <a class="level-3" href="#choose-one-startup-mode">Choose one startup mode</a>
 <a class="level-3" href="#return-tomorrow">Return tomorrow</a>
 <a class="level-2" href="#find-a-project">Find a project</a>
+<a class="level-3" href="#add-office-upgrades">Add office upgrades</a>
 <a class="level-3" href="#choose-a-room">Choose a room</a>
 <a class="level-3" href="#read-activity">Read activity</a>
 <a class="level-2" href="#read-the-room">Read the room</a>
@@ -201,10 +202,13 @@ python3 bridge.py serve --launch
 </blockquote>
 <h2 id="find-a-project">Find a project</h2>
 <p>Open <strong>Agents</strong> to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use <strong>Reset view</strong> to see everyone. Questions and finished tasks from every project still appear in <strong>Inbox</strong>.</p>
-<p>A project gets adjacent rows of two cubicles. Each row has a matching conference room across the aisle. The kitchen and front desk serve everyone. A manager’s miniatures stay in the same project.</p>
+<p>Walls with open doorways separate projects. A team can fill several rows without a wall between them. Miniatures stay with their manager. Desk labels show the project and current activity. Zoom in to read short task previews. Hover over an agent for its name.</p>
+<h3 id="add-office-upgrades">Add office upgrades</h3>
+<p>Choose the paint roller and check <strong>Conference rooms</strong>, <strong>Kitchen</strong>, <strong>Reception</strong> or <strong>Gym</strong>. Clear a box to remove that upgrade. The office starts with all four off. Conference rooms line up with rows of cubicles. The other upgrades serve the entire office. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.</p>
 <h3 id="choose-a-room">Choose a room</h3>
 <p>Pipshift groups local desks by reported working directory, Git checkout or workspace. Desks without this information share General. When creating a desk, enter a <strong>Project room</strong> or choose an existing one. To move a manager and its subagents, open <strong>Details → Project</strong>. <strong>Automatic</strong> restores the original grouping. Seating changes leave the harness and its working directory alone. Manual assignments last for the bridge session.</p>
 <h3 id="read-activity">Read activity</h3>
+<p>When Orca identifies a Codex provider, one <strong>Codex · Orca</strong> desk follows the journal across thread changes. Independent Codex sessions keep their own desks.</p>
 <p>Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use <strong>Settings → Reduce motion</strong> for still poses.</p>
 <h2 id="read-the-room">Read the room</h2>
 <p>Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. <strong>Reset view</strong> fits the office again. Hover to see a name, or use <strong>Agents</strong> to find a person by harness on a crowded or touch-only screen.</p>
@@ -270,7 +274,7 @@ python3 bridge.py serve --launch
 <h3 id="follow-a-handoff">Follow a handoff</h3>
 <p>A marked context compaction keeps the same seat and previous activity. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.</p>
 <h3 id="understand-a-meeting">Understand a meeting</h3>
-<p>Click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
+<p>Open <strong>Agents → Meet in the hall</strong> in any layout. With reception enabled, click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
 <blockquote>
 <p>Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.</p>
 </blockquote>
@@ -296,7 +300,7 @@ python3 bridge.py serve --launch
 </ol>
 <h3 id="take-a-break">Take a break</h3>
 <p>Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open <strong>Settings → Explore office items</strong>.</p>
-<p>Agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.</p>
+<p>With the gym enabled, agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.</p>
 <blockquote>
 <p>Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.</p>
 </blockquote>

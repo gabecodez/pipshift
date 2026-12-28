@@ -198,7 +198,7 @@ class StudioTest(TestCase):
         with mock.patch("runner.invoke", return_value="OK") as invoke:
             self.studio.turn(session, prompt, context)
             message = invoke.call_args.args[4]
-            self.assertIn("kitchen", message)
+            self.assertNotIn("kitchen", message)
             self.assertNotIn("secret", message)
         self.assertEqual(session["agent"]["history"][0]["prompt"], self.data["prompt"])
 

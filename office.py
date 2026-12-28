@@ -1,4 +1,7 @@
 """Optional agent-controlled decorations and temporary office activities."""
+import json
+import os
+import tempfile
 import secrets
 import time
 
@@ -53,15 +56,19 @@ def pin_note(notes, agent, text):
     return note
 
 
-def environment(rows, uid=None):
+UPGRADES = ("conference", "gym", "reception", "kitchen")
+
+
+def environment(rows, uid=None, upgrades=None):
     """Only share geometry and counts. Agent-controlled text stays private."""
+    upgrades = upgrades or {}
     seats, rooms = projects.seating(rows)
     occupant = next((a for a in rows if a["id"] == uid), {})
     desk = seats.get(occupant.get("parentId", uid))
     total = len(rooms) * 2
     states = {state: sum(a["state"] == state for a in rows)
               for state in ("active", "working", "thinking", "help", "idle", "done")}
-    return {
+    scene = {
         "cubicles": {"total": total, "occupied": len(seats), "perRow": 2},
         "yourDesk": desk,
         "yourRow": (desk + 1) // 2 if desk else None,
@@ -76,18 +83,54 @@ def environment(rows, uid=None):
                 "busy": any((a.get("outing") or {}).get("kind") == "gym" for a in rows)},
         "lobby": {"location": "front entrance", "service": "office status"},
         "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}
-                            for key in rooms},
+                            for key in rooms if upgrades.get("conference")},
         "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
+    for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("gym", "gym")):
+        if not upgrades.get(key):
+            del scene[room]
+    return scene
 
 
 class Office:
-    def __init__(self):
+    def __init__(self, path=None):
+        self.path = path
+        self.upgrades = dict.fromkeys(UPGRADES, False)
+        if path:
+            try:
+                saved = json.loads(path.read_text(encoding="utf8"))
+                if isinstance(saved, dict):
+                    self.upgrades.update({key: saved.get(key) is True for key in UPGRADES})
+            except (OSError, ValueError):
+                pass
         self.notes = []
         self.desks = {}
         self.projects = {}
         self.looks = {}
         self.activities = {}
+
+    def configure(self, changes):
+        if not isinstance(changes, dict) or not changes or any(
+                k not in UPGRADES or type(v) is not bool for k, v in changes.items()):
+            raise ValueError("upgrades")
+        updated = {**self.upgrades, **changes}
+        if self.path:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as tmp:
+                    tmp.write(json.dumps(updated).encode())
+                os.replace(tmp.name, self.path)
+            except OSError:
+                return 503, {"error": "Could not save office upgrades."}
+        self.upgrades = updated
+        for uid, act in list(self.activities.items()):
+            if act["kind"] == "meet":
+                keep = act["venue"] == "hall" or updated["conference"]
+            else:
+                keep = updated["gym" if act["kind"] == "gym" else "kitchen"]
+            if not keep:
+                self.finish(uid)
+        return 200, {"upgrades": updated}
 
     def leave(self, uid):
         self.desks.pop(uid, None)
@@ -117,6 +160,9 @@ class Office:
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
+            if not self.upgrades["conference"] and a.get("venue", "hall") != "hall":
+                for key in ("meeting", "host", "venue"):
+                    a.pop(key, None)
             if uid in self.projects:
                 a.pop("projectId", None)
                 a.update(self.projects[uid])
@@ -134,6 +180,8 @@ class Office:
 
     def act(self, data, rows, hidden=()):
         uid, kind = data.get("id"), data.get("action")
+        if kind == "upgrades":
+            return self.configure(data.get("upgrades"))
         if not isinstance(uid, str):
             raise ValueError("id")
         roster = {a["id"]: a for a in self.view(rows, hidden)}
@@ -170,6 +218,8 @@ class Office:
             return 200, {"ok": True}
         if kind not in ("snack", "water", "gym", "meet"):
             raise ValueError("action")
+        if kind != "meet" and not self.upgrades["gym" if kind == "gym" else "kitchen"]:
+            return 409, {"error": "Add this upgrade in Office design first."}
         peers = data.get("invite", [])
         if (not isinstance(peers, list) or not all(isinstance(p, str) for p in peers)
                 or bool(peers) != (kind == "meet") or uid in peers or len(set(peers)) != len(peers)):
@@ -193,12 +243,14 @@ class Office:
             seats, rooms = projects.seating(list(roster.values()))
             if venue not in (*rooms, "hall", "auto"):
                 raise ValueError("venue")
+            if venue in rooms and not self.upgrades["conference"]:
+                return 409, {"error": "Conference rooms are disabled. Use the hall."}
             busy = occupied_venues(roster.values())
             busy.update(v.get('venue') for v in self.activities.values())
             large = len(peers) + 1 > ROOM_CAPACITY
             if venue == "auto":
                 preferred = rooms[(seats[uid] - 1) // 2] if roster[uid].get("project") else "a"
-                order = ("hall",) if large else (preferred, *rooms, "hall")
+                order = ("hall",) if large or not self.upgrades["conference"] else (preferred, *rooms, "hall")
                 venue = next((v for v in order if v not in busy), None)
             if not venue or venue in busy:
                 return 409, {"error": "Meeting space occupied. Try another venue."}

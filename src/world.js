@@ -1,3 +1,4 @@
+import { settings, showcaseRooms } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
@@ -111,6 +112,16 @@ function plant(p, x, y, z, s = 1, color = paper) {
   }
 }
 const room = group(scene);
+// Separate roots keep baked geometry, hit testing and shadow maps in sync.
+export const upgrades = settings(preview ? showcaseRooms : {});
+const gymRoom = group(scene),
+  closedLeft = group(scene),
+  kitchenRoom = group(scene),
+  conferenceRoom = group(scene),
+  lobby = group(scene),
+  passage = group(scene),
+  corridor = group(scene);
+const conferenceRows = [];
 const interior = interiors({ mat, group, box, cyl, batch });
 const finish = interior.finishes;
 export function currentDesign() {
@@ -196,8 +207,9 @@ function windowPane(p, x, w) {
 }
 for (const x of [-2.07, 2.07]) windowPane(left, x, 3.38);
 // Short partition beside the gym leaves the west end of the first aisle open.
-box(room, finish.trim, -7.49, 0.39, -2.94, 0.18, 0.78, 5.5);
-box(room, finish.sill, -7.49, 0.8, -2.94, 0.22, 0.09, 5.5);
+windowPane(wall(-7.49, -1.2, 9.3, Math.PI / 2, closedLeft), 0, 4.2);
+box(gymRoom, finish.trim, -7.49, 0.39, -2.94, 0.18, 0.78, 5.5);
+box(gymRoom, finish.sill, -7.49, 0.8, -2.94, 0.22, 0.09, 5.5);
 windowPane(back, -4.35, 4.1);
 function books(p, x, y, z, n) {
   for (let i = 0; i < n; i++) {
@@ -287,7 +299,7 @@ function mug(p, x, y, z, c) {
 }
 // The kitchen is an extension of the floor. Its service counter faces the
 // central aisle, leaving the route to both pickup points clear of furniture.
-const kitchen = group(room, 7.65, 0, 0);
+const kitchen = group(kitchenRoom, 7.65, 0, 0);
 const aqua = 0x55b9aa,
   chrome = 0xa1b9c9;
 for (const [y, width, depth, color] of [
@@ -308,7 +320,7 @@ for (let col = 0; col < 6; col++)
       0.1,
       0.83,
     );
-const pantry = wall(10.05, -5.68, 4.8, 0);
+const pantry = wall(10.05, -5.68, 4.8, 0, kitchenRoom);
 for (let j = 0; j < 4; j++) {
   const x = 0.54 + j * 1.08;
   box(kitchen, aqua, x, 0.64, -4.63, 1.05, 1.25, 1.36);
@@ -431,7 +443,7 @@ function target(parent, name, x, y, z, w, h, d, owner) {
   );
   fixtures.push({
     name,
-    owner,
+    owner: owner || parent,
     bounds: bounds.applyMatrix4(parent.matrixWorld),
   });
 }
@@ -451,16 +463,68 @@ target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
-const gym = buildGym({ room, scene, finish, wall, windowPane, target });
+const gym = buildGym({
+  room: gymRoom,
+  scene,
+  finish,
+  wall: (...args) => wall(...args, gymRoom),
+  windowPane,
+  target,
+});
 let workouts = workoutSchedule(),
   gymRequest = false;
 const started = new Map();
-const animateAnnex = buildAnnex({ room, scene, finish, target, wall, started });
+const animateAnnex = buildAnnex({
+  room: conferenceRoom,
+  office: room,
+  lobby,
+  passage,
+  corridor,
+  finish,
+  target,
+  wall,
+  started,
+});
 export function playItem(name) {
   if (name === "Gym") gymRequest = true;
   started.set(name, performance.now());
 }
-export const officeItems = [...new Set(fixtures.slice(1).map((o) => o.name))];
+export const officeItems = [];
+function available({ owner }) {
+  for (let node = owner; node; node = node.parent)
+    if (!node.visible) return false;
+  return true;
+}
+function refreshRooms() {
+  gymRoom.visible = upgrades.gym;
+  closedLeft.visible = !upgrades.gym;
+  kitchenRoom.visible = upgrades.kitchen;
+  lobby.visible = upgrades.reception;
+  passage.visible = upgrades.reception || upgrades.conference;
+  corridor.visible = upgrades.conference && !upgrades.kitchen;
+  conferenceRoom.visible = upgrades.conference;
+  for (const row of conferenceRows) row.visible = upgrades.conference;
+  officeItems.splice(
+    0,
+    officeItems.length,
+    ...new Set(
+      fixtures
+        .slice(1)
+        .filter(available)
+        .map((o) => o.name),
+    ),
+  );
+  gl.shadowMap.needsUpdate = true;
+}
+export function setUpgrades(values) {
+  const next = settings(values);
+  if (Object.keys(next).every((key) => upgrades[key] === next[key])) return;
+  const removed = Object.keys(next).some((key) => upgrades[key] && !next[key]);
+  Object.assign(upgrades, next);
+  if (removed) reset();
+  refreshRooms();
+  resize(0);
+}
 const flyingNote = pins[0].clone();
 scene.add(flyingNote);
 flyingNote.visible = false;
@@ -1062,7 +1126,7 @@ function fitOffice(count) {
     const z = rowZ(annex.length + 2);
     const wallCenter = floorEnd + (annex.length + 0.5) * depth;
     const row = group(scene);
-    animateAnnex.expand(annex.length + 2, row);
+    conferenceRows.push(animateAnnex.expand(annex.length + 2, row));
     annex.push(row);
     const extension = wall(-7.49, wallCenter, depth, Math.PI / 2, row);
     windowPane(extension, 0, 3.8);
@@ -1093,17 +1157,7 @@ function fitOffice(count) {
   }
   annex.forEach((row, i) => (row.visible = i < required));
   extraRows = required;
-  officeItems.splice(
-    0,
-    officeItems.length,
-    ...new Set(
-      fixtures
-        .slice(1)
-        .filter((o) => !o.owner || o.owner.visible)
-        .map((o) => o.name),
-    ),
-  );
-  gl.shadowMap.needsUpdate = true;
+  refreshRooms();
   resize();
 }
 let movement = new OfficeTraffic();
@@ -1269,6 +1323,7 @@ function breaks(agents, groups, t, bays, plans) {
   let i = agents.findIndex(
     (a, j) =>
       a.outing?.id &&
+      (a.outing.kind === "gym" ? upgrades.gym : upgrades.kitchen) &&
       seenBreaks.get(a.id) !== a.outing.id &&
       !a.question &&
       !a.meeting &&
@@ -1279,7 +1334,7 @@ function breaks(agents, groups, t, bays, plans) {
       inProgress(a),
   );
   const automatic = i < 0;
-  if (automatic && !preview) {
+  if (automatic && upgrades.gym && !preview) {
     i = workouts(
       agents,
       t,
@@ -1451,7 +1506,17 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
 }
 // Only the stationary room casts into the baked shadow map.
 for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
-batch(room);
+for (const root of [
+  room,
+  gymRoom,
+  closedLeft,
+  kitchenRoom,
+  conferenceRoom,
+  passage,
+  corridor,
+])
+  batch(root);
+refreshRooms();
 if (!preview) changeDesign(savedDesign());
 gl.shadowMap.autoUpdate = false;
 gl.shadowMap.needsUpdate = true;
@@ -1476,18 +1541,25 @@ export function resize(factor = 1, x = 0, y = 0) {
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
+  const west = upgrades.gym ? -14.1 : -7.65;
+  const east = upgrades.conference
+    ? 21.85
+    : upgrades.kitchen || upgrades.reception
+      ? 12.45
+      : 7.65;
+  const shrink = 35.95 - (east - west);
   const scale = preview
     ? Math.max(41.4 / w, 24.6 / h)
     : Math.max(
-        ((focus ? 21 : 41.4) + shown * pitch * 0.6) / w,
-        ((focus ? 14 : 24.6) + shown * pitch * 0.42) /
+        ((focus ? 21 : 41.4 - shrink * 0.8) + shown * pitch * 0.6) / w,
+        ((focus ? 14 : 24.6 - shrink * 0.31) + shown * pitch * 0.42) /
           (h - (w < 650 ? 144 : 128)),
       ) / zoom;
   const mid =
       centerZ + ((focus ? focus.start + focus.end - 2 : extraRows) * pitch) / 2,
     dist = 1.45 + extraRows * 0.4;
   camera.far = 100 * dist;
-  const centerX = focus ? 0 : 4.05;
+  const centerX = focus ? 0 : (east + west) / 2;
   camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
@@ -1522,7 +1594,7 @@ export function hit(x, y) {
     item = -1;
   const point = new T.Vector3();
   for (const { name, bounds, owner } of fixtures) {
-    if (owner && !owner.visible) continue;
+    if (!available({ owner })) continue;
     if (!ray.ray.intersectBox(bounds, point)) continue;
     const distance = point.distanceToSquared(ray.ray.origin);
     if (distance < closest) {
@@ -1588,6 +1660,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       focusProject(current);
   }
   for (const swivel of swivels) swivel.rotation.y = 0;
+  movement.reception = upgrades.reception;
   exits(t, dt, reduce);
   const arriving = new Set();
   visits.clear();
@@ -1631,6 +1704,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const venue =
       group.length > 1 && group.map((j) => agents[j].venue).find(Boolean);
     const conference =
+      upgrades.conference &&
       group.length <= 4 &&
       venueRow(venue) >= 0 &&
       venueRow(venue) < 2 + extraRows;
@@ -1700,6 +1774,40 @@ export function draw(all, t, dt, labels, reduce, demo) {
       return;
     }
     const actor = movement.actors.get(agent.id);
+    const plate = labels[i].plate;
+    if (!preview) {
+      const desk = seats[bays[i]];
+      const state = agent.question
+        ? "help"
+        : actor.visit?.key === "break"
+          ? outing?.gym
+            ? "gym"
+            : "break"
+          : agent.meeting || agent.talkingTo != null || talking.has(i)
+            ? "meeting"
+            : agent.state;
+      if (plate.dataset.state !== state) {
+        plate.dataset.state = state;
+        plate.firstChild.dataset.activity = {
+          help: "Help",
+          active: "Active",
+          working: "Working",
+          thinking: "Thinking",
+          idle: "Sleeping",
+          done: "Done",
+          meeting: "Meeting",
+          gym: "Gym",
+          break: "Break",
+        }[state];
+      }
+      const pixels = w / (camera.right - camera.left);
+      const width = Math.min(178, Math.floor(5.85 * pixels));
+      plate.style.maxWidth = Math.max(46, width) + "px";
+      plate.classList.toggle("compact", width < 112);
+      plate.classList.toggle("tiny", width < 77);
+      position(plate, new T.Vector3(desk[0] + 0.84, 0, desk[1] + 3.58), 0.08);
+      plate.style.zIndex = "1";
+    }
     labels[i].tag.hidden = !actor.visible;
     if (!actor.visible) {
       labels[i].bubble.hidden = true;

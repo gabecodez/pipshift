@@ -17,6 +17,7 @@ from continuity import Continuity
 from discovery import discover
 from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, Office, environment
 import projects
+from launchers import config_root
 from runner import Studio
 from terminal_preview import preview
 
@@ -36,7 +37,7 @@ INBOX_ROUTES = {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")
 # snapshot for each poll. Serialize mutations and response snapshots with lock.
 agents, answers = {}, {}
 lock = Lock()
-office = Office()
+office = Office(config_root() / "pipshift/office.json")
 
 
 def field(obj, key, limit=128):
@@ -91,6 +92,8 @@ def update_agent(data):
         if not item.get("meeting") or data["venue"] not in ("hall", *projects.seating(list({**agents, uid:item}.values()))[1]):
             raise ValueError("venue")
         venue = data["venue"]
+        if venue != "hall" and not office.upgrades["conference"]:
+            return 409, {"error": "Conference rooms are disabled. Use the hall."}
         peers = [a for a in agents.values() if a["id"] != uid and a.get("meeting")]
         same = [a for a in peers if a["meeting"] == item["meeting"]]
         if any(a.get("venue", "hall") != venue for a in same):
@@ -153,14 +156,14 @@ def handle(method, path, data, rows=None, hidden=()):
     if rows is None:
         rows = list(agents.values())
     if method == "GET" and path == "/environment":
-        return 200, environment(office.view(rows), data.get("id"))
+        return 200, environment(office.view(rows), data.get("id"), office.upgrades)
     if method == "GET" and path in ("/agents", "/roster"):
         team = office.view(rows, hidden)
         if path == "/roster":
             # Roster clients never receive prompts, answers, or terminal excerpts.
             team = [{k: a[k] for k in ROSTER_FIELDS if k in a} for a in team]
             return 200, {"agents": team}
-        return 200, {"agents": team, "notes": office.notes.copy()}
+        return 200, {"agents": team, "notes": office.notes.copy(), "upgrades": office.upgrades.copy()}
     if method == "POST" and path == "/actions":
         return office.act(data, rows, hidden)
     if (method, path) in INBOX_ROUTES:
@@ -276,9 +279,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
-            if booking and data.get("action") not in ("meet", "return", "project"):
+            if booking and data.get("action") not in ("meet", "return", "project", "upgrades"):
                 return self.reply(403, {})
-            if not booking and parts.path == "/actions" and data.get("action") == "project":
+            if not booking and parts.path == "/actions" and data.get("action") in ("project", "upgrades"):
                 return self.reply(403, {})
             if parts.path in ("/providers", "/handoff"):
                 status, result = studio.external(parts.path[1:], data)
@@ -300,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action:
                     if share:
                         rows = office.view(seat_local(studio.merge(rows, True), self.server.order))
-                    status, result = studio.action(parts.path[1:], data, rows)
+                    status, result = studio.action(parts.path[1:], data, rows, office.upgrades)
                 else:
                     if studio and (booking or parts.path in ("/agents", "/roster", "/environment")):
                         rows = studio.merge(rows, local_ui or parts.path == "/environment")

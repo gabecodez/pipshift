@@ -4,6 +4,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 import discovery
 
@@ -144,6 +145,34 @@ class Readers(unittest.TestCase):
             db.execute("UPDATE journal_items SET lifecycle_state='completed' WHERE item_id='w'")
         leader,worker=[item for _,item in discovery.orca(self.file,1000)]
         self.assertEqual(("thinking","active"),(leader["state"],worker["state"]))
+
+        with sqlite3.connect(self.file) as db:
+            db.execute("CREATE TABLE agent_session_records(session_id, record_json)")
+            handles = [{"handle": {"provider": "codex", "threadId": tid}} for tid in ("before", "after")]
+            db.execute("INSERT INTO agent_session_records VALUES ('s',?)",
+                       (json.dumps(dict(provider="codex", providerHandleChain=handles)),))
+        samples = [*discovery.orca(self.file, 1000),
+                   *(discovery.snapshot("Codex", tid, 999, "idle", "") for tid in ("before", "after", "cli"))]
+        results = {row[1]["id"]: row for row in samples}
+        discovery.merge_hosted(results)
+        hosted, mini, cli = [item for _, item in results.values()]
+        self.assertEqual(hosted["id"], leader["id"])
+        self.assertEqual((hosted["harness"], hosted["hostHarness"], hosted["state"]), ("Codex", "Orca", "thinking"))
+        self.assertEqual((mini["harness"], mini["parentId"]), ("Codex", hosted["id"]))
+        self.assertEqual(cli["id"], discovery.local_id("Codex", "cli"))
+        self.assertNotIn("_providerAliases", hosted)
+
+    def test_hosted_codex_suppresses_only_its_process_placeholder(self):
+        hosted = discovery.snapshot("Orca", "sid", self.now, "working", "")
+        hosted[1].update(harness="Codex", hostHarness="Orca")
+        fallback = [discovery.snapshot(name, "process-presence", self.now, "idle", "")
+                    for name in ("Codex", "Pi")]
+        with patch.object(discovery.sys, "platform", "linux"), patch.object(Path, "home", return_value=self.root), \
+                patch.object(Path, "exists", return_value=True), patch.object(discovery, "files", return_value=[]), \
+                patch.object(discovery, "orca", return_value=[hosted]), patch.object(discovery, "pi", return_value=[]), \
+                patch.object(discovery, "opencode", return_value=[]), patch.object(discovery, "processes", return_value=fallback):
+            rows = discovery.discover()
+        self.assertEqual([(a["harness"], a["state"]) for a in rows], [("Codex", "working"), ("Pi", "idle")])
 
     def test_codex_transitions_do_not_guess_from_chat_text(self):
         events = [{"type":"session_meta","payload":{"id":"s"}}]

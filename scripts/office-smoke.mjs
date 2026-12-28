@@ -24,6 +24,7 @@ try {
     state: "working",
     progress: 20,
   }));
+  const upgrades = {};
   const base = "http://127.0.0.1:8765/";
   await page.route("**/*", async (route) => {
     const req = route.request(),
@@ -38,9 +39,13 @@ try {
     }
     if (url.origin + "/" !== base) return route.abort();
     if (url.pathname === "/agents")
-      return route.fulfill({ json: { agents: team, notes: [] } });
+      return route.fulfill({ json: { agents: team, notes: [], upgrades } });
     if (url.pathname === "/actions") {
       const data = req.postDataJSON();
+      if (data.action === "upgrades") {
+        Object.assign(upgrades, data.upgrades);
+        return route.fulfill({ json: { upgrades } });
+      }
       assert.equal(data.venue, "a");
       for (const a of team)
         Object.assign(a, {
@@ -65,121 +70,170 @@ try {
   };
   const click = (name) =>
     page.locator("dialog").getByRole("button", { name }).click();
-  await page.goto(base + "?demo");
-  await page.waitForTimeout(900);
-  await shot("office07");
-  await page.click("#reception");
-  await page.getByText(/1 waiting for help/).waitFor();
-  await shot("lobby07");
-  await page.click("#close");
-  latest = "v9.0.0";
-  await page.click("#settings");
-  await click("Check for updates");
-  await click("Remind me later");
-  await page.reload();
-  await page.waitForTimeout(700);
-  assert(await page.isHidden("#releaseNotice"));
-  latest = "v9.0.1";
-  await page.reload();
-  await page.waitForSelector("#releaseNotice a");
-  assert.equal(
-    await page.getAttribute("#releaseNotice a", "href"),
-    "https://github.com/gabecodez/pipshift/releases/latest",
-  );
-  await shot("updates07");
-  await page.getByText("Skip this version").click();
-  await page.reload();
-  await page.waitForTimeout(700);
-  assert(await page.isHidden("#releaseNotice"));
-  await page.click("#settings");
-  await page.getByLabel("Check for updates automatically").uncheck();
-  const before = requests;
-  await page.goto(base);
-  await page.getByText("Local office").waitFor();
-  assert.equal(requests, before);
-  await page.click("#reception");
-  await page.getByText(/4 working/).waitFor();
-  await click(/Conference A/);
-  await page.getByLabel("Pi", { exact: true }).check();
-  await page.getByLabel("Claude Code", { exact: true }).check();
-  await click("Start meeting");
-  await page.waitForSelector("dialog", { state: "hidden" });
-  await page.click("#settings");
-  await page.getByLabel("Reduce motion").check();
-  await page.click("#close");
-  await page.waitForTimeout(750);
-  await shot("meeting07");
-  await page.click("#reception");
-  await click(/Conference A/);
-  await page.getByText(/Meeting in progress/).waitFor();
-  await page.setViewportSize({ width: 375, height: 720 });
-  assert(
-    await page
-      .locator("dialog")
-      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-  );
-  await page.click("#close");
-  await page.setViewportSize({ width: 1330, height: 840 });
-  team.push(
-    ...["Codex", "Goose"].map((name, i) => ({
-      ...team[0],
-      name,
-      id: "desk-" + (i + 4),
-    })),
-  );
-  const names = ["Website", "API", "Desktop"];
-  for (const [i, a] of team.entries()) {
-    delete a.venue;
-    delete a.meeting;
-    delete a.host;
-    a.project = names[i % 3];
-    a.task = [
-      "Build the header",
-      "Run route tests",
-      "Review packaging",
-      "Check mobile layout",
-      "Check error responses",
-      "Test startup",
-    ][i];
+  const addRooms = async () => {
+    assert(await page.isHidden("#reception"));
+    await page.click("#design");
+    assert.equal(await page.locator(".upgrades input:checked").count(), 0);
+    if (!Object.keys(upgrades).length) await shot("office-upgrades");
+    for (const key of ["kitchen", "reception", "conference", "gym"]) {
+      await page
+        .locator('.upgrades input[name="' + key + '"]')
+        .evaluate((input) => input.click());
+      await page.waitForSelector(".upgrades:enabled");
+    }
+    await page.click("#close");
+    await page.waitForSelector("#reception");
+  };
+  const only = process.env.OFFICE_TEST;
+  if (!only || only === "demo") {
+    await page.goto(base + "?demo");
+    await page.waitForTimeout(900);
+    await shot("starter-office");
+    await addRooms();
+    await page.reload();
+    await page.waitForSelector("#reception");
+    await shot("office07");
+    await page.click("#reception");
+    await page.getByText(/1 waiting for help/).waitFor();
+    await shot("lobby07");
+    await page.click("#close");
+    latest = "v9.0.0";
+    await page.click("#settings");
+    await click("Check for updates");
+    await click("Remind me later");
+    await page.reload();
+    await page.waitForTimeout(700);
+    assert(await page.isHidden("#releaseNotice"));
+    latest = "v9.0.1";
+    await page.reload();
+    await page.waitForSelector("#releaseNotice a");
+    assert.equal(
+      await page.getAttribute("#releaseNotice a", "href"),
+      "https://github.com/gabecodez/pipshift/releases/latest",
+    );
+    await shot("updates07");
+    await page.getByText("Skip this version").click();
+    await page.reload();
+    await page.waitForTimeout(700);
+    assert(await page.isHidden("#releaseNotice"));
+    await page.click("#settings");
+    await page.getByLabel("Check for updates automatically").uncheck();
   }
-  await page.waitForFunction(
-    () => document.querySelector("#agents strong").textContent === "6",
-  );
-  await page.waitForTimeout(800);
-  await shot("project-office");
-  team[0].outing = { kind: "gym", id: "set-1" };
-  team[1].state = "thinking";
-  await page.waitForFunction(() =>
-    document.querySelector(
-      '.tag[aria-label*="OpenCode, thinking"],.tag[aria-label*="OpenCode · thinking"]',
-    ),
-  );
-  await page.waitForTimeout(500);
-  await shot("gym-break");
-  delete team[0].outing;
-  team[1].state = "working";
-  await page.click("#agents");
-  assert.deepEqual(
-    await page.locator(".project-heading span").allTextContents(),
-    names,
-  );
-  assert.deepEqual(
-    await page.locator(".agent-task").allTextContents(),
-    [0, 3, 1, 4, 2, 5].map((i) => team[i].task),
-  );
-  await shot("agent-directory");
-  await page.locator(".project-heading").last().click();
-  await page.waitForTimeout(650);
-  await shot("project-focus");
-  await page.click("#fit");
-  await page.click("#reception");
-  await click(/Conference C/);
-  assert.deepEqual(
-    await page
-      .locator(".invite input:checked")
-      .evaluateAll((els) => els.map((e) => e.value)),
-    ["desk-2", "desk-5"],
-  );
+  if (!only || only === "booking" || only === "projects") {
+    const before = requests;
+    await page.goto(base);
+    await page.getByText("Local office").waitFor();
+    if (!only) assert.equal(requests, before);
+    await addRooms();
+    if (only === "projects") {
+      await page.click("#settings");
+      await page.getByLabel("Reduce motion").check();
+      await page.click("#close");
+    }
+    if (only !== "projects") {
+      await page.click("#reception");
+      await page.getByText(/4 working/).waitFor();
+      await click(/Conference A/);
+      await page.getByLabel("Pi", { exact: true }).check();
+      await page.getByLabel("Claude Code", { exact: true }).check();
+      await click("Start meeting");
+      await page.waitForSelector("dialog", { state: "hidden" });
+      await page.click("#settings");
+      await page.getByLabel("Reduce motion").check();
+      await page.click("#close");
+      await page.waitForTimeout(750);
+      await shot("meeting07");
+      await page.click("#reception");
+      await click(/Conference A/);
+      await page.getByText(/Meeting in progress/).waitFor();
+      await page.setViewportSize({ width: 375, height: 720 });
+      assert(
+        await page
+          .locator("dialog")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      );
+      await page.click("#close");
+    }
+  }
+  if (!only || only === "projects") {
+    await page.setViewportSize({ width: 1330, height: 840 });
+    team.push(
+      ...["Codex", "Goose"].map((name, i) => ({
+        ...team[0],
+        name,
+        id: "desk-" + (i + 4),
+      })),
+    );
+    const names = ["Website", "API", "Desktop"];
+    for (const [i, a] of team.entries()) {
+      delete a.venue;
+      delete a.meeting;
+      delete a.host;
+      a.project = names[i % 3];
+      a.task = [
+        "Build the header",
+        "Run route tests",
+        "Review packaging",
+        "Check mobile layout",
+        "Check error responses",
+        "Test startup",
+      ][i];
+    }
+    await page.waitForFunction(
+      () => document.querySelector("#agents strong").textContent === "6",
+    );
+    await page.waitForTimeout(800);
+    await shot("project-office");
+    await page.click("#design");
+    for (const key of Object.keys(upgrades)) {
+      await page
+        .locator('.upgrades input[name="' + key + '"]')
+        .evaluate((input) => input.click());
+      await page.waitForSelector(".upgrades:enabled");
+    }
+    await page.click("#close");
+    await page.waitForTimeout(400);
+    await shot("project-walls");
+    assert.equal(await page.locator(".desk-status:visible").count(), 6);
+    await page.setViewportSize({ width: 375, height: 720 });
+    await page.waitForTimeout(400);
+    await shot("phone-walls");
+    await page.setViewportSize({ width: 1330, height: 840 });
+    await addRooms();
+    team[0].outing = { kind: "gym", id: "set-1" };
+    team[1].state = "thinking";
+    await page.waitForFunction(() =>
+      document.querySelector(
+        '.tag[aria-label*="OpenCode, thinking"],.tag[aria-label*="OpenCode · thinking"]',
+      ),
+    );
+    await page.waitForTimeout(500);
+    await shot("gym-break");
+    delete team[0].outing;
+    team[1].state = "working";
+    await page.click("#agents");
+    assert.deepEqual(
+      await page.locator(".project-heading span").allTextContents(),
+      names,
+    );
+    assert.deepEqual(
+      await page.locator(".agent-task").allTextContents(),
+      [0, 3, 1, 4, 2, 5].map((i) => team[i].task),
+    );
+    await shot("agent-directory");
+    await page.locator(".project-heading").last().click();
+    await page.waitForTimeout(650);
+    await shot("project-focus");
+    await page.click("#fit");
+    await page.click("#reception");
+    await click(/Conference C/);
+    assert.deepEqual(
+      await page
+        .locator(".invite input:checked")
+        .evaluateAll((els) => els.map((e) => e.value)),
+      ["desk-2", "desk-5"],
+    );
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Office booking, secretary, release prompts, settings and mobile layout passed.",

@@ -136,6 +136,38 @@ def orca_screen(db, scope, child=None):
                          output, body.get("exitCode"))
 
 
+def orca_provider(db, sid):
+    """Keep the journal identity across handoffs, even if the provider thread changes."""
+    try:
+        row = db.execute("SELECT record_json FROM agent_session_records WHERE session_id=?", (sid,)).fetchone()
+        record = json.loads(row[0]) if row else {}
+        if record.get("provider") != "codex":
+            return {}
+    except (sqlite3.Error, ValueError, AttributeError, TypeError):
+        return {}  # Older Orca databases only have a journal.
+    aliases = []
+    chain = record.get("providerHandleChain")
+    for entry in chain if isinstance(chain, list) else ():
+        handle = entry.get("handle") if isinstance(entry, dict) else None
+        if isinstance(handle, dict) and handle.get("provider") == "codex":
+            thread = handle.get("threadId")
+            if isinstance(thread, str) and thread:
+                aliases.append(local_id("Codex", thread))
+    return dict(harness="Codex", hostHarness="Orca", name="Codex · Orca",
+                task="Codex in Orca", _providerAliases=aliases)
+
+
+def merge_hosted(results):
+    """Collapse exact provider threads only. Independent CLI sessions keep their desks."""
+    aliases = {alias: item["id"] for _, item in results.values()
+               for alias in item.pop("_providerAliases", ())}
+    for alias in aliases:
+        results.pop(alias, None)
+    for _, item in results.values():
+        if item.get("parentId") in aliases:
+            item["parentId"] = aliases[item["parentId"]]
+
+
 def orca(path, now):
     with read_db(path) as db:
         workspace = "workspace_id" if any(r[1] == "workspace_id" for r in db.execute("PRAGMA table_info(journal_chat_state)")) else "NULL"
@@ -150,7 +182,9 @@ def orca(path, now):
                 continue
             state = {"running": "active", "completed": "done"}.get(turn[1])
             if turn[1] in ("compacting", "handoff"):
-                yield snapshot("Orca", sid, stamp, "compacting", "")
+                manager = snapshot("Orca", sid, stamp, "compacting", "")
+                manager[1].update(orca_provider(db, sid))
+                yield manager
                 continue
             if not state or (state == "done" and stamp < now - FINISHED_MS):
                 continue
@@ -172,6 +206,7 @@ def orca(path, now):
             scope = (sid, epoch, turn[0])
             manager_phase = orca_state(db, scope, completed=state == "done")
             manager = snapshot("Orca", sid, stamp, manager_phase, text)
+            manager[1].update(orca_provider(db, sid))
             if workspace_id:
                 key = sha256(str(workspace_id).encode()).hexdigest()[:24]
                 # Orca identifies a checkout as <workspace uuid>::<absolute path>.
@@ -196,6 +231,8 @@ def orca(path, now):
                     phase = orca_state(db, scope, child, completed=manager_phase == "done")
                 mini = snapshot("Orca", sid+child, stamp, phase, output)
                 mini[1].update(parentId=manager[1]["id"], name=f"Mini {number}", task="Orca subagent")
+                if manager[1].get("hostHarness"):
+                    mini[1].update(harness="Codex", hostHarness="Orca", task="Codex subagent in Orca")
                 yield with_screen(mini, orca_screen(db, scope, child))
 
 
@@ -548,6 +585,7 @@ def discover():
         except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, AttributeError):
             # Unsupported schemas and locked stores must not interrupt other readers.
             continue
+    merge_hosted(results)
     known = {item["harness"] for _, item in results.values()}
     if sys.platform.startswith("linux"):
         for stamp, item in processes(Path("/proc"), now):

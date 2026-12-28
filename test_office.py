@@ -7,6 +7,7 @@ from office import Office
 class OfficeTest(unittest.TestCase):
     def setUp(self):
         self.office = Office()
+        self.office.configure(dict.fromkeys(self.office.upgrades, True))
         self.team = [dict(id=uid, state="working", progress=45) for uid in "abcd"]
 
     def act(self, action, uid="a", **kwargs):
@@ -14,6 +15,29 @@ class OfficeTest(unittest.TestCase):
 
     def view(self):
         return self.office.view(self.team)
+
+    def test_upgrades_survive_restart_and_removal_cancels_only_affected_trips(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from office import environment
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "office.json"
+            self.office = Office(path)
+            self.assertFalse(any(self.office.upgrades.values()))
+            self.assertNotIn("lobby", environment(self.team))
+            for activity in ("gym", "water", "snack"):
+                self.assertEqual(409, self.act(activity))
+            self.assertEqual(200, self.act("meet", invite=["b"]))
+            self.assertEqual("hall", self.view()[0]["venue"])
+            self.assertEqual(200, self.act("upgrades", upgrades={"gym": True}))
+            self.assertEqual(200, self.act("gym", "c"))
+            self.assertTrue(Office(path).upgrades["gym"])
+            self.assertEqual(200, self.act("upgrades", upgrades={"gym": False}))
+            self.assertNotIn("outing", self.view()[2])
+            self.assertEqual("hall", self.view()[0]["venue"])
+            for invalid in ({"foo": True}, {"gym": "yes"}, []):
+                with self.assertRaises(ValueError):
+                    self.act("upgrades", upgrades=invalid)
 
     def test_desk_follows_agent(self):
         self.assertEqual(200, self.act("desk", color="sky", item="lamp"))
@@ -66,12 +90,12 @@ class OfficeTest(unittest.TestCase):
     def test_shared_gym(self):
         from office import environment
         self.assertEqual(200, self.act("gym"))
-        scene = environment(self.view())
+        scene = environment(self.view(), upgrades=self.office.upgrades)
         self.assertTrue(scene["gym"]["busy"])
         self.assertFalse(scene["kitchen"]["busy"])
         self.assertEqual(409, self.act("gym", "b"))
         self.assertEqual(200, self.act("return"))
-        self.assertFalse(environment(self.view())["gym"]["busy"])
+        self.assertFalse(environment(self.view(), upgrades=self.office.upgrades)["gym"]["busy"])
 
     def test_invite_busy_or_missing(self):
         self.team[1]["state"]="idle"
@@ -107,12 +131,12 @@ class OfficeTest(unittest.TestCase):
         self.assertEqual(200, self.act("meet", "e", invite=["f"], venue="hall"))
         self.assertEqual(200, self.act("meet", "g", invite=["h"]))
         self.assertEqual("c", self.view()[6]["venue"])
-        snapshot = environment(self.view())
+        snapshot = environment(self.view(), upgrades=self.office.upgrades)
         self.assertTrue(snapshot["meetingArea"]["busy"])
         self.assertEqual(snapshot["conferenceRooms"]["a"], {"capacity": 4, "busy": True})
         self.assertEqual(409, self.act("return", meeting="stale"))
         self.office.leave("a")
-        rooms = environment(self.view())["conferenceRooms"]
+        rooms = environment(self.view(), upgrades=self.office.upgrades)["conferenceRooms"]
         self.assertFalse(rooms["a"]["busy"])
         self.assertTrue(rooms["b"]["busy"])
 

@@ -71,6 +71,8 @@ class DesktopTest(unittest.TestCase):
             invite = dict(action="meet", id="author", invite=["reader"], venue="b")
             self.assertEqual(post(invite, {})[0], 401)
             self.assertEqual(post(dict(action="note", id="reader", text="test"), headers)[0], 403)
+            self.assertEqual(post(invite, headers)[0], 409)
+            self.assertEqual(post(dict(action="upgrades", upgrades={"conference": True}), headers)[0], 200)
             status, result = post(invite, headers)
             self.assertEqual(status, 200)
             self.assertEqual(result["venue"], "b")

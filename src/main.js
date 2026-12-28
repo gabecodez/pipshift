@@ -1,3 +1,4 @@
+import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
 import { layout } from "./navigation.mjs";
 import { projectDirectory, projectPicker } from "./directory.mjs";
 import { version } from "../package.json";
@@ -32,6 +33,8 @@ import {
   showPins,
   playItem,
   officeItems,
+  upgrades,
+  setUpgrades,
   pat,
   tryOn,
   drawPortrait,
@@ -124,8 +127,11 @@ function makeLabel(i) {
     if (a && messages.get(a.id)?.direct && writable(a)) chat(a.id);
     else detail(i);
   };
-  $("#labels").append(tag, bubble);
-  return { tag, bubble };
+  const plate = document.createElement("span");
+  plate.className = "desk-status";
+  plate.innerHTML = "<b></b><span></span>";
+  $("#labels").append(plate, tag, bubble);
+  return { tag, bubble, plate };
 }
 const demoLines = [
   ["Header is ready!", "Links are wired up.", "Mobile layout fits!"],
@@ -146,13 +152,22 @@ function sync() {
   while (labels.length < total) labels.push(makeLabel(labels.length));
   const present = new Set(agents.map((a) => a.id));
   for (const id of messages.keys()) if (!present.has(id)) messages.delete(id);
-  labels.forEach(({ tag, bubble }, i) => {
+  $("#reception").hidden = !upgrades.reception;
+  const { sections, bays } = layout(agents);
+  labels.forEach(({ tag, bubble, plate }, i) => {
     const a = agents[i]?.parentId == null ? agents[i] : null;
+    plate.hidden = preview || !a;
     tag.hidden = !a;
     if (!a) {
       bubble.hidden = true;
       return;
     }
+    const team = sections[Math.floor(bays[i] / 2)];
+    plate.firstChild.textContent = team.label;
+    plate.lastChild.textContent =
+      a.detected && (a.hostHarness || a.task === a.harness + " session")
+        ? ""
+        : a.task.replace(/\s+/g, " ").trim().slice(0, 80);
     const crew = agents.filter((b) => b.parentId === a.id);
     tag.querySelector("span").textContent =
       a.name + (crew.length ? " +" + crew.length : "");
@@ -263,6 +278,7 @@ function pinChoice(parent) {
 let decide;
 function demo() {
   live = null;
+  if (!preview) setUpgrades(savedUpgrades());
   reset();
   messages.clear();
   completions.clear();
@@ -322,7 +338,7 @@ function demo() {
     ],
     false,
   );
-  decide = demoMind(agents, log);
+  decide = demoMind(agents, log, Math.random, upgrades);
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
 }
@@ -354,7 +370,8 @@ function tick() {
       a.output = a.environment
         ? "Demo · " +
           agents.filter((b) => b.parentId == null).length +
-          " occupied cubicles, with snacks and water in the kitchen on the right."
+          " occupied cubicles." +
+          (upgrades.kitchen ? " Snacks and water are on the right." : "")
         : "Demo reply · " +
           a.harness +
           " received prompt " +
@@ -1297,6 +1314,13 @@ $("#create").onclick = () => {
 
 function list(help) {
   panel(help ? "Inbox" : "Agents");
+  if (!help)
+    action(
+      section,
+      "Meet in the hall",
+      () => frontDesk.book("hall"),
+      "hall-booking",
+    );
   const rows = new Map();
   const empty = append(
     "p",
@@ -1706,6 +1730,59 @@ function chooseDesign() {
       ? "Office design"
       : "Office design · This visit only";
   });
+  const group = append("fieldset", "");
+  group.className = "upgrades";
+  append(
+    "legend",
+    live?.hasUpgrades && !live.local
+      ? "Office upgrades · managed on host"
+      : "Office upgrades",
+    group,
+  );
+  for (const [key, title] of Object.entries(amenities)) {
+    const label = append("label", "", group);
+    const input = append("input", "", label);
+    input.type = "checkbox";
+    input.name = key;
+    input.checked = upgrades[key];
+    label.append(title);
+    const link = live;
+    input.disabled = !!(link?.hasUpgrades && !link.local);
+    input.onchange = async () => {
+      group.disabled = true;
+      try {
+        const change = { [key]: input.checked };
+        if (link?.local) {
+          const result = await api(link, "actions", {
+            action: "upgrades",
+            upgrades: change,
+          });
+          if (live !== link) return;
+          setUpgrades(result.upgrades);
+          await poll(link);
+        } else {
+          setUpgrades({ ...upgrades, ...change });
+          if (!saveUpgrades(upgrades)) notify("Saved for this visit only.");
+          if (!live) {
+            for (const a of agents) {
+              if (!upgrades.conference && a.venue && a.venue !== "hall") {
+                delete a.meeting;
+                delete a.venue;
+                delete a.host;
+              }
+              if (!upgrades.kitchen) delete a.outing;
+            }
+          }
+          sync();
+        }
+      } catch (error) {
+        notify(error.message);
+      } finally {
+        input.checked = upgrades[key];
+        group.disabled = false;
+      }
+    };
+  }
   choices.querySelector('[aria-pressed="true"]').focus();
 }
 $("#design").onclick = chooseDesign;
@@ -1713,6 +1790,7 @@ function setupTour() {
   startGuide({ panel, append, action, section, link: live, roomChoices });
 }
 const frontDesk = reception({
+  upgrades,
   panel,
   append,
   action,
@@ -1766,7 +1844,7 @@ $("#settings").onclick = () => {
   );
   const design = action(
     section,
-    "Office design · " + designs[currentDesign()].name,
+    "Office design & upgrades · " + designs[currentDesign()].name,
     chooseDesign,
     "row",
   );
@@ -1820,6 +1898,8 @@ async function poll(link) {
     const next = await api(link, "agents");
     if (link !== live || link.seq !== seq) return;
     link.status = link.local ? "Local office" : "Live office";
+    link.hasUpgrades = !!next.upgrades;
+    if (next.upgrades) setUpgrades(next.upgrades);
     updateBoard(next.notes, !!link.loaded);
     link.loaded = true;
     receive(next.roster);
@@ -1893,6 +1973,8 @@ $("#connect").onclick = () => {
       completions.clear();
       reset();
       paused = false;
+      link.hasUpgrades = !!next.upgrades;
+      setUpgrades(next.upgrades ?? savedUpgrades());
       updateBoard(next.notes, false);
       link.loaded = true;
       receive(next.roster);

@@ -76,6 +76,7 @@ export function reception({
   bulletin,
   clock,
   resume,
+  upgrades,
 }) {
   function lobby() {
     panel("Lobby · Secretary");
@@ -100,7 +101,9 @@ export function reception({
             ? "Demo office\n"
             : "") + briefing(agents);
       if (info.textContent !== text) info.textContent = text;
-      const spaces = meetingSpaces(agents);
+      const spaces = upgrades.conference
+        ? meetingSpaces(agents)
+        : { hall: venues.hall };
       const signature = JSON.stringify(spaces);
       if (signature !== previous) {
         previous = signature;
@@ -122,7 +125,7 @@ export function reception({
   }
   function book(key) {
     panel(meetingSpaces(roster())[key]);
-    action(section, "‹ Secretary", lobby);
+    if (upgrades.reception) action(section, "‹ Secretary", lobby);
     const body = append("div", "");
     let previous,
       submitting = false;

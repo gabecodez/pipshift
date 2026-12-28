@@ -34,19 +34,23 @@ The public demo starts with a simulated team and requires WebGL 2. The demo uses
 
 Open **Agents** to see tasks and status grouped by project. Select a project heading to center its cubicles. Use **Reset view** to see the entire office. The Inbox covers every room.
 
-Each project starts a new section. Every pair of cubicles has a matching four-seat conference room across the aisle. A larger project gets adjacent sections. Subagents stay with their manager. One kitchen and one reception desk serve the whole office.
+Walls separate projects. Teams span as many open rows as they need, with a central doorway between projects. Each occupied desk shows its project, activity and a short task preview where space permits. Names appear on hover. Subagents stay with their manager.
+
+Use the **paint roller → Office upgrades** to add or remove conference rooms, a gym, a kitchen or reception. All four start off. Conference rooms seat four each and line up with desk rows. The other upgrades are shared across projects. The local bridge saves these choices in its configuration folder under `pipshift/office.json`. The public demo stores a separate selection in your browser.
+
+Orca-hosted Codex sessions appear as **Codex · Orca** when the journal provides the provider identity. Pipshift uses the Orca session for activity and matches Codex thread IDs across handoffs. An independent Codex session can still have its own desk.
 
 The local bridge uses a reported working directory, the nearest Git worktree or Orca workspace when available. Separate checkouts with the same name stay distinct. Desks without a project use General. Set **Project room** when creating a desk, or use **Details → Project** to move an existing manager and its crew. **Automatic** restores the original grouping. A room assignment changes seating only and lasts for the bridge session. For adapters, send a short project label on every update, for example `python3 bridge.py update web --name Codex --task "Check navigation" --state thinking --project Website`.
 
 ### Lobby and meetings
 
-Click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster, flags questions and completed tasks, and lists the meeting spaces. Open the Inbox from there to respond. An offline office shows the last known status.
+Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster, flags questions and completed tasks, and lists the meeting spaces. Open the Inbox from there to respond. An offline office shows the last known status.
 
 Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. These are visual meetings. Messages still travel through the harnesses.
 
 ### Thinking and workout breaks
 
-Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. A small gym sits left of the first aisle. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
+Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The optional gym sits left of the first aisle. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
 
 ### Bulletin board and kitchen
 
@@ -54,7 +58,7 @@ Click the board beside the clock or the yellow note button beside the paint roll
 
 In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
 
-Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+With the kitchen enabled, try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
 
 ### Talk to a robot
 
@@ -297,7 +301,7 @@ python3 bridge.py water review
 python3 bridge.py gym lead
 ```
 
-Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
+The bridge returns HTTP 409 for trips to disabled amenities. Automatic meetings use the hall when conference rooms are off. Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
 
 These are independent examples. Replace the IDs with active managers from the roster. For example, an agent can call a review once a feature is ready, then take a break while tests run. A break and a meeting can run concurrently for different agents. One refreshment station serves a single worker at a time. If a requested space or teammate is busy, the command returns a conflict and leaves the team unchanged.
 

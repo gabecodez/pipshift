@@ -46,7 +46,8 @@ function validAgent(a) {
     return false;
   if (
     a.outing != null &&
-    (!["water", "snack", "gym"].includes(a.outing.kind) || !hasText(a.outing.id))
+    (!["water", "snack", "gym"].includes(a.outing.kind) ||
+      !hasText(a.outing.id))
   )
     return false;
   if (
@@ -83,7 +84,11 @@ export function parseOffice(json) {
   // on the wire, but every mini must point directly to a manager.
   const parents = new Set(managers.map((a) => a.id));
   if (minis.some((a) => !parents.has(a.parentId))) throw invalid();
-  return { roster: managers.concat(minis), notes: boardNotes(json.notes) };
+  return {
+    roster: managers.concat(minis),
+    notes: boardNotes(json.notes),
+    ...(json.upgrades ? { upgrades: json.upgrades } : {}),
+  };
 }
 
 export function bridgeURL(value) {

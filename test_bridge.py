@@ -6,7 +6,10 @@ class BridgeTest(unittest.TestCase):
     def setUp(self):
         bridge.agents.clear()
         bridge.answers.clear()
-        bridge.office.notes.clear()
+        previous = bridge.office
+        self.addCleanup(setattr, bridge, "office", previous)
+        bridge.office = bridge.Office()
+        bridge.office.configure(dict.fromkeys(bridge.office.upgrades, True))
         self.agent = dict(id="a", name="Bean", task="Release", state="thinking", progress=20)
 
     def update(self, **kwargs):
@@ -23,7 +26,7 @@ class BridgeTest(unittest.TestCase):
         self.assertNotIn("notes", bridge.handle("GET", "/roster", {})[1])
         self.assertNotIn("Tests passed!", str(bridge.handle("GET", "/environment", {})))
         bridge.handle("POST", "/leave", {"id": "a"})
-        self.assertEqual(bridge.handle("GET", "/agents", {})[1], {"agents": [], "notes": [note]})
+        self.assertEqual(bridge.handle("GET", "/agents", {})[1], {"agents": [], "notes": [note], "upgrades": bridge.office.upgrades})
         self.assertEqual(bridge.handle("POST", "/actions", post)[0], 404)
 
     def test_note_validation_and_retention(self):

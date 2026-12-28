@@ -38,11 +38,11 @@ export function roundupPath(home) {
   return [home, point(home.x, home.z + 2.12)];
 }
 
-export function exitPath(home) {
+export function exitPath(home, reception = true) {
   // Extra floors extend beyond reception. Keep their side entrances so
   // a large shift change doesn't queue the entire team at the front desk.
   const row = rowOf(home);
-  if (row > 1) return cross(home, row, 8.45);
+  if (!reception || row > 1) return cross(home, row, 7.55);
   return [...cross(home, 1, 10.05), point(10.05, floorEnd)];
 }
 
@@ -308,7 +308,7 @@ export class OfficeTraffic {
       let path, leg;
       if (!a.visible) {
         a.home = home;
-        path = exitPath(home).reverse();
+        path = exitPath(home, this.reception).reverse();
         leg = "in";
       } else if (a.visit) {
         if (!a.exiting && a.home.equals(home) && a.visit.key === visit?.key)
@@ -316,7 +316,7 @@ export class OfficeTraffic {
         path = [...a.visit.path].reverse();
         leg = "return";
       } else if (a.exiting) {
-        path = exitPath(a.home);
+        path = exitPath(a.home, this.reception);
         leg = "out";
       } else if (!a.home.equals(home)) {
         path = relocate(a.home, home);

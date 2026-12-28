@@ -58,7 +58,12 @@ export function demoStyle(a, random = Math.random) {
 }
 
 // Demo decisions are local to each worker. Live integrations supply their own actions.
-export function demoMind(agents, log, random = Math.random) {
+export function demoMind(
+  agents,
+  log,
+  random = Math.random,
+  upgrades = { conference: true, kitchen: true },
+) {
   const workers = agents.filter((a) => a.parentId == null);
   const preferences = [
     ["mint", "coral", "arcade"],
@@ -107,11 +112,14 @@ export function demoMind(agents, log, random = Math.random) {
   }
   return function decide(t) {
     for (const a of workers)
-      if (a.outing && (t >= a.outing.end || a.question)) delete a.outing;
+      if (a.outing && (!upgrades.kitchen || t >= a.outing.end || a.question))
+        delete a.outing;
     if (gathering) {
       const { members, start } = gathering;
       const age = t - start;
       if (
+        (!upgrades.conference &&
+          members.some((a) => a.venue && a.venue !== "hall")) ||
         age >= (members.length > 2 ? 22 : 11) ||
         members.some((a) => a.question)
       )
@@ -180,8 +188,8 @@ export function demoMind(agents, log, random = Math.random) {
         ];
         gathering = { members, start: t };
         if (review) {
-          const order = ["a", "b", "hall"];
-          const start = reviewCount++ % 3;
+          const order = upgrades.conference ? ["a", "b", "hall"] : ["hall"];
+          const start = reviewCount++ % order.length;
           const venue = order
             .slice(start)
             .concat(order.slice(0, start))
@@ -206,7 +214,12 @@ export function demoMind(agents, log, random = Math.random) {
         );
         break;
       }
-      if (t >= plan.breakAt && t - lastBreak >= 15 && a.state === "working") {
+      if (
+        upgrades.kitchen &&
+        t >= plan.breakAt &&
+        t - lastBreak >= 15 &&
+        a.state === "working"
+      ) {
         a.outing = {
           id: "break-" + t,
           kind: plan.thirst ? "water" : "snack",

@@ -23,7 +23,17 @@ import {
 } from "three";
 
 // A cutaway front and two open doorways keep both cross aisles visible.
-export function buildAnnex({ room, scene, finish, target, wall, started }) {
+export function buildAnnex({
+  room,
+  office,
+  lobby,
+  passage,
+  corridor,
+  finish,
+  target,
+  wall,
+  started,
+}) {
   const glass = new MeshStandardMaterial({
     color: 0x9edffa,
     transparent: true,
@@ -53,9 +63,11 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
       );
     }
   }
-  floor(10.05, 5.845, 4.8);
+  floor(10.05, 5.845, 4.8, passage);
+  floor(10.05, -5.85, 4.8, corridor, 5.845);
+  wall(10.05, -5.68, 4.8, 0, corridor);
   floor(17.15, -5.85, 9.4);
-  wall(17.15, -5.68, 9.4, 0);
+  wall(17.15, -5.68, 9.4, 0, room);
   function partition(x, z, w, turn = 0, h = 1.85, owner = room) {
     const p = group(owner, x, 0, z);
     p.rotation.y = turn;
@@ -68,7 +80,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   partition(17.15, 3.52, 9.4, 0, 2.36);
   partition(17.15, 12.17, 9.4, 0, 0.78);
   const rooms = [];
-  function conference(row, owner = room) {
+  function conference(row, owner = room, base = office) {
     const venue = rowVenue(row);
     const { x, z } = tableCenter(venue);
     const first = venue === "a";
@@ -138,11 +150,15 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
     target(p, label, 0, 1, 0, 4.6, 2, 2.2, owner);
     target(screen, label, 0, 0, 0, 5.16, 2.43, 0.4, owner);
     // Keep a clear central doorway and a full-width aisle in front of each divider.
-    const divide = group(owner, 0, 0, rowZ(row) - 1.66);
+    const divide = group(base, 0, 0, rowZ(row) - 1.57);
     for (const sign of [-1, 1]) {
-      box(divide, finish.panel, sign * 4.38, 1.15, 0, 5.9, 2.3, 0.15);
-      box(divide, accent, sign * 4.38, 2.32, 0, 5.93, 0.14, 0.22);
-      box(divide, trim, sign * 4.38, 0.18, 0, 5.93, 0.36, 0.2);
+      const x = sign * 4.43;
+      box(divide, finish.panel, x, 1.23, 0, 6, 2.46, 0.15);
+      box(divide, glass, x, 2.97, 0, 6, 1.02, 0.12);
+      for (const y of [0.18, 2.46, 3.53])
+        box(divide, y === 3.53 ? accent : trim, x, y, 0, 6.06, 0.16, 0.23);
+      for (const dx of [-2.94, 0, 2.94])
+        box(divide, finish.post, x + dx, 1.76, 0, 0.14, 3.53, 0.22);
     }
     divide.traverse((o) => (o.userData.personal = true));
     const canvas = document.createElement("canvas");
@@ -160,19 +176,17 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
     sign.position.z = 0.32;
     const backdrop = box(screen, ink, 0, 0, 0.255, 4.96, 2.23, 0.04);
     backdrop.userData.personal = true;
-    badge.position.set(-4.12, 2.89, rowZ(row) - 1.5);
-    badge.rotation.y = 0.28;
-    owner.add(badge);
+    badge.position.set(-4.43, 3.1, rowZ(row) - 1.41);
+    badge.rotation.y = 0;
+    base.add(badge);
     let previous;
     function update(section, preview, count) {
       divide.visible = !!(row && section?.start === row);
       badge.visible =
-        !!section &&
-        (!!section.name ||
-          section.start > 0 ||
-          count > section.end) &&
+        section?.start === row &&
+        (!!section.name || section.start > 0 || count > section.end) &&
         !preview;
-      backdrop.visible = sign.visible = badge.visible || row >= 2;
+      backdrop.visible = sign.visible = (!preview && !!section) || row >= 2;
       if (!sign.visible || previous === (section?.label || "General")) return;
       previous = section?.label || "General";
       const ctx = canvas.getContext("2d");
@@ -199,7 +213,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   conference(0);
   conference(1);
   // Reception sits between the tea nook and the entry mat, clear of the aisle.
-  const desk = group(room, 10.05, 0, 8.24);
+  const desk = group(lobby, 10.05, 0, 8.24);
   soft(desk, finish.wood, 0, 0.72, 0, 4.04, 1.44, 1.03);
   box(desk, finish.cabinet, 0, 0.77, 0.52, 3.78, 1.12, 0.06);
   soft(desk, finish.top, 0, 1.51, 0, 4.22, 0.2, 1.21);
@@ -224,10 +238,10 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
     [finish.trim, 3.8, 1.58, 0.01],
     [finish.sill, 3.57, 1.37, 0.03],
   ])
-    box(room, c, 10.05, y, 11.42, w, 0.02, d);
+    box(lobby, c, 10.05, y, 11.42, w, 0.02, d);
   for (const k of [-1, 1])
     box(
-      room,
+      lobby,
       paper,
       10.05 + k * 0.27,
       0.06,
@@ -236,7 +250,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
       0.03,
       0.16,
     ).rotation.y = -k * 0.6;
-  const bot = createRobot(scene, 10.05, 7.08, {
+  const bot = createRobot(lobby, 10.05, 7.08, {
     Reception: ["#ff94ab", "#ffed9c", "terminal"],
   });
   bot.dress(
@@ -252,7 +266,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   bot.p.position.y = 0.32;
   box(bot.head, ink, 0.81, -0.3, 0.73, 0.1, 0.11, 0.63);
   box(bot.head, ink, 0.59, -0.3, 1, 0.48, 0.11, 0.12);
-  target(room, "Reception", 10.05, 1.65, 7.61, 4.23, 3.34, 2.55);
+  target(lobby, "Reception", 10.05, 1.65, 7.61, 4.23, 3.34, 2.55);
   function animate(agents, t, reduce, sections, preview) {
     for (const [index, { venue, lamp, update }] of rooms.entries()) {
       update(sections[index], preview, sections.length);
@@ -260,6 +274,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
         agents.some((a) => a.meeting && a.venue === venue) ? rose : 0x6fffa1,
       );
     }
+    if (!lobby.visible) return;
     const time = reduce ? 0 : t;
     const wave =
       !reduce &&
@@ -277,7 +292,8 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
       0.66,
     );
   }
-  animate.expand = (row, owner) => {
+  animate.expand = (row, base) => {
+    const owner = group(base);
     const start = floorEnd + (row - 2) * pitch;
     floor(14.75, start, 14.2, owner, start + pitch);
     partition(17.15, start + pitch - 0.12, 9.4, 0, 0.78, owner);
@@ -295,7 +311,8 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
         0.02,
         0.17,
       ).rotation.y = -side * 0.6;
-    conference(row, owner);
+    conference(row, owner, base);
+    return owner;
   };
   return animate;
 }

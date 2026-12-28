@@ -34,7 +34,7 @@ export function buildAnnex({
   finish,
   target,
   wall,
-  started,
+  waving,
 }) {
   const glass = new MeshStandardMaterial({
     color: 0x9edffa,
@@ -286,11 +286,7 @@ export function buildAnnex({
     const time = reduce ? 0 : t;
     const clap =
       !reduce && completions.cheer && t - completions.cheer.started < 2.55;
-    const wave =
-      !clap &&
-      !reduce &&
-      (performance.now() - started.get("Reception") < 2000 ||
-        (time % 6 < 1.8 && agents.some((a) => a.question)));
+    const wave = !clap && !reduce && waving(t);
     bot.head.rotation.y = 0.26 * Math.sin(time * 1.7);
     bot.head.rotation.z = wave ? 0.12 * Math.sin(time * 7) : 0;
     bot.body.position.y = 0.04 * Math.sin(time * 3);

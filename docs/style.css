@@ -1580,6 +1580,10 @@ select.marked-picker { padding-left:44px; background-size:24px; background-repea
   select.marked-picker::picker-icon { float:right; }
 }
 
+/* Labels and their SVG pointers are siblings. Hide them together, keeping
+   geometry available for the frame in which the dialog closes. */
+body:has(dialog[open]) :is(#labels, .bubble-tails, #miniTip) { visibility:hidden !important; }
+
 /* The speaker stays visible behind an anchored, keyboard-accessible dialogue. */
 body:has(dialog.dialogue[open]) :is(header, nav, aside, main) { visibility:hidden; }
 dialog.dialogue {

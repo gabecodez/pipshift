@@ -1,11 +1,15 @@
 # Office sound credits
 
-These five recordings from Freesound are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pipshift uses short excerpts of the public high-quality previews, downmixed to mono, trimmed, normalized and faded at 22,050 Hz. They are embedded in the app bundle.
+These five recordings from Freesound are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pipshift uses short excerpts of the public high-quality previews, downmixed to mono, trimmed, normalized and faded or crossfaded at 22,050 Hz. They are embedded in the app bundle.
 
 | File | Source | Creator | Start | Length |
 | --- | --- | --- | --- | --- |
-| keys.wav | [Keyboard Typing 10](https://freesound.org/people/grcekh/sounds/546167/) | grcekh | 0.90 s | 0.76 s |
+| keys.wav | [Keyboard Typing 10](https://freesound.org/people/grcekh/sounds/546167/) | grcekh | 1.16 s | 8.00 s |
 | bite.wav | [Apple bite 01](https://freesound.org/people/Anthousai/sounds/398756/) | Anthousai | 0.66 s | 0.90 s |
 | snore.wav | [Snoring Cat](https://freesound.org/people/lolamadeus/sounds/196255/) | lolamadeus | 4.14 s | 1.20 s |
 | door.wav | [Automatic Door](https://freesound.org/people/Stroms/sounds/369500/) | Stroms | 0 s | 1.04 s |
 | bell.wav | [Shop door bell](https://freesound.org/people/ryuuzan/sounds/192761/) | ryuuzan | 0 s | 0.92 s |
+
+The keyboard uses an eight-second continuous passage. The final 160 ms crossfade into the beginning at equal power for gapless playback. The office starts a single loop when typing begins and fades it out on the last keypress.
+
+Two additional original effects are distributed under the project’s MIT license. The soft footfall in `step.wav` combines a damped pulse with filtered noise. Three short, pitch-bending vowels in `babble.wav` give conversations a wordless voice. No speech or microphone input is captured for either effect.

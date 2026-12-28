@@ -1,5 +1,5 @@
 import { partyAge, canDance, dance, toast } from "./social.mjs";
-import { effect } from "./sounds.mjs";
+import { effect, typing } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
 import { buildEntrance } from "./entrance.mjs";
@@ -18,6 +18,8 @@ import {
   pitch,
   venueRow,
   floorEnd,
+  entranceZ,
+  entranceX,
   columns,
   rowZ,
   chairX,
@@ -493,11 +495,12 @@ const greeting = document.createElement("div");
 greeting.className = "welcome-bubble";
 greeting.hidden = true;
 document.querySelector("#labels").append(greeting);
-let helloUntil = -1,
+let goodbyeUntil = -1,
+  helloUntil = -1,
   hello = 0;
 function greet(t) {
   if (t < helloUntil) return;
-  started.set("Reception", performance.now());
+  effect("babble", 1);
   greeting.textContent = ["Welcome!", "Hi there!", "Morning!"][hello++ % 3];
   helloUntil = t + 1.85;
 }
@@ -513,7 +516,7 @@ const animateAnnex = buildAnnex({
   finish,
   target,
   wall,
-  started,
+  waving: (time) => time < helloUntil || time < goodbyeUntil,
 });
 export function playItem(name) {
   if (name === "Gym") gymRequest = true;
@@ -813,7 +816,14 @@ function cubeLogo(parent, i) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
-  const face = new T.Mesh(new T.PlaneGeometry(1.42, 1.42), surface);
+  // The fixed camera projects a local horizontal unit as (.60, .42)
+  // and vertical as (0, .85). Pre-compensate most of the skew while
+  // keeping the print inside the trim and on the partition plane.
+  const print = new T.PlaneGeometry(1.44, 1.02);
+  const vertices = print.attributes.position;
+  for (let n = 0; n < vertices.count; n++)
+    vertices.setY(n, vertices.getY(n) - 0.385 * vertices.getX(n));
+  const face = new T.Mesh(print, surface);
   mount.add(face);
   movable(mount);
   let last;
@@ -831,7 +841,7 @@ function cubeLogo(parent, i) {
       const texture = new T.CanvasTexture(canvas);
       texture.colorSpace = T.SRGBColorSpace;
       texture.magFilter = T.NearestFilter;
-      texture.minFilter = T.NearestFilter;
+      texture.minFilter = T.LinearMipmapLinearFilter;
       marks.set(name, texture);
       const icon = harnessIcon(name);
       icon
@@ -1258,7 +1268,16 @@ export function enter(rows) {
 function place(worker, actor, dt, reduce) {
   worker.p.visible = actor.visible;
   worker.p.position.copy(actor.position);
-  if (actor.angle != null) face(worker.p, actor.angle, dt, reduce);
+  if (actor.angle != null) {
+    face(worker.p, actor.angle, dt, reduce);
+    if (!reduce && dt > 0) {
+      actor.stepIn = (actor.stepIn || 0) - dt;
+      if (actor.stepIn <= 0) {
+        effect("step", 0.115);
+        actor.stepIn += actor.scale < 1 ? 0.19 : 0.24;
+      }
+    }
+  } else actor.stepIn = 0;
 }
 // The seat may belong to the previous roster slot during a move or exit.
 function seatWorker(worker, actor, index) {
@@ -1376,6 +1395,16 @@ function exits(t, dt, reduce) {
     // Look back and wave goodbye on the way through the doorway.
     const goodbye =
       a.leg === "out" && a.position.x > (a.home.z < 0 ? 9.4 : 4.95);
+    if (
+      goodbye &&
+      !a.waved &&
+      upgrades.reception &&
+      !reduce &&
+      Math.hypot(a.position.x - entranceX, a.position.z - entranceZ) < 2.45
+    ) {
+      a.waved = true;
+      goodbyeUntil = t + 1.6;
+    }
     d.head.rotation.y = goodbye ? -0.9 : 0;
     d.hands[0].position.set(
       -0.93,
@@ -1471,7 +1500,15 @@ function breaks(agents, groups, t, bays, plans) {
 }
 
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
-function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
+function drawMinis(
+  agents,
+  { managers, slots, crews },
+  plans,
+  t,
+  dt,
+  reduce,
+  audio,
+) {
   let used = 0;
   const included = pets.slice(0, managers.length);
   for (const manager of managers) {
@@ -1565,7 +1602,7 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
       snore(m, sleeping, s, reduce);
       if (dt > 0 && actor.visible) {
         if (sleeping) effect("snore", 5.6);
-        if (pose === "typing" && !playing) effect("keys", 1.45);
+        if (pose === "typing" && !playing) audio.typing = true;
       }
     });
   }
@@ -1721,7 +1758,7 @@ function position(el, p, y, rise = 0) {
 }
 const visits = new Map();
 export function reset() {
-  helloUntil = -1;
+  helloUntil = goodbyeUntil = -1;
   disputes.events.clear();
   pats.clear();
   arrivals.clear();
@@ -1862,7 +1899,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (applauseFor(a, t)) busy.add(a.id);
   }
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
-  const talking = drawMinis(all, seating, plans, t, dt, reduce);
+  const audio = { typing: false };
+  const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
   terminals.forEach((fn, i) => {
@@ -1979,6 +2017,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     arguing.set(host, { age: t - event.arrived, reply: true });
     arguing.set(guest, { age: t - event.arrived, reply: false });
   }
+
   const party = agents.length > 1 ? partyAge(t, preview, reduce) : null;
   const applauded = all.findIndex((a) => a.id === completions.cheer?.id);
   const target =
@@ -2158,7 +2197,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
-      if (work) effect("keys", 1.45);
+      if (work) audio.typing = true;
+      if (other !== undefined && !walk && !sleeping) effect("babble", 1.36);
       if (sleeping) effect("snore", 5.6);
       if (holding && outing.snack && (atStation + 0.9) % 1.5 < 0.22)
         effect("bite", 1.23);
@@ -2172,7 +2212,15 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!visible && !bubble.hidden && bubble.matches(":hover")) {
       tag.classList.remove("reveal");
     }
-    if (visible) typeBubble(bubble, message, t, reduce);
+    if (visible) {
+      if (
+        dt > 0 &&
+        message.type !== "thinking" &&
+        t - message.steps[0].at < 0.3
+      )
+        effect("babble", 0.84);
+      typeBubble(bubble, message, t, reduce);
+    }
     bubble.hidden = !visible;
     position(labels[i].tag, p.position, away ? -0.18 : 0.04);
     const tail =
@@ -2249,6 +2297,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       color,
     );
   }
+  typing(audio.typing);
   tails.finish();
   showOutfit();
   showDialogue(all, dt, reduce);

@@ -81,6 +81,40 @@ try {
     await page.waitForSelector("#reception");
   };
   const only = process.env.OFFICE_TEST;
+  if (!only || only === "monitor") {
+    await page.addInitScript(() => {
+      window.loops = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop) {
+          const event = { duration: this.buffer.duration, ended: false };
+          this.onended = () => (event.ended = true);
+          window.loops.push(event);
+        }
+        return start.apply(this, args);
+      };
+    });
+    await page.goto(base + "?demo");
+    await page.click("#sound");
+    await page.waitForFunction(() => window.loops.length > 0);
+    await page.waitForTimeout(1800);
+    await shot("starter-office");
+    // The computer in the front right bay is occupied by Claude Code.
+    await page.mouse.click(471, 398);
+    await page.waitForSelector(".desk-files");
+    assert.equal(await page.locator("dialog h2").textContent(), "Claude Code");
+    assert(await page.isHidden(".bubble-tails"));
+    await shot("monitor");
+    await page.click("#close");
+    await page.click("#plus");
+    await page.click("#plus");
+    await shot("wall-logos");
+    assert.deepEqual(await page.evaluate(() => window.loops), [
+      { duration: 8, ended: false },
+    ]);
+    await page.click("#sound");
+    await page.waitForFunction(() => window.loops[0].ended);
+  }
   if (!only || only === "demo") {
     await page.goto(base + "?demo");
     await page.waitForTimeout(900);
@@ -92,7 +126,11 @@ try {
     await page.waitForSelector("dialog.dialogue.placed");
     await page.waitForTimeout(350);
     await shot("robot-talk");
+    assert(await page.isHidden(".bubble-tails"));
+    assert(await page.isHidden(".bubble.help"));
     await page.click("#close");
+    await page.waitForSelector(".bubble-tails path");
+    assert(await page.isVisible(".bubble.help"));
     await page.click("#agents");
     const siblings = page.locator(".row").filter({ hasText: "Baby Orca" });
     assert.equal(await siblings.count(), 2);

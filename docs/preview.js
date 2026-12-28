@@ -1,76 +1,77 @@
-// Keep the poster until WebGL has drawn a frame. The preview never needs a bridge.
-const scene = document.querySelector(".scene");
-const button = scene.querySelector("button");
+// Mount each 3D view on demand. A poster remains usable without WebGL.
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
-let frame,
-  inView = false,
-  paused = false;
-
-function update() {
-  if (motion.matches) {
-    paused = false;
-    button.classList.remove("paused");
-    button.title = "Pause animation";
-    button.setAttribute("aria-label", button.title);
-    frame?.remove();
-    frame = null;
-    button.hidden = true;
-    scene.classList.remove("playing");
-    return;
-  }
-  const active = inView && !document.hidden && !paused;
-  if (!frame && active) {
-    frame = document.createElement("iframe");
-    frame.title = "Animated office preview";
-    frame.tabIndex = -1;
-    frame.setAttribute("aria-hidden", "true");
-    frame.inert = true;
-    frame.src = "office.html?preview";
-    scene.prepend(frame);
-  }
-  if (frame)
-    frame.contentWindow.postMessage(
-      { playOffice: active },
+function mountPreview(target, control, mode, label) {
+  const host = document.querySelector(target);
+  const button = document.querySelector(control);
+  let frame, visible = false, paused = false, options = {};
+  function update() {
+    if (motion.matches) {
+      frame?.remove();
+      frame = null;
+      button.hidden = true;
+      host.classList.remove("playing");
+      return;
+    }
+    const active = visible && !document.hidden && !paused;
+    if (!frame && active) {
+      frame = document.createElement("iframe");
+      frame.title = label;
+      frame.tabIndex = -1;
+      frame.setAttribute("aria-hidden", "true");
+      frame.inert = true;
+      frame.src = "office.html?preview" + mode;
+      host.prepend(frame);
+    }
+    frame?.contentWindow.postMessage(
+      { ...options, playOffice: active },
       location.origin === "null" ? "*" : location.origin,
     );
-}
-window.addEventListener("message", (event) => {
-  if (!frame || event.source !== frame.contentWindow) return;
-  if (event.data === "office-ready") {
-    scene.classList.add("playing");
-    button.hidden = false;
-    update();
-  } else if (event.data === "office-lost") {
-    scene.classList.remove("playing");
-    button.hidden = true;
   }
-});
-button.onclick = () => {
-  paused = !paused;
-  const label = paused ? "Play animation" : "Pause animation";
-  button.title = label;
-  button.setAttribute("aria-label", label);
-  button.classList.toggle("paused", paused);
-  update();
-};
-motion.addEventListener("change", update);
-document.addEventListener("visibilitychange", update);
-new IntersectionObserver(([entry]) => {
-  inView = entry.isIntersecting;
-  update();
-}).observe(scene);
+  window.addEventListener("message", (event) => {
+    if (!frame || event.source !== frame.contentWindow) return;
+    if (event.data === "office-ready") {
+      host.classList.add("playing");
+      button.hidden = false;
+      update();
+    } else if (event.data === "office-lost") {
+      host.classList.remove("playing");
+      button.hidden = true;
+    }
+  });
+  button.onclick = () => {
+    paused = !paused;
+    const action = paused ? "Play" : "Pause";
+    const title = action + " " + label;
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.classList.toggle("paused", paused);
+    if (mode) button.textContent = action + (mode === "#rooms" ? " motion" : " spin");
+    update();
+  };
+  motion.addEventListener("change", update);
+  document.addEventListener("visibilitychange", update);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(host);
+  return (next) => {
+    options = next;
+    update();
+  };
+}
+mountPreview(".scene", ".scene button", "", "animation");
+const setOutfit = mountPreview(".turntable", ".toy .motion-toggle", "#wardrobe", "spin");
+const setRoom = mountPreview(".room-stage", ".gallery .motion-toggle", "#rooms", "motion");
 
-// The picker uses stills from the office's fitting room, so it also works
-// without WebGL. Only the full demo can request microphone permission.
 const outfits = [
-  ["kitty", "Blue overalls", "Pi in blue overalls, glasses and cat ears"],
-  ["winter", "Mint hoodie", "Pi in a mint hoodie, beanie and red scarf"],
+  ["kitty", "Blue overalls", "Agent in blue overalls, glasses and cat ears"],
+  ["winter", "Mint hoodie", "Agent in a mint hoodie, beanie and red scarf"],
   [
     "studio",
     "Grape cardigan",
-    "Pi in a purple cardigan, headphones and a bow tie",
+    "Agent in a purple cardigan, headphones and a bow tie",
   ],
-  ["royal", "Sailor suit", "Pi in a navy sailor suit and a gold crown"],
+  ["royal", "Sailor suit", "Agent in a navy sailor suit and a gold crown"],
 ];
 const pet = document.querySelector(".pet");
 const statusLine = document.querySelector("#pet-status");
@@ -82,6 +83,7 @@ function changeOutfit(delta) {
   const sprite = pet.querySelector("img");
   sprite.src = "pi-" + key + ".png";
   sprite.alt = description;
+  setOutfit({ outfit: key });
   document.querySelector("#look").textContent = label;
   document.querySelector(".dress").href = "office.html#wardrobe-" + key;
 }
@@ -98,28 +100,24 @@ pet.onclick = () => {
   // Restart the hearts even if a visitor taps twice in quick succession.
   void pet.offsetWidth;
   pet.classList.add("happy");
-  statusLine.textContent = "Pi says thanks!";
+  statusLine.textContent = "Thanks!";
   resetPet = setTimeout(() => {
     pet.classList.remove("happy");
     statusLine.textContent = "Tap to pet";
   }, 1500);
 };
 
-// These screenshots use only the desktop demo. Previewing a room leaves the
-// visitor's saved office design alone.
+// Preview choices never write to the visitor’s saved office.
 const gallery = document.querySelector(".gallery");
 const rooms = gallery.querySelector(".designs");
 const photo = gallery.querySelector("img");
-const fullSize = gallery.querySelector("a");
+
 for (const choice of rooms.children) {
   choice.onclick = () => {
-    const file = "desktop-" + choice.dataset.room + ".png";
-    photo.src = file;
-    photo.alt =
-      "Pipshift desktop demo with six agents in the " +
-      choice.textContent.trim() +
-      " office";
-    fullSize.href = file;
+    const room = choice.dataset.room;
+    photo.src = "room-" + room + ".png";
+    photo.alt = "Agents working in the " + choice.textContent.trim() + " office";
+    setRoom({ room });
     for (const room of rooms.children)
       room.setAttribute("aria-pressed", String(room === choice));
   };
@@ -135,6 +133,8 @@ for (const copy of document.querySelectorAll("[data-copy]")) {
       await navigator.clipboard.writeText(command.textContent);
       copy.textContent = "Copied!";
     } catch {
+      const details = command.closest("details");
+      if (details) details.open = true;
       const range = document.createRange();
       range.selectNodeContents(command);
       window.getSelection().removeAllRanges();

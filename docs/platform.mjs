@@ -55,7 +55,7 @@ async function showDownload() {
   if (id === "windows") {
     for (const code of document.querySelectorAll(".install code, .terminal code"))
       code.textContent = code.textContent.replace("python3 ", "py -3 ");
-    document.querySelector(".install a").textContent = "Command Prompt";
+    document.querySelector(".install summary").textContent = "Command Prompt";
   }
   const os = {
     mac: "Mac",

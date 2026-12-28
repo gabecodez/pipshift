@@ -8,15 +8,21 @@
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
+[Office manual](https://gabecodez.github.io/pipshift/manual.html) · [Integration handbook](https://gabecodez.github.io/pipshift/integrations.html) · [Brand and design guide](https://gabecodez.github.io/pipshift/brand.html) · [PDF downloads and brand kit](https://gabecodez.github.io/pipshift/guide.html#library)
+
 ## Explore the office
+
+The first-run guide explains the connection, previews room designs and offers a desk to try. Replay it from **Settings → Replay setup guide**. Select an agent to open **Chat**, **Terminal** or **Details**. Pending questions and finished tasks open in Details.
+
+The agent console accepts `help`, `status`, `output`, `history`, `clear` and `ask <message>`. Use ↑ and ↓ to recall commands. A local managed desk also offers **Open system terminal**. This launches a separate shell in its temporary folder with your user permissions. Keep work you want to save outside that folder. The local-only `POST /terminal` action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.
 
 The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
-[Talk to Pi](https://gabecodez.github.io/pipshift/#meet) opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the [wardrobe showcase](https://gabecodez.github.io/pipshift/#wardrobe), pet Pi, browse four outfits and open the selected look in the demo.
+[Talk to an agent](https://gabecodez.github.io/pipshift/#meet) opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the [wardrobe showcase](https://gabecodez.github.io/pipshift/#wardrobe), pet the agent, browse four outfits and open the selected look in the demo.
 
 [Preview the rooms](https://gabecodez.github.io/pipshift/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
 
-The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, waddle down the aisle or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
@@ -34,7 +40,7 @@ Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Clic
 
 ### Talk to a robot
 
-Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot and choose **Message**. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use **+ Create** to start a separate local chat. The public demo simulates conversations.
+Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot and choose **Chat**. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use **+ Create** to start a separate local chat. The public demo simulates conversations.
 
 - **Dictate** fills an editable draft in chat, harness prompts and help replies. Review it before sending.
 - **Voice mode** sends each completed utterance to the selected agent. It waits for the matching answer, reads it aloud, then listens again. Each turn may incur provider fees. **End voice**, closing the panel, switching recipients or hiding the tab stops listening and playback. A message already sent continues running.
@@ -42,7 +48,7 @@ Open **Talk** (the mic icon on phones) and choose a recipient, or select a robot
 
 ### Pet and dress your team
 
-Press and hold a robot for half a second, or select **Pet**, to see it wiggle under pixel hearts. Choose **Outfit** to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select **Wear it** to save. **Reset** followed by **Wear it** restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.
+Press and hold a robot for half a second, or select **Details → Pet**, to see it wiggle under pixel hearts. Choose **Outfit** to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select **Wear it** to save. **Reset** followed by **Wear it** restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.
 
 ### Let agents choose their style
 

@@ -86,6 +86,32 @@ class StudioTest(TestCase):
                      '{"look":{"hat":[]}}', '{"desk":{"progress":42}}'):
             self.assertEqual(runner.split_style("Hi\nPIPSHIFT_STYLE " + tail)[1], {})
 
+    @mock.patch("runner.Thread")
+    @mock.patch("runner.open_terminal")
+    def test_terminal_accepts_only_an_existing_desk(self, launch, thread):
+        _, result = self.studio.action("create", self.data)
+        uid = next(iter(self.studio.sessions))
+        for extra in ("command", "cwd", "prompt"):
+            self.assertEqual(400, self.studio.action("terminal", {"id": uid, extra: "x"})[0])
+        self.assertEqual(404, self.studio.action("terminal", {"id": "unknown"})[0])
+        launch.assert_not_called()
+        self.assertEqual(200, self.studio.action("terminal", {"id": uid})[0])
+        launch.assert_called_once_with(self.studio.sessions[uid]["folder"].name)
+        launch.side_effect = OSError()
+        self.assertEqual(503, self.studio.action("terminal", {"id": uid})[0])
+
+    @mock.patch.dict("os.environ", {"PIPSHIFT_TOKEN": "private", "CLUB_TOKEN": "secret"})
+    @mock.patch("runner.Thread")
+    @mock.patch("runner.subprocess.Popen")
+    def test_native_terminal_environment(self, popen, thread):
+        with mock.patch("runner.shutil.which", return_value="/usr/bin/gnome-terminal"):
+            runner.open_terminal("/tmp/testdesk")
+        opts = popen.call_args.kwargs
+        self.assertEqual(opts["cwd"], "/tmp/testdesk")
+        self.assertNotIn("PIPSHIFT_TOKEN", opts["env"])
+        self.assertNotIn("CLUB_TOKEN", opts["env"])
+        self.assertFalse(opts.get("shell"))
+
     def test_launch_control(self):
         with ThreadingHTTPServer(("127.0.0.1", 0), bridge.Handler) as server:
             server.studio = self.studio
@@ -103,6 +129,8 @@ class StudioTest(TestCase):
                     return res.status
                 self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
                 self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
+                self.assertEqual(403, post("https://gabecodez.github.io", "/terminal"))
+                self.assertEqual(404, post(bridge.LOCAL, "/terminal"))
                 self.assertEqual(200, post(bridge.LOCAL))
                 server.studio = None
                 self.assertEqual(403, post(bridge.LOCAL))

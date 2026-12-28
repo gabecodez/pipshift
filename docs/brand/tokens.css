@@ -1,0 +1,28 @@
+:root {
+  --ps-ink: #392e55;
+  --ps-cream: #fff8e8;
+  --ps-mint: #9ae9cf;
+  --ps-iris: #6742aa;
+  --ps-lavender: #dfd4ff;
+  --ps-rose: #ff9cb0;
+  --ps-gold: #ffcf53;
+  --ps-white: #ffffff;
+  --ps-office-ink: #3f335e;
+  --ps-office-paper: #fff9e9;
+  --ps-terminal: #aaf6d5;
+  --ps-space-4: 4px;
+  --ps-space-8: 8px;
+  --ps-space-12: 12px;
+  --ps-space-16: 16px;
+  --ps-space-24: 24px;
+  --ps-space-32: 32px;
+  --ps-space-48: 48px;
+  --ps-space-64: 64px;
+  --ps-caption: 14px;
+  --ps-body: 17px;
+  --ps-label: 20px;
+  --ps-heading: 32px;
+  --ps-display: 64px;
+  --ps-edge: 3px;
+  --ps-lift: 4px;
+}

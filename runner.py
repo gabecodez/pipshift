@@ -21,7 +21,7 @@ def commands():
             if (path := shutil.which(exe))}
 
 
-def invoke(exe, harness, sid, directory, prompt, resume=False):
+def child_env():
     env = {k: v for k, v in os.environ.items() if k not in ("PIPSHIFT_TOKEN", "CLUB_TOKEN")}
     # The frozen desktop app prepends its private libraries. External CLIs
     # should resolve their normal system libraries instead.
@@ -31,6 +31,32 @@ def invoke(exe, harness, sid, directory, prompt, resume=False):
             env["LD_LIBRARY_PATH"] = original
         else:
             env.pop("LD_LIBRARY_PATH", None)
+    return env
+
+
+def open_terminal(directory):
+    """Open the OS terminal at an existing managed desk. No shell input from HTTP."""
+    flags = 0
+    if sys.platform == "darwin":
+        args = ["/usr/bin/open", "-a", "Terminal", directory]
+    elif os.name == "nt":
+        args = [str(Path(os.environ["SystemRoot"]) / "System32" / "cmd.exe"), "/D"]
+        flags = subprocess.CREATE_NEW_CONSOLE
+    elif shutil.which("gnome-terminal"):
+        args = [shutil.which("gnome-terminal"), "--working-directory=" + directory]
+    else:
+        terminal = next((p for name in ("x-terminal-emulator", "konsole", "xfce4-terminal", "xterm")
+                         if (p := shutil.which(name))), None)
+        if not terminal:
+            raise OSError("Missing terminal")
+        args = [terminal]
+    process = subprocess.Popen(args, cwd=directory, env=child_env(),
+                               start_new_session=True, creationflags=flags)
+    Thread(target=process.wait, daemon=True).start()
+
+
+def invoke(exe, harness, sid, directory, prompt, resume=False):
+    env = child_env()
     if harness == "Pi":
         args = [exe, "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
                 "--no-context-files", "--no-approve", "--offline", "--session-id", sid, "-p"]
@@ -140,6 +166,14 @@ class Studio:
             if not isinstance(uid, str) or uid not in self.sessions:
                 return 404, {"error": "This desk has closed."}
             session = self.sessions[uid]
+            if command == "terminal":
+                if set(data) != {"id"}:
+                    return 400, {"error": "Only a desk ID is accepted."}
+                try:
+                    open_terminal(session["folder"].name)
+                except OSError:
+                    return 503, {"error": "Could not open a system terminal."}
+                return 200, {"ok": True}
             if session["agent"]["state"] == "active":
                 return 409, {"error": "Wait for the current answer."}
             if command == "dismiss":

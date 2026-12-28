@@ -6,8 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy policy · Pipshift</title>
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="launch.css?v=10" />
-  <link rel="stylesheet" href="guide.css">
+  <link rel="stylesheet" href="brand/tokens.css">
+  <link rel="stylesheet" href="launch.css?v=13" />
+  <link rel="stylesheet" href="guide.css?v=2">
   <script src="stars.js" defer></script>
   <script src="guide.js" defer></script>
 </head>
@@ -64,8 +65,9 @@
 <h2 id="chats-and-voice">Chats and voice</h2>
 <p>Creating a live chat or sending a message can pass text to your configured agent, its provider or your adapter. They may keep their own logs and history. Check their policies before sharing sensitive information.</p>
 <p>Dictation and voice mode require microphone access. <a href="https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition">Some browsers send audio to an online recognition service</a>. Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use <strong>End voice</strong> to stop or revoke microphone permission in your browser or device settings.</p>
+<p>The agent console keeps its command list in the open panel. The <code>ask</code> command sends a chat message. On a locally created desk, <strong>Open system terminal</strong> launches a separate terminal with your normal user permissions. That shell can keep its own history.</p>
 <h2 id="storage-and-removal">Storage and removal</h2>
-<p>Room and outfit preferences use local storage, including identifiers for customized agents. Clear the site&#39;s data or the app&#39;s local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.</p>
+<p>Setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site&#39;s data or the app&#39;s local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.</p>
 <p>The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.</p>
 <h2 id="questions">Questions</h2>
 <p>Use the <a href="https://gabecodez.dev/">maintainer&#39;s contact links</a> for privacy questions. Keep tokens, private transcripts and identifying details out of public GitHub issues.</p>
@@ -91,6 +93,7 @@
           <strong>Project</strong>
           <a href="https://github.com/gabecodez/pipshift">GitHub</a>
           <a href="guide.html#development">Contribute</a>
+          <a href="brand.html">Brand guide &amp; kit</a>
           <a href="https://github.com/gabecodez/pipshift/issues">Report an issue</a>
         </div>
         <div>

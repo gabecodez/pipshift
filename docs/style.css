@@ -242,18 +242,6 @@ main button {
   border-radius: 14px;
   animation: float 1.8s steps(7) infinite;
 }
-.bubble:after {
-  content: "";
-  position: absolute;
-  bottom: -7px;
-  left: 40%;
-  width: 10px;
-  height: 10px;
-  background: inherit;
-  border: solid var(--ink);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
 .bubble.help {
   background: #ff92ae;
   color: #47254f;
@@ -524,9 +512,6 @@ main button.bubble {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.bubble:after {
-  left: calc(50% - 6px);
-}
 .bubble.help:before {
   content: "!";
   background: var(--ink);
@@ -539,14 +524,8 @@ main button.bubble {
 .bubble:nth-child(8) {
   transform: translate(-16%, -100%);
 }
-.bubble:nth-child(8):after {
-  left: 12%;
-}
 .bubble.travelling {
   transform: translate(-88%, -100%);
-}
-.bubble.travelling:after {
-  left: 83%;
 }
 .output,
 .summary {
@@ -673,12 +652,6 @@ i {
 .tag:focus-visible {
   opacity: 1;
 }
-.bubble:after {
-  bottom: -7px;
-  width: 9px;
-  height: 9px;
-  border-width: 0 3px 3px 0;
-}
 main button.bubble {
   font-size: 16px;
   line-height: 1.1;
@@ -727,9 +700,6 @@ svg {
   .bubble:nth-child(6) {
     transform: translate(-65%, -100%);
   }
-  .bubble:nth-child(6):after {
-    left: 61%;
-  }
 }
 #settings,
 #sound,
@@ -752,9 +722,6 @@ svg {
 main button.bubble.travelling[data-chat="yes"] {
   transform: translate(-90%, -122%);
 }
-main button.bubble.travelling[data-chat="yes"]:after {
-  left: 82%;
-}
 .bubble.travelling {
   z-index: 29 !important;
 }
@@ -773,14 +740,8 @@ main button.bubble.travelling[data-chat="yes"]:after {
   .bubble:nth-child(8):not(.travelling) {
     transform: translate(-75%, -100%);
   }
-  .bubble:nth-child(8):not(.travelling):after {
-    left: 71%;
-  }
   .bubble:nth-child(4):not(.travelling) {
     transform: translate(-27%, -100%);
-  }
-  .bubble:nth-child(4):not(.travelling):after {
-    left: 23%;
   }
 }
 
@@ -797,25 +758,12 @@ main button.bubble.thinking {
 main button.bubble.thinking:hover {
   filter: brightness(1.05) drop-shadow(0 2px 0 #584574);
 }
-main button.bubble.thinking:after {
-  background: url("thought-tail.svg") center / contain no-repeat;
-  width: 29px;
-  height: 31px;
-  bottom: -31px;
-  transform: translateX(-24%);
-  border: 0;
-}
 @media (max-width: 740px), (max-height: 575px) {
   main button.bubble.thinking {
     min-width: 82px;
     max-width: 30vw;
     min-height: 45px;
     padding: 12px 11px;
-  }
-  main button.bubble.thinking:after {
-    width: 18px;
-    height: 20px;
-    bottom: -19px;
   }
 }
 
@@ -965,9 +913,6 @@ body:not(.preview) main button.bubble.thinking {
   border-image: url("thought.svg") 30% 14% fill stretch;
   padding: 1px 3px;
 }
-body:not(.preview) main button.bubble.thinking:after {
-  bottom: -53px;
-}
 body:not(.preview) .bubble span {
   -webkit-line-clamp: 5;
   min-width: 0;
@@ -989,9 +934,6 @@ body:not(.preview) .bubble span {
   }
   body:not(.preview) main button.bubble.thinking {
     border-width: 16px 20px;
-  }
-  body:not(.preview) main button.bubble.thinking:after {
-    bottom: -35px;
   }
   body:not(.preview) .bubble span {
     -webkit-line-clamp: 4;
@@ -1422,4 +1364,67 @@ dialog.bulletin {
   font: bold 14px/1.45 monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.bubble-tails {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  shape-rendering: crispEdges;
+}
+
+/* Setup and desk inspection share the office's raised pixel controls. */
+dialog.inspector, dialog.setup-tour { width: min(480px, 94vw); }
+.inspector h2, .setup-tour h2 { margin-bottom: 16px; overflow-wrap: anywhere; }
+.inspector-tabs, .tour-actions, .tour-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inspector-tabs { margin: 0 0 20px; }
+.inspector-tabs button, .tour-actions button, .setup-tour .designs button {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 4px;
+  border: 2px solid;
+  box-shadow: var(--raise);
+}
+.inspector-tabs button[aria-pressed="true"] {
+  background: #a7edda;
+  box-shadow: 0 4px var(--ink), inset 0 -4px #61bfa8;
+}
+.agent-console {
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #2c2445;
+  color: #b0f8d8;
+  border: 3px solid var(--ink);
+  box-shadow: inset 0 4px #1e1732;
+  height: clamp(132px,32dvh,330px);
+  padding: 14px;
+  font: 14px/1.5 ui-monospace, monospace;
+}
+.agent-console span:first-child { color: #ffe492; }
+.chat-form input { min-width: 0; margin: 0; font-family: monospace; }
+.tour-header { margin: 14px 0 20px; }
+.tour-header img { width: 50px; height: 50px; image-rendering: pixelated; }
+.tour-header div { flex: 1; }
+.tour-track { display: flex; gap: 5px; margin-top: 5px; }
+.tour-track span { flex: 1; border: 2px solid; height: 12px; background: #eee9f9; }
+.tour-track .filled { background: #79e1ba; }
+.tour-actions { margin: 22px 0 6px; }
+.tour-note { background: #eee9f9; border-left: 4px solid #9171c6; padding: 10px 14px; }
+.setup-tour .designs { grid-template-columns: repeat(2, minmax(0,1fr)); margin: 16px 0; }
+.setup-tour .designs button { min-height: 64px; flex-direction: column; }
+.setup-tour .designs svg { width: 28px; height: 28px; }
+.setup-tour::backdrop { background: #28154a35; }
+@media (max-width: 420px) {
+  dialog.inspector, dialog.setup-tour { padding: 16px; }
+  .inspector-tabs { gap: 6px; font-size: 15px; }
 }

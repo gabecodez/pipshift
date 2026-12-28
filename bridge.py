@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
         studio = self.server.studio
-        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss")
+        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal")
         same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)

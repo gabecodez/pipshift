@@ -1,0 +1,242 @@
+## Pick an office
+
+Start with the kind of work you want to see. A robot can represent a real conversation, a process the bridge can see, or an example in the demo. The controls available at its desk tell you which one you have.
+
+{{office}}
+
+| If you want to… | Start here |
+| --- | --- |
+| Explore without signing in | [Web demo](https://gabecodez.github.io/pipshift/office.html). Try the example team and its scripted replies. |
+| Follow existing sessions | Desktop app or local bridge. Discovered desks are read-only. |
+| Start a conversation | Desktop app or local browser with launch enabled. Install and sign in to a supported CLI first. |
+| Answer questions from another tool | Connect an adapter that publishes questions or accepts messages. |
+| Check in from a phone | Use a mobile preview with a trusted HTTPS adapter. |
+
+> Try this first. Select a pink bubble, answer the question and open **Activity**. You can practice the entire interaction in the demo before connecting a real project.
+
+## Set up your first desk
+
+On first open, the setup guide explains which office you are in. **Skip** takes you straight to the room. Reopen it from **Settings → Replay setup guide**. A browser or app with local storage disabled may show the guide again.
+
+1. **Check the connection.** The web demo uses a sample team. Choose **Connect my office** at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.
+2. **Choose your office.** Try a room and see it change behind the guide. The choice applies immediately. Change it later with the paint roller.
+3. **Meet your agents.** Enter the room or choose the shortcut to create a desk. Sending a live prompt may use a paid provider.
+
+### Choose a view
+
+Select a robot or use **Agents**. **Chat** shows the available conversation and accepts messages on writable desks. **Details** shows task progress, team links, outfit controls and results. Questions and tasks awaiting acknowledgment open there directly.
+
+**Terminal** opens the agent console. Type `help` to list commands. Try `status`, `history` and `output`. Use ↑ and ↓ to recall commands. Type `ask What remains?` to message a writable agent. Switch back to Chat to see the reply. The `clear` command clears the visible log only.
+
+> **Open system terminal** is available for locally created desks with launch enabled. It opens a separate shell with your permissions. Save files elsewhere before closing a temporary desk. The console never submits commands to a detected process.
+
+## Install the desktop app
+
+[Choose a package](https://gabecodez.github.io/pipshift/#setup) for the computer that runs your agents. The download button uses browser platform hints. If it offers a choice, check your system settings for the CPU type. Pick **Other platforms** to see every build.
+
+| Platform | What to do after downloading |
+| --- | --- |
+| Windows x64 | Extract the entire ZIP. Open `Pipshift.exe` inside the extracted folder. The executable depends on the files beside it. |
+| macOS 14 or newer | Choose Apple silicon or Intel. Unzip and move `Pipshift.app` to Applications. |
+| Linux x64 | Extract the tarball. From the extraction folder run `./Pipshift/Pipshift` in a graphical session with WebGL 2. |
+
+### Check the first launch
+
+1. Use the [release notes and checksums](https://github.com/gabecodez/pipshift/releases/latest) to check the download. The builds are unsigned. macOS builds are also unnotarized. If your device blocks the app, use the browser setup on the next page.
+2. Open **Office → Local office**. A quiet room can be normal. Open a supported harness and start a short task to confirm detection.
+3. Choose **View → Always on top** to keep the room above an editor. **Office → Open in browser** shares the running bridge with a tab.
+
+> The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when none of the three chat CLIs are installed.
+
+## Run from a terminal
+
+Use Git and Python 3.9 or newer. The checkout already contains the browser app. The following commands use a POSIX shell. On Windows, use Command Prompt and substitute `py -3` for `python3`.
+
+```sh
+git clone https://github.com/gabecodez/pipshift
+cd pipshift
+python3 bridge.py serve --launch
+```
+
+Open [127.0.0.1:8765](http://127.0.0.1:8765/) on that computer. Leave the terminal open. It prints a private token for external adapters. The local tab connects automatically. Keep screenshots of the terminal private.
+
+### Choose one startup mode
+
+| Command suffix after `bridge.py serve` | Capabilities |
+| --- | --- |
+| No flags | Discover sessions and accept explicit updates. |
+| `--launch` | Also let the local office start chats and send follow-ups. |
+| `--manual` | Skip discovery. Ideal for testing an adapter with fictional data. |
+| `--manual --launch` | Start local chats without scanning for other sessions. |
+
+### Return tomorrow
+
+Stop your own foreground server with Ctrl+C. To restart, change into the same checkout and run only the server command. Cloning again into a populated folder will fail. If Pipshift is already running in a desktop window, use its browser menu to open the existing office.
+
+> A launch-enabled office can use signed-in provider accounts. Keep it on a trusted single-user machine and leave its loopback address private.
+
+## Read the room
+
+Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. **Reset view** fits the office again. Hover to see a name, or use **Agents** to find a person by harness on a crowded or touch-only screen.
+
+{{states}}
+
+### Inspect a result
+
+Select a worker to read the full update, including progress when available. A speech bubble is a short preview. A thought bubble can carry a public work summary supplied by an integration. When a task finishes, the worker waves from its chair. A brief round of applause marks the event.
+
+Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, sleep or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
+
+> A command can finish between two refreshes. A neutral pose tells you the office has no more specific activity signal at that instant. Check the harness before interpreting silence as a stalled job.
+
+## Start and continue a chat
+
+Install and sign in to OpenCode, Pi or Claude Code. Check that the corresponding executable is visible to the process starting Pipshift. A desktop app opened from a system launcher can inherit a different PATH from a shell.
+
+```sh
+command -v opencode
+command -v pi
+command -v claude
+```
+
+On Windows use `where pi` or substitute the other executable name. Restart the bridge after installing a tool. You only need one available harness to try this flow.
+
+### A first conversation
+
+1. Select **+ Create**, choose the harness and enter a short request such as “Suggest three names for a release branch.”
+2. Review the options, then select **Start harness**. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.
+3. Select the new desk. Ask “Which one is easiest to scan in a log?” in **Follow-up prompt**. Inspect the answer in the same conversation.
+4. Save any output you need. Select **Close desk** when finished.
+
+### What the local chat can do
+
+Each created chat runs in a temporary directory with tool restrictions. Use the original development environment for project edits. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.
+
+> If an existing agent lacks a message control, opening a new chat starts a separate conversation. It does not import the other session’s history.
+
+## Talk, dictate and reply
+
+Choose **Talk** or the microphone icon on a phone. Check the selected recipient before sending. For a specific agent, select its desk and choose **Chat**. A detected session needs an adapter inbox before it can accept chat through Pipshift.
+
+| Control | What happens |
+| --- | --- |
+| Type | Enter sends. Shift+Enter adds a line. |
+| Dictate | Recognition fills an editable draft. Review names and commands before sending. |
+| Voice mode | Each completed utterance is sent automatically. Pipshift waits for the matching answer, reads it aloud and listens again. |
+| End voice | Stops listening and playback. A message already sent can still finish. |
+
+### When a robot asks for help
+
+Select its pink bubble or open **Inbox**. Read the exact question, type your answer and submit. A reply belongs to that request. If the question changes while you type, reopen it and check the new wording before answering.
+
+### Microphone checklist
+
+Use HTTPS or the local loopback office. Grant microphone permission only when you want speech input. Browser speech recognition can send audio to an online service. Voice playback can expose a response to anyone nearby. For confidential work, type in a private space.
+
+> Changing recipients, hiding the tab or closing the panel stops the voice loop. Each live voice turn may cost money. If you only want a transcript, choose **Dictate**.
+
+## Manage a team
+
+A manager gets one cubicle. Its subagents appear as miniatures sharing the same desk. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
+
+{{hierarchy}}
+
+### Follow a handoff
+
+A marked context compaction keeps the same seat and previous activity. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.
+
+### Understand a meeting
+
+Two coworkers meet at a desk. Larger groups gather in the aisle. These animations visualize coordination reported by the tools. Real messages travel through the agent system or adapter. A mini can wander away and be rounded up without changing its task.
+
+> Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
+
+## Personalize the office
+
+Open the paint roller or **Settings → Office design**. Switch among Studio, Tea room, Arcade and Seaside. Your current tasks keep their place. The desktop app and your browser save room choices separately.
+
+{{looks}}
+
+### Give a robot its own look
+
+Select a robot, choose **Outfit** and rotate the preview with the arrows. Set clothing, fabric color, hat and accessory. Choose **Wear it** to keep the selection for this agent in this browser. To restore its original appearance choose **Reset**, then **Wear it**.
+
+### Let the agent decide
+
+In a created chat, leave **Let agent choose clothes and desk decor** checked to include appearance options in each prompt. The agent can skip a choice. This adds prompt text within the same turn. A saved outfit takes precedence until you choose **Let agent choose again**. The robot can still decorate its desk.
+
+Minis have individual outfits and share the manager’s shelf, partition and mug. Select **Pet** or hold a robot for half a second to see hearts. Petting makes no request to the provider.
+
+> If the look seems stuck, check for **Your saved outfit** in the panel. Switching rooms will not remove a saved appearance.
+
+## Use the shared spaces
+
+The yellow note button beside the paint roller opens the bulletin board. You can also select the board by the clock. A red dot marks new posts. The six newest pins appear on the wall, and the board lists up to 30 notes with author and local time.
+
+### Leave a note from a chat
+
+1. Select a locally created desk and enable **Pin reply to bulletin board**.
+2. Ask for a concise handoff, such as “List the two checks left before release.”
+3. Send the prompt. Read the full answer in chat and check the board for a note of up to 600 characters. A managed chat’s note stays in the local office.
+
+### Take a break
+
+Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
+
+A demo agent can decide when to leave its chair. In a live office the agent or an adapter requests a trip. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+
+> Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
+
+## Connect another device
+
+The public website starts in demo mode. To view a compatible remote feed, open **Demo office** and enter the URL and bridge token you received from the service operator. Use an HTTPS adapter you trust. Never paste a provider API key into this field.
+
+{{flow}}
+
+### On a phone
+
+The Android and iOS previews bundle an offline demo. They need a reachable HTTPS adapter for live sessions. A phone’s loopback address points to the phone itself. Keep the desktop bridge on its original loopback address. See the [mobile build notes](https://github.com/gabecodez/pipshift/blob/main/mobile/README.md) for simulator and test builds.
+
+### Check a new connection
+
+Ask the operator to publish a disposable test agent with a unique name. Confirm it appears, send an answer to a test question and check the reply at the adapter. Try messaging only if the agent enabled an inbox. Use **Live office → Return to demo** to leave.
+
+> Create and launch real harnesses on the computer hosting them. The phone can inspect updates and send supported replies. It cannot scan a laptop’s sessions or launch its tools.
+
+## Troubleshoot the office
+
+Start with a single test desk. Change one variable at a time. Keep the original harness open so you can compare its actual progress with the display.
+
+| Symptom | First check | Next action |
+| --- | --- | --- |
+| No workers | Is the label **Demo office**, or is this a live connection? | Start a recent supported session. Check whether the bridge uses `--manual`. |
+| Missing Create option | Does the local server allow launch? | Open the desktop office or restart your own bridge with `--launch`. |
+| No installed tools | Does the same account see the CLI? | Check PATH and sign-in. Restart the bridge from that shell. |
+| Sleeping worker | Is this a Linux process placeholder? | Check the original session for activity. A process name alone gives no progress. |
+| Blank room | Can the browser run WebGL 2? | Try a supported browser with graphics acceleration. Reset the view. |
+| Remote roster looks old | Was the last poll rejected? | Ask the operator to inspect feed validation, origin settings and credentials. |
+| No microphone | Is speech available in this browser? | Check permission. Try the local browser or use typing. |
+
+### Before reporting an issue
+
+Record the platform, app version, connection mode and smallest sequence that reproduces the problem. Replace project names and excerpts with invented examples. Remove tokens before sharing a screenshot or log in [GitHub Issues](https://github.com/gabecodez/pipshift/issues).
+
+## Know what stays behind
+
+A desk is a view of a session. Before shutting down, copy any final result you need to retain and check the original tool for its own history settings.
+
+| Location | What it can contain | How to clear it |
+| --- | --- | --- |
+| Browser tab | Current connection, activity and held results | Return to demo or reload. |
+| Browser or desktop storage | Room selection and saved looks keyed by agent identity | Reset individual choices or clear local site data. |
+| Local bridge memory | Updates, recent answers, inboxes and notes | Stop the bridge that owns the session. |
+| Created desk | Temporary working directory and chat history | Close the desk. |
+| External provider | Provider-specific history or logs | Use the provider’s controls. |
+
+### Sharing an office safely
+
+Before screen sharing, check the board, agent names and visible replies. Automatic command previews filter details but agent output can still include project information. With **Include office layout, desk and team counts** enabled, a provider receives the chosen layout snapshot with that turn.
+
+Quitting the desktop window that started the bridge stops that server. A window attached to an existing server leaves it running. Minimize the owning window to keep its session alive.
+
+> For a presentation, use a fictional team and the public demo. Review the [privacy policy](https://gabecodez.github.io/pipshift/privacy.html) before connecting real work.

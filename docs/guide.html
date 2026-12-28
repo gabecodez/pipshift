@@ -6,8 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Documentation · Pipshift</title>
   <link rel="icon" href="logo.svg">
-  <link rel="stylesheet" href="launch.css?v=10" />
-  <link rel="stylesheet" href="guide.css">
+  <link rel="stylesheet" href="brand/tokens.css">
+  <link rel="stylesheet" href="launch.css?v=13" />
+  <link rel="stylesheet" href="guide.css?v=2">
   <script src="stars.js" defer></script>
   <script src="guide.js" defer></script>
 </head>
@@ -67,12 +68,33 @@
     </aside>
     <article>
       <h1>Documentation</h1>
-      <p>New to Pipshift? <a href="office.html">Try the demo</a>, <a href="#desktop-app">install the app</a> or <a href="#web-and-command-line">run the local bridge</a>.</p>
+      <p>New to Pipshift? <a href="office.html">Try the demo</a>, <a href="#desktop-app">install the app</a> or <a href="#web-and-command-line">run the local bridge</a>.</p><div class="books" id="library">
+    <div style="--paper:var(--ps-mint)">
+      <img src="pi-kitty.png" width="72" height="72" alt="">
+      <a href="manual.html">01 / Office manual</a>
+      <p>Set up a local office, talk to a worker and follow a team through a handoff.</p>
+      <a href="downloads/pipshift-manual.pdf" download aria-label="Download Office manual PDF">Download PDF ↓</a>
+    </div>
+    <div style="--paper:var(--ps-lavender)">
+      <img src="pi-studio.png" width="72" height="72" alt="">
+      <a href="integrations.html">02 / Integration handbook</a>
+      <p>Build an adapter, publish snapshots, handle replies and test a remote feed.</p>
+      <a href="downloads/pipshift-integrations.pdf" download aria-label="Download Integration handbook PDF">Download PDF ↓</a>
+    </div>
+    <div style="--paper:var(--ps-rose)">
+      <img src="pi-royal.png" width="72" height="72" alt="">
+      <a href="brand.html">03 / Brand & design</a>
+      <p>Use the mark, colors, type, controls and motion that give Pipshift its character.</p>
+      <a href="downloads/pipshift-brand.pdf" download aria-label="Download Brand & design PDF">Download PDF ↓</a>
+    </div></div>
+    <p><a href="downloads/pipshift-brand-kit.zip" download>Download brand kit (ZIP)</a> · <a href="#explore-the-office">Jump to the reference</a></p>
       <h2 id="explore-the-office">Explore the office</h2>
+<p>The first-run guide explains the connection, previews room designs and offers a desk to try. Replay it from <strong>Settings → Replay setup guide</strong>. Select an agent to open <strong>Chat</strong>, <strong>Terminal</strong> or <strong>Details</strong>. Pending questions and finished tasks open in Details.</p>
+<p>The agent console accepts <code>help</code>, <code>status</code>, <code>output</code>, <code>history</code>, <code>clear</code> and <code>ask &lt;message&gt;</code>. Use ↑ and ↓ to recall commands. A local managed desk also offers <strong>Open system terminal</strong>. This launches a separate shell in its temporary folder with your user permissions. Keep work you want to save outside that folder. The local-only <code>POST /terminal</code> action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.</p>
 <p>The <a href="./">homepage</a> shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.</p>
-<p><a href="./#meet">Talk to Pi</a> opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the <a href="./#wardrobe">wardrobe showcase</a>, pet Pi, browse four outfits and open the selected look in the demo.</p>
+<p><a href="./#meet">Talk to an agent</a> opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the <a href="./#wardrobe">wardrobe showcase</a>, pet the agent, browse four outfits and open the selected look in the demo.</p>
 <p><a href="./#rooms">Preview the rooms</a> on the homepage. In the office, select the <strong>paint roller</strong> next to the zoom controls or open <strong>Settings → Office design</strong>. Try the original <strong>Studio</strong>, a lantern-lit <strong>Tea room</strong>, a neon <strong>Arcade</strong>, or <strong>Seaside</strong> with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.</p>
-<p>The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open <strong>Agents</strong> to browse the team. Speech, thoughts and help requests type out letter by letter. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.</p>
+<p>The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open <strong>Agents</strong> to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.</p>
 <p>Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, waddle down the aisle or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. <strong>Settings → Reduce motion</strong> keeps the minis at their desks.</p>
 <p>When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open <strong>Inbox</strong> and choose <strong>Acknowledge</strong>. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.</p>
 <p>The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.</p>
@@ -81,14 +103,14 @@
 <p>In a locally created chat, select <strong>Pin reply to bulletin board</strong> before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.</p>
 <p>Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use <strong>Settings → Explore office items</strong>. These actions are visual and leave agent tasks alone.</p>
 <h3 id="talk-to-a-robot">Talk to a robot</h3>
-<p>Open <strong>Talk</strong> (the mic icon on phones) and choose a recipient, or select a robot and choose <strong>Message</strong>. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use <strong>+ Create</strong> to start a separate local chat. The public demo simulates conversations.</p>
+<p>Open <strong>Talk</strong> (the mic icon on phones) and choose a recipient, or select a robot and choose <strong>Chat</strong>. Press Enter to send and Shift+Enter for a new line. Pipshift can message its own local chats and agents with an enabled message inbox. Sessions detected by monitoring alone are read-only. Use <strong>+ Create</strong> to start a separate local chat. The public demo simulates conversations.</p>
 <ul>
 <li><strong>Dictate</strong> fills an editable draft in chat, harness prompts and help replies. Review it before sending.</li>
 <li><strong>Voice mode</strong> sends each completed utterance to the selected agent. It waits for the matching answer, reads it aloud, then listens again. Each turn may incur provider fees. <strong>End voice</strong>, closing the panel, switching recipients or hiding the tab stops listening and playback. A message already sent continues running.</li>
 <li>Voice needs browser speech recognition, microphone permission and speech synthesis for playback. Use HTTPS or the loopback office. Speech processing can involve your browser’s online services. Pipshift sends text to the bridge and does not store microphone audio. Typing remains available when speech is unsupported.</li>
 </ul>
 <h3 id="pet-and-dress-your-team">Pet and dress your team</h3>
-<p>Press and hold a robot for half a second, or select <strong>Pet</strong>, to see it wiggle under pixel hearts. Choose <strong>Outfit</strong> to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select <strong>Wear it</strong> to save. <strong>Reset</strong> followed by <strong>Wear it</strong> restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.</p>
+<p>Press and hold a robot for half a second, or select <strong>Details → Pet</strong>, to see it wiggle under pixel hearts. Choose <strong>Outfit</strong> to try clothes, colors, headwear and accessories. Rotate the preview with the arrows and select <strong>Wear it</strong> to save. <strong>Reset</strong> followed by <strong>Wear it</strong> restores the original look. Minis have separate wardrobes. Outfits stay in this browser for each office and agent ID. These interactions leave the actual task alone.</p>
 <h3 id="let-agents-choose-their-style">Let agents choose their style</h3>
 <p><strong>Let agent choose clothes and desk decor</strong> is on by default in the local launch form. Change it when starting a chat or sending a follow-up from the agent panel. With this option enabled, Pipshift adds a short list of cosmetic choices and the agent’s current selections to each prompt. The agent can skip the choice or change its look and desk in the same reply. This adds prompt tokens and makes no extra provider calls. Style selections are removed from the answer before it reaches chat, voice or the bulletin board.</p>
 <p><strong>Wear it</strong> saves your preferred outfit for that robot in this browser. The robot can still redecorate. Open <strong>Outfit → Let agent choose again</strong> to remove the override and show its latest outfit. Minis choose clothes independently and share their manager’s cubicle. Agents detected in other apps remain read-only unless a trusted adapter sends office actions. The public demo simulates these choices.</p>
@@ -422,6 +444,7 @@ npm start
           <strong>Project</strong>
           <a href="https://github.com/gabecodez/pipshift">GitHub</a>
           <a href="guide.html#development">Contribute</a>
+          <a href="brand.html">Brand guide &amp; kit</a>
           <a href="https://github.com/gabecodez/pipshift/issues">Report an issue</a>
         </div>
         <div>

@@ -76,3 +76,19 @@ Run `npm run build` to refresh `docs/guide.html`, `docs/privacy.html` and `docs/
 Add a regression test using synthetic data. For a reader, include a partial record or missing field and check what stays private. For animation changes, check the demo with motion enabled and reduced. Try creating a fifth manager to exercise the extra row. Confirm that a meeting ends, workers return to their seats and a completion can be acknowledged once.
 
 Run `npm run build` if needed, then `npm run check`. Commit the generated `docs/club.js` with its source changes. GitHub Pages serves `docs/` from `main`, and the local bridge serves the same bundle. Include test steps and screenshots for visual changes. Use simulated offices in screenshots and omit personal transcripts, provider details and tokens.
+
+## Field guides and brand kit
+
+Edit the chapters of each guide in `website/books/`. Each second-level heading starts a printed page. The same Markdown builds the searchable web pages. Named specimens come from `scripts/library.mjs`. Change color, spacing or type values in `docs/brand/tokens.json`, then rebuild to regenerate the CSS and SVG palette. Keep the original logo in `docs/logo.svg`.
+
+For PDF and ZIP generation use Node 24, Python 3 and Chromium. Run these commands after installing the locked dependencies.
+
+```sh
+npx playwright install --only-shell chromium
+npm run manuals
+npm run check
+```
+
+The print script checks the copy against its footer after fonts and images load. If a page overflows, shorten it or split the chapter. Check the cover and contents, test links, then unzip the kit and open `samples.html`. The ZIP manifest lives in `scripts/kit.py`. Commit regenerated editions in `docs/downloads/` with the sources. Pages builds the manuals again on every deployment. Updating a feature still requires a human edit to its chapter.
+
+Run `node scripts/first-run.mjs` after building to exercise onboarding, the agent inspector and local-only terminal routing. It uses Playwright with mocked desks and never launches a real terminal.

@@ -1,0 +1,31 @@
+@font-face { font-family: PipshiftPixel; src: url(../pixelify-sans.woff2); }
+@font-face { font-family: PipshiftRound; src: url(../nunito.woff2); }
+.ps-panel {
+  padding: var(--ps-space-24);
+  color: var(--ps-ink);
+  background: var(--ps-cream);
+  border: var(--ps-edge) solid;
+  box-shadow: 6px 6px var(--ps-lavender);
+  font: var(--ps-body)/1.5 PipshiftRound, sans-serif;
+}
+.ps-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  background: var(--ps-mint);
+  color: var(--ps-ink);
+  font: var(--ps-label)/1.1 PipshiftPixel, monospace;
+  border: var(--ps-edge) solid;
+  box-shadow: 0 var(--ps-lift) var(--ps-ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ps-button.secondary { background: var(--ps-white); }
+.ps-button:hover { background: var(--ps-lavender); color: var(--ps-ink); }
+.ps-button:active { transform: translateY(var(--ps-lift)); box-shadow: none; }
+.ps-button:focus-visible { outline: 3px dashed var(--ps-iris); outline-offset: 6px; }
+.ps-button:disabled { color: var(--ps-ink); background: var(--ps-cream); box-shadow: none; cursor: default; transform: none; }
+@media (prefers-reduced-motion: reduce) { .ps-button:active { transform: none; } }

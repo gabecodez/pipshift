@@ -1,3 +1,5 @@
+import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
+import { agentConsole } from "./console.mjs";
 import { monitorText } from "./monitor.mjs";
 import { inProgress } from "./activity.mjs";
 import {
@@ -25,6 +27,7 @@ import {
   officeItems,
   pat,
   tryOn,
+  drawPortrait,
   changeDesign,
   currentDesign,
 } from "./world";
@@ -106,7 +109,7 @@ function makeLabel(i) {
   tag.innerHTML = "<i></i><span></span>";
   bubble.onpointerenter = () => tag.classList.add("reveal");
   bubble.onpointerleave = () => tag.classList.remove("reveal");
-  tag.onclick = () => detail(i);
+  tag.onclick = () => inspectAgent(i);
   bubble.onclick = () => {
     const a = agents[i];
     if (a && messages.get(a.id)?.direct && writable(a)) chat(a.id);
@@ -419,6 +422,20 @@ function tick() {
 }
 let last = 0;
 let previewReady = false;
+const spinning = preview && location.hash === "#wardrobe";
+const roomPreview = preview && location.hash === "#rooms";
+let previewLook = "kitty";
+function paintFrame(dt) {
+  if (spinning) {
+    drawPortrait(
+      agents[2],
+      previewLooks[previewLook],
+      0.3 + (elapsed * Math.PI) / 4,
+    );
+  } else {
+    draw(agents, elapsed, dt, labels, reduce, !live);
+  }
+}
 function signalPreview(message) {
   parent.postMessage(
     message,
@@ -428,15 +445,36 @@ function signalPreview(message) {
 if (preview) {
   agents[2].look = previewLooks.kitty;
   document.body.classList.add("preview");
+  if (spinning) document.body.style.background = "transparent";
+  if (roomPreview || spinning) $("#labels").hidden = true;
+  if (roomPreview) changeDesign("arcade");
   window.addEventListener("message", (event) => {
     if (event.source !== parent || typeof event.data?.playOffice !== "boolean")
       return;
     paused = !event.data.playOffice;
+    const { room, outfit } = event.data;
+    if (
+      roomPreview &&
+      Object.hasOwn(designs, room) &&
+      currentDesign() !== room
+    ) {
+      changeDesign(room);
+      if (paused) paintFrame(0);
+    }
+    if (
+      spinning &&
+      Object.hasOwn(previewLooks, outfit) &&
+      previewLook !== outfit
+    ) {
+      previewLook = outfit;
+      elapsed = 0;
+      if (paused) paintFrame(0);
+    }
     document.body.classList.toggle("still", paused);
   });
   // A viewport resize clears WebGL, even if the visitor paused the preview.
   window.addEventListener("resize", () => {
-    if (paused) draw(agents, elapsed, 0, labels, reduce, !live);
+    if (paused) paintFrame(0);
   });
   canvas.addEventListener("webglcontextlost", () =>
     signalPreview("office-lost"),
@@ -453,9 +491,9 @@ function frame(ms) {
   last = ms;
   if (!paused) {
     elapsed += dt;
-    if (!live) tick();
+    if (!live && !spinning) tick();
   }
-  draw(agents, elapsed, paused ? 0 : dt, labels, reduce, !live);
+  paintFrame(paused ? 0 : dt);
   if (preview && !previewReady) {
     previewReady = true;
     signalPreview("office-ready");
@@ -545,7 +583,7 @@ canvas.onpointerup = (e) => {
       hover(-1);
       if (i === "Bulletin board") bulletin();
       else activate(i);
-    } else if (i >= 0 && agents[i]) detail(i);
+    } else if (i >= 0 && agents[i]) inspectAgent(i);
   }
   drag = null;
 };
@@ -587,7 +625,12 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3600);
 }
 function panel(title, html = "") {
-  modal.classList.remove("design-picker", "bulletin");
+  modal.classList.remove(
+    "design-picker",
+    "bulletin",
+    "setup-tour",
+    "inspector",
+  );
   refresh = null;
   stopVoice();
   section.innerHTML = "<h2></h2>" + html;
@@ -610,7 +653,13 @@ modal.onclick = (e) => {
 };
 modal.onclose = () => {
   if (modal.open) return; // The next panel may already have opened.
-  modal.classList.remove("design-picker", "bulletin");
+  if (modal.classList.contains("setup-tour")) finishSetup();
+  modal.classList.remove(
+    "design-picker",
+    "bulletin",
+    "setup-tour",
+    "inspector",
+  );
   refresh = null;
   stopVoice();
   section.replaceChildren();
@@ -756,11 +805,85 @@ function demoChat(a, prompt, pin) {
   }
   return { messageId: id };
 }
+function inspectAgent(i) {
+  const a = agents[i];
+  if (!a || a.question || completions.pending(a)) return detail(i);
+  chat(a.id);
+}
+
+function inspector(a, selected) {
+  modal.classList.add("inspector");
+  const tabs = append("div", "");
+  tabs.className = "inspector-tabs";
+  tabs.role = "group";
+  tabs.setAttribute("aria-label", "Agent views");
+  $("h2").after(tabs);
+  for (const [label, open] of [
+    ["Chat", () => chat(a.id)],
+    ["Terminal", () => terminal(a.id)],
+    ["Details", () => detail(agents.findIndex((b) => b.id === a.id))],
+  ]) {
+    const button = action(tabs, label, open);
+    button.setAttribute("aria-pressed", String(label === selected));
+    if (label === selected) button.onclick = null;
+  }
+}
+
+async function deliver(a, link, prompt, pin = false) {
+  if (live !== link || !writable(a)) throw Error("This agent is unavailable.");
+  if (!link) return demoChat(a, prompt, pin);
+  const result = await api(link, a.managed ? "prompt" : "message", {
+    id: a.id,
+    prompt,
+    ...(pin ? { pin: true } : {}),
+  });
+  if (link === live) await poll(link);
+  return result;
+}
+
+function terminal(id) {
+  const link = live;
+  const current = () => live === link && agents.find((b) => b.id === id);
+  const a = current();
+  if (!a) return list(false);
+  panel(a.name);
+  inspector(a, "Terminal");
+  const update = agentConsole({
+    section,
+    append,
+    action,
+    current,
+    conversation,
+    writable,
+    busy,
+    deliver,
+    link,
+  });
+  refresh = () => (current() ? update() : list(false));
+}
+
+function transcript(history, b) {
+  const turns = conversation(b);
+  history.replaceChildren();
+  if (!turns.length) {
+    append("p", b.task, history);
+    if (b.summary) append("p", b.summary, history);
+    if (b.output) append("p", b.output, history);
+  }
+  for (const turn of turns) {
+    append("p", turn.prompt, history).className = "mine";
+    append("p", turn.answer || "Waiting for " + b.name + "…", history);
+  }
+  if (b.failure) append("p", b.failure, history);
+  history.scrollTop = history.scrollHeight;
+}
+
 function chat(id) {
   const link = live;
   const choices = agents.filter(writable);
-  const a = choices.find((b) => b.id === id) || choices[0];
-  panel("Talk to an agent");
+  const a = id == null ? choices[0] : agents.find((b) => b.id === id);
+  if (!a && id != null) return list(false);
+  panel(a?.name || "Talk to an agent");
   if (!a) {
     append(
       "p",
@@ -774,6 +897,23 @@ function chat(id) {
     refresh = () => {
       if (agents.some(writable)) chat();
     };
+    return;
+  }
+  inspector(a, "Chat");
+  if (!writable(a)) {
+    const history = append("div", "");
+    history.className = "chat-log";
+    history.role = "log";
+    append("p", "Read-only session. This agent has no connected inbox.");
+    if (link?.local)
+      action(section, "Start a harness", () => $("#create").click(), "primary");
+    refresh = () => {
+      const b = agents.find((b) => b.id === id);
+      if (!b || live !== link) return list(false);
+      if (writable(b)) return chat(id);
+      transcript(history, b);
+    };
+    refresh();
     return;
   }
   const picker = append("select", "");
@@ -833,15 +973,8 @@ function chat(id) {
     update();
     error.textContent = "";
     try {
-      const result = link
-        ? await api(link, a.managed ? "prompt" : "message", {
-            id: a.id,
-            prompt,
-            ...(pin?.checked ? { pin: true } : {}),
-          })
-        : demoChat(current(), prompt, pin?.checked);
+      const result = await deliver(current(), link, prompt, pin?.checked);
       if (pin) pin.checked = false;
-      if (link === live && link) await poll(link);
       if (!available()) return;
       if (!spoken) input.value = "";
       if (spoken && epoch === voice.epoch) {
@@ -877,7 +1010,7 @@ function chat(id) {
   function update() {
     const b = current();
     if (!available()) {
-      if (input.isConnected && modal.open) chat();
+      if (input.isConnected && modal.open) list(false);
       return;
     }
     const list = agents.filter(writable);
@@ -887,17 +1020,10 @@ function chat(id) {
     )
       fill();
     const turns = conversation(b);
-    const key = JSON.stringify([turns, b.failure]);
+    const key = JSON.stringify([turns, b.failure, b.output, b.summary, b.task]);
     if (previous !== key) {
       previous = key;
-      history.replaceChildren();
-      if (!turns.length) append("p", "Say hello to " + b.name + "!", history);
-      for (const turn of turns) {
-        append("p", turn.prompt, history).className = "mine";
-        append("p", turn.answer || "Waiting for " + b.name + "…", history);
-      }
-      if (b.failure) append("p", b.failure, history);
-      history.scrollTop = history.scrollHeight;
+      transcript(history, b);
     }
     const locked = posting || busy(b);
     if (pin) pin.disabled = locked;
@@ -1118,7 +1244,10 @@ $("#create").onclick = () => {
   panel("Start a harness");
   if (live && !live.local) {
     if (PIPSHIFT_MOBILE) {
-      append("p", "Start new agents on your computer. To send a message here, choose an agent with a connected inbox.");
+      append(
+        "p",
+        "Start new agents on your computer. To send a message here, choose an agent with a connected inbox.",
+      );
       action(section, "View agents", () => list(false));
       return;
     }
@@ -1155,7 +1284,9 @@ function list(help) {
         row.className = "row";
         row.innerHTML = "<i></i><span></span><small></small>";
         row.onclick = () =>
-          detail(agents.findIndex((item) => item.id === a.id));
+          (help ? detail : inspectAgent)(
+            agents.findIndex((item) => item.id === a.id),
+          );
         rows.set(a.id, row);
       }
       row.querySelector("i").dataset.state = a.state;
@@ -1286,6 +1417,7 @@ function detail(i) {
   const a = agents[i];
   if (!a) return list(false);
   panel(a.name, '<small></small><p></p><progress max="100"></progress>');
+  inspector(a, "Details");
   const tools = append("div", "");
   tools.className = "agent-actions";
   if (writable(a)) action(tools, "Message", () => chat(a.id), "message-agent");
@@ -1495,9 +1627,7 @@ function detail(i) {
     }
   };
 }
-function chooseDesign() {
-  panel("Office design");
-  modal.classList.add("design-picker");
+function roomChoices(onChange) {
   const choices = append("div", "");
   choices.className = "designs";
   function highlight() {
@@ -1512,17 +1642,28 @@ function chooseDesign() {
       button.focus();
       changeDesign(id);
       highlight();
-      $("h2").textContent = saveDesign(id)
-        ? "Office design"
-        : "Office design · This visit only";
+      onChange(saveDesign(id));
     });
     button.dataset.design = id;
     button.insertAdjacentHTML("afterbegin", icon(id));
   }
   highlight();
+  return choices;
+}
+function chooseDesign() {
+  panel("Office design");
+  modal.classList.add("design-picker");
+  const choices = roomChoices((saved) => {
+    $("h2").textContent = saved
+      ? "Office design"
+      : "Office design · This visit only";
+  });
   choices.querySelector('[aria-pressed="true"]').focus();
 }
 $("#design").onclick = chooseDesign;
+function setupTour() {
+  startGuide({ panel, append, action, section, link: live, roomChoices });
+}
 $("#settings").onclick = () => {
   panel(
     "Settings",
@@ -1547,6 +1688,7 @@ $("#settings").onclick = () => {
       activate(name);
     });
   design.after(items);
+  design.before(action(section, "Replay setup guide", setupTour, "row"));
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
     reduce = e.target.checked;
@@ -1628,7 +1770,8 @@ $("#connect").onclick = () => {
     form.elements[0].placeholder = "https://office.example.com";
     form.elements[0].autocapitalize = "none";
     form.elements[0].spellcheck = false;
-    $("section a").href = "https://github.com/gabecodez/pipshift#mobile-preview";
+    $("section a").href =
+      "https://github.com/gabecodez/pipshift#mobile-preview";
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -1665,7 +1808,11 @@ $("#connect").onclick = () => {
   };
 };
 
-if (!preview && location.search !== "?demo" && location.origin === "http://127.0.0.1:8765") {
+if (
+  !preview &&
+  location.search !== "?demo" &&
+  location.origin === "http://127.0.0.1:8765"
+) {
   live = { local: true, url: location.origin, status: "Local office", seq: 0 };
   agents = [];
   logs = [];
@@ -1681,3 +1828,6 @@ if (!preview && location.search !== "?demo" && location.origin === "http://127.0
   else if (style && Object.hasOwn(previewLooks, style))
     closet(pi, previewLooks[style]);
 }
+
+// Intentional deep links and embedded scenes must go straight to their content.
+if (!preview && !modal.open && firstVisit()) setupTour();

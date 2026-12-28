@@ -1,3 +1,4 @@
+import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { beckon, toddle } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
@@ -43,6 +44,7 @@ import { colors as deskColors, styleFor } from "./choices.mjs";
 import { showMessage, typeBubble } from "./bubbles.mjs";
 import * as T from "three";
 const canvas = document.querySelector("#world");
+const tails = tailLayer(document.querySelector("#labels"));
 export const preview =
   window.parent !== window && location.search === "?preview";
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false });
@@ -982,6 +984,27 @@ function showOutfit() {
   const { canvas: sample, agent, data, angle } = fitting;
   fitting = null;
   if (!sample.isConnected) return;
+  drawPortrait(agent, data, angle);
+  const side = Math.min(canvas.width, canvas.height);
+  sample.getContext("2d").clearRect(0, 0, sample.width, sample.height);
+  sample
+    .getContext("2d")
+    .drawImage(
+      canvas,
+      0,
+      canvas.height - side,
+      side,
+      side,
+      0,
+      0,
+      sample.width,
+      sample.height,
+    );
+  gl.setViewport(0, 0, canvas.width, canvas.height);
+}
+
+// The homepage turntable and in-office wardrobe share a camera and rig.
+export function drawPortrait(agent, data, angle) {
   if (!portrait) {
     const studio = new T.Scene(),
       model = robotAtSeat(0);
@@ -1004,21 +1027,6 @@ function showOutfit() {
   const side = Math.min(canvas.width, canvas.height);
   gl.setViewport(0, 0, side, side);
   gl.render(studio, lens);
-  sample.getContext("2d").clearRect(0, 0, sample.width, sample.height);
-  sample
-    .getContext("2d")
-    .drawImage(
-      canvas,
-      0,
-      canvas.height - side,
-      side,
-      side,
-      0,
-      0,
-      sample.width,
-      sample.height,
-    );
-  gl.setViewport(0, 0, canvas.width, canvas.height);
 }
 
 const pets = seats.map((_, i) => robotAtSeat(i));
@@ -1770,15 +1778,15 @@ export function draw(all, t, dt, labels, reduce, demo) {
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.
   const balloons = labels
     .slice(0, agents.length)
-    .map((l) => l.bubble)
-    .filter((b) => !b.hidden);
-  for (const b of balloons) b.style.translate = "";
+    .map(({ bubble: b }, i) => ({ b, i }))
+    .filter(({ b }) => !b.hidden);
+  for (const { b } of balloons) b.style.translate = "";
   const boxes = balloons
-    .map((b) => ({ b, r: b.getBoundingClientRect() }))
+    .map(({ b, i }) => ({ b, i, r: b.getBoundingClientRect(), color: getComputedStyle(b).backgroundColor }))
     .filter((o) => o.r.width)
     .sort((a, b) => b.r.bottom - a.r.bottom);
   const placed = [];
-  for (const { b, r } of boxes) {
+  for (const { b, i, r, color } of boxes) {
     const shift = Math.max(8 - r.left, Math.min(0, w - 8 - r.right));
     let lift = 0;
     for (const q of placed) {
@@ -1793,13 +1801,18 @@ export function draw(all, t, dt, labels, reduce, demo) {
     lift = Math.min(lift, r.top - 7);
     if (lift || shift)
       b.style.translate = Math.round(shift) + "px " + Math.round(-lift) + "px";
-    placed.push({
+    const head = pets[i].head.getWorldPosition(new T.Vector3()).project(camera);
+    const box = {
       left: r.left + shift,
       right: r.right + shift,
       top: r.top - lift,
       bottom: r.bottom - lift,
-    });
+    };
+    placed.push(box);
+    tails.add(box, { x: (head.x + 1) * w / 2, y: (1 - head.y) * h / 2 },
+      b.dataset.type === "thinking", w <= 740 || h <= 575, color);
   }
+  tails.finish();
   showOutfit();
   gl.render(scene, camera);
 }

@@ -46,3 +46,70 @@
   .guide aside { position: static; max-height: 270px; margin-bottom: 36px; }
   .guide table { font-size: 14px; }
 }
+
+/* Shared visual examples for the web guides and print editions. */
+.guide blockquote, .leaf blockquote {
+  background: var(--cream);
+  border-left: 5px solid var(--ps-iris);
+  margin: 1.4em 0;
+  padding: .7em 1em;
+}
+blockquote p { margin: 0; max-width: none; }
+.guide article p { max-width: 75ch; }
+.books { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; margin: 30px 5px 30px 0; }
+.books > div {
+  background: var(--paper);
+  padding: 16px;
+  border: 3px solid;
+  box-shadow: 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.books img, .plate img, .leaf img { image-rendering: pixelated; }
+.books img { margin: 0 0 12px; }
+.books a { font: 22px/1.1 var(--pix); }
+.books a:last-child { font-size: 17px; margin-top: auto; }
+.books p { font-size: 15px; line-height: 1.5; }
+.plate { margin: 22px 0; text-align: center; font: 19px/1.2 var(--pix); }
+.plate.office img { display: block; width: min(100%,510px); margin: auto; }
+.plate.lockup { padding-block: 24px; background: var(--cream); }
+.plate.lockup img { width: min(80%, 300px); outline: 2px dashed var(--ps-iris); outline-offset: 14px; }
+.plate:is(.states,.flow,.layouts,.looks,.rooms,.palette,.spacing) { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.plate:is(.states,.flow,.layouts) > div { display: grid; gap: 4px; padding: 12px 4px; border: 2px solid; background: var(--cream); }
+.plate:is(.states,.flow,.layouts) span, .plate.palette strong { font: 15px Round, sans-serif; }
+.plate:is(.states,.flow,.layouts) > div:nth-child(2), .tree span { background: var(--ps-lavender); }
+.plate:is(.states,.flow,.layouts) > div:nth-child(3n), .tree > span { background: var(--mint); }
+.plate.states > div:nth-child(4) { background: var(--ps-rose); }
+.plate.states > div:last-child { background: var(--ps-gold); }
+.tree span { display: inline-block; padding: 10px 16px; border: 2px solid; }
+.tree > div { display:flex; justify-content:center; gap:16px; padding-top:16px; position:relative; }
+.tree > div:before { content:""; height:16px; width:2px; background:var(--ink); position:absolute; top:0; }
+.tree > div span { font-size:16px; }
+.plate:is(.looks,.palette,.rooms) { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.plate:is(.looks,.rooms) img { display: block; width:100%; margin: 0 auto 6px; }
+.plate.looks { background: var(--cream); border:2px solid; padding: 12px; }
+.plate.looks img { max-width:112px; }
+.plate.palette > div { display:grid; gap:3px; text-align:left; }
+.plate.palette span { display:block; height:35px; border:2px solid; }
+.plate.palette code { font: 14px monospace; background:transparent; padding:0; }
+.plate.type { text-align:left; padding:18px; background:var(--cream); border: 2px solid; }
+.plate.type div { font-size:clamp(28px,4vw,42px); }
+.plate.type p { font:18px Round,sans-serif; }
+.plate.type code { font:15px monospace; }
+.plate.spacing { grid-template-columns: repeat(8,1fr); align-items:end; }
+.plate.spacing span { display:block; background:var(--ps-iris); margin-bottom:8px; }
+.plate:is(.dialogue,.buttons) { display:flex; justify-content:center; flex-wrap:wrap; padding:22px 8px; background:var(--cream); gap:18px; }
+.plate:is(.dialogue,.buttons) span { background:white; padding:10px 16px; border:3px solid; box-shadow:0 4px; }
+.plate.buttons span:first-child { background:var(--mint); }
+.plate.buttons span:last-child { background:var(--cream); box-shadow:none; }
+.plate.dialogue span { border-radius:12px; }
+.plate.dialogue span:nth-child(2) { border-radius:50%; background:var(--ps-lavender); }
+.plate.dialogue span:last-child { background:var(--ps-rose); }
+@media screen and (max-width: 1060px) and (min-width:821px), screen and (max-width: 680px) {
+  .books { grid-template-columns:1fr; }
+  .books img { width:52px; height:52px; }
+  .plate:is(.looks,.rooms,.states,.palette) { grid-template-columns:1fr 1fr; }
+  .plate:is(.flow,.layouts) { grid-template-columns:1fr; }
+  .plate.spacing { gap:5px; font-size:14px; }
+}

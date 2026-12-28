@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipshift · Component samples</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<style>
+body { color: var(--ps-ink); max-width: 42rem; margin: 8vh auto; padding: 20px; font: 17px/1.5 PipshiftRound, sans-serif; }
+h1,h2 { font: 32px PipshiftPixel, monospace; }
+img { max-width: 100%; } a { color: inherit; }
+.actions { display: flex; flex-wrap: wrap; gap: 20px; }
+footer a { display: inline-flex; align-items: center; gap: 8px; margin-top: 30px; font: 600 14px system-ui; }
+footer img { border-radius: 50%; }
+</style>
+<main>
+<img src="lockup.svg" width="240" alt="Pipshift">
+<h1>Component samples</h1>
+<p>Try Tab, Enter and pointer input. The last control shows the disabled state.</p>
+<section class="ps-panel">
+<h2>Pi needs a decision</h2>
+<p>Which branch should I use for the release notes?</p>
+<div class="actions">
+<a class="ps-button" href="https://gabecodez.github.io/pipshift/office.html">Open demo</a>
+<a class="ps-button secondary" href="https://gabecodez.github.io/pipshift/brand.html">Design guide</a>
+<button class="ps-button" disabled>Sending…</button>
+</div>
+</section>
+<h2>Color roles</h2>
+<img src="palette.svg" alt="Swatches and hex codes from tokens.json">
+</main>
+<footer><a href="https://gabecodez.dev/" class="gabe-credit"><img src="../gabecodez.png" width="24" height="24" alt="">Made by @gabecodez</a></footer>
+</html>

@@ -6,7 +6,7 @@ const read = (file) => readFileSync("docs/" + file, "utf8");
 const home = read("index.html");
 
 test("all public site links and deep links resolve under the project subpath", () => {
-  for (const page of ["index.html", "guide.html", "privacy.html", "terms.html"]) {
+  for (const page of ["index.html", "guide.html", "brand.html", "integrations.html", "manual.html", "privacy.html", "terms.html"]) {
     const html = read(page);
     assert.match(html, /Made by @gabecodez/);
     for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -50,4 +50,23 @@ test("the install command follows the download button outside the navbar", () =>
   const pitch = home.split('<div class="pitch">')[1].split('<div class="scene">')[0];
   assert.match(pitch, /primary-download[\s\S]*class="install"[\s\S]*data-copy/);
   assert.ok(!home.split("</header>")[0].includes('class="install"'));
+});
+
+test("each guide includes all chapters, figure slots are resolved and downloads are present", () => {
+  for (const book of ["manual", "integrations", "brand"]) {
+    const html = read(book + ".html");
+    const source = readFileSync("website/books/" + book + ".md", "utf8");
+    assert.deepEqual([...html.matchAll(/<h2 id="[^"]+">([^<]+)<\/h2>/g)].map(m => m[1]),
+      [...source.matchAll(/^## (.+)$/gm)].map(m => m[1]));
+    assert.doesNotMatch(html, /\{\{\w+\}\}/);
+    const path = "downloads/pipshift-" + book + ".pdf";
+    assert.ok(html.includes(path) && read("guide.html").includes(path));
+    assert.equal(readFileSync("docs/" + path).subarray(0,5).toString(), "%PDF-");
+  }
+});
+
+test("the showcases have neutral labels and a compact installer", () => {
+  assert.doesNotMatch(home.split('<section id="meet"')[1], /\bPi\b|✦/);
+  assert.match(home, /<details>\s*<summary>Terminal install<\/summary>/);
+  assert.doesNotMatch(read("preview.js"), /\bPi\b/);
 });

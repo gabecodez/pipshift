@@ -18,9 +18,11 @@ Creating a live chat or sending a message can pass text to your configured agent
 
 Dictation and voice mode require microphone access. [Some browsers send audio to an online recognition service](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use **End voice** to stop or revoke microphone permission in your browser or device settings.
 
+The agent console keeps its command list in the open panel. The `ask` command sends a chat message. On a locally created desk, **Open system terminal** launches a separate terminal with your normal user permissions. That shell can keep its own history.
+
 ## Storage and removal
 
-Room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
+Setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
 
 The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.
 

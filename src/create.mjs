@@ -1,3 +1,4 @@
+import { markPicker } from "./harness-icons.mjs";
 import harnesses from "./harnesses.json";
 import { api } from "./bridge.mjs";
 
@@ -72,6 +73,7 @@ export function harnessPicker({
       guide.rel = "noopener";
       if (warning) append("p", warning, details);
     }
+    markPicker(select);
     if (!tools.length) {
       error.textContent =
         "No installed harnesses found. Check the setup instructions below.";
@@ -79,6 +81,7 @@ export function harnessPicker({
     }
     select.disabled = false;
     select.value = tools[0];
+    select.dispatchEvent(new Event("change"));
     select.onchange = async () => {
       const id = ++revision;
       const name = select.value;
@@ -121,6 +124,7 @@ export function harnessPicker({
           provider.add(new Option(label, value));
         if (!provider.options.length)
           throw Error("No installed providers reported by Orca.");
+        markPicker(provider);
         provider.disabled = false;
         setReady(true);
       } catch (err) {

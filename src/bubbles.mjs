@@ -92,7 +92,17 @@ function taskMessage(previous, agent, now) {
   }
   if (agent.state === "idle") return snapshot;
 
-  const thinking = agent.state == null || agent.state === "thinking";
+  // A persistent cloud reveals only the harness-supplied public summary.
+  if (agent.state === "thinking") {
+    const text = summary || "...";
+    if (previous?.type === "thinking" && previous.text === text)
+      return { ...previous, ...snapshot, until: Infinity };
+    return {
+      ...dialogue(snapshot, text, "thinking", now, previous),
+      until: Infinity,
+    };
+  }
+  const thinking = agent.state == null;
   const thought = thinking && summary && summary !== previous?.summary;
   const speech = output && output !== previous?.output;
   if (thought || speech) {

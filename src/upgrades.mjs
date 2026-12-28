@@ -1,19 +1,22 @@
 // Local offices use the bridge's settings. A standalone demo keeps its own copy.
 export const amenities = {
-  conference: "Conference rooms",
+  conference: "Conference room",
   kitchen: "Kitchen",
   gym: "Gym",
   reception: "Reception",
+  extraRooms: "Rooms per row",
 };
 const storageKey = "pipshift.upgrades.v1";
 export function settings(values) {
-  return Object.fromEntries(
-    Object.keys(amenities).map((key) => [key, values?.[key] === true]),
+  const result = Object.fromEntries(
+    Object.keys(amenities).map((key) => [
+      key,
+      values?.[key] == null ? key !== "extraRooms" : values[key] === true,
+    ]),
   );
+  if (!result.conference) result.extraRooms = false;
+  return result;
 }
-export const showcaseRooms = settings(
-  Object.fromEntries(Object.keys(amenities).map((key) => [key, true])),
-);
 export function savedUpgrades() {
   try {
     return settings(JSON.parse(localStorage.getItem(storageKey)));

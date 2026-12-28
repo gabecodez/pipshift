@@ -1,4 +1,9 @@
-import { settings, showcaseRooms } from "./upgrades.mjs";
+import { partyAge, canDance, dance, toast } from "./social.mjs";
+import { effect } from "./sounds.mjs";
+import { harnessIcon } from "./harness-icons.mjs";
+import { Disputes, challengeVisit, protest } from "./disputes.mjs";
+import { buildEntrance } from "./entrance.mjs";
+import { settings } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
@@ -113,11 +118,13 @@ function plant(p, x, y, z, s = 1, color = paper) {
 }
 const room = group(scene);
 // Separate roots keep baked geometry, hit testing and shadow maps in sync.
-export const upgrades = settings(preview ? showcaseRooms : {});
-const gymRoom = group(scene),
+export const upgrades = settings();
+const commonGym = group(scene),
+  gymRoom = group(scene),
   closedLeft = group(scene),
   kitchenRoom = group(scene),
   conferenceRoom = group(scene),
+  secondRoom = group(scene),
   lobby = group(scene),
   passage = group(scene),
   corridor = group(scene);
@@ -463,6 +470,13 @@ target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
+const sharedGym = buildGym({
+  room: commonGym,
+  finish,
+  scene,
+  target,
+  shared: true,
+});
 const gym = buildGym({
   room: gymRoom,
   scene,
@@ -474,7 +488,22 @@ const gym = buildGym({
 let workouts = workoutSchedule(),
   gymRequest = false;
 const started = new Map();
+const greeting = document.createElement("div");
+greeting.className = "welcome-bubble";
+greeting.hidden = true;
+document.querySelector("#labels").append(greeting);
+let helloUntil = -1,
+  hello = 0;
+function greet(t) {
+  if (t < helloUntil) return;
+  started.set("Reception", performance.now());
+  greeting.textContent = ["Welcome!", "Hi there!", "Morning!"][hello++ % 3];
+  helloUntil = t + 1.85;
+}
+const frontDoor = buildEntrance(scene, finish);
 const animateAnnex = buildAnnex({
+  secondRoom,
+  upgrades,
   room: conferenceRoom,
   office: room,
   lobby,
@@ -496,14 +525,15 @@ function available({ owner }) {
   return true;
 }
 function refreshRooms() {
-  gymRoom.visible = upgrades.gym;
-  closedLeft.visible = !upgrades.gym;
+  gymRoom.visible = upgrades.gym && upgrades.extraRooms;
+  commonGym.visible = upgrades.gym && !upgrades.extraRooms;
+  closedLeft.visible = !gymRoom.visible;
   kitchenRoom.visible = upgrades.kitchen;
   lobby.visible = upgrades.reception;
-  passage.visible = upgrades.reception || upgrades.conference;
+  secondRoom.visible = upgrades.extraRooms;
   corridor.visible = upgrades.conference && !upgrades.kitchen;
   conferenceRoom.visible = upgrades.conference;
-  for (const row of conferenceRows) row.visible = upgrades.conference;
+  for (const row of conferenceRows) row.visible = upgrades.extraRooms;
   officeItems.splice(
     0,
     officeItems.length,
@@ -519,7 +549,9 @@ function refreshRooms() {
 export function setUpgrades(values) {
   const next = settings(values);
   if (Object.keys(next).every((key) => upgrades[key] === next[key])) return;
-  const removed = Object.keys(next).some((key) => upgrades[key] && !next[key]);
+  const removed =
+    next.extraRooms !== upgrades.extraRooms ||
+    Object.keys(next).some((key) => upgrades[key] && !next[key]);
   Object.assign(upgrades, next);
   if (removed) reset();
   refreshRooms();
@@ -768,6 +800,52 @@ function terminal(pc, i) {
   };
 }
 
+// The sign belongs to the cubicle, even when the worker is away.
+const marks = new Map(),
+  plaques = [];
+function cubeLogo(parent, i) {
+  // The outside face of the short right partition is x = 2.26 + .17 / 2.
+  const mount = group(parent, 2.349, 1.03, -0.65);
+  mount.rotation.y = Math.PI / 2;
+  const surface = new T.MeshBasicMaterial({
+    alphaTest: 0.5,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+  });
+  const face = new T.Mesh(new T.PlaneGeometry(1.42, 1.42), surface);
+  mount.add(face);
+  movable(mount);
+  let last;
+  plaques[i] = (a) => {
+    mount.visible = !!a;
+    if (!a) return;
+    const name = a.harness || a.name;
+    if (name === last) return;
+    last = name;
+    if (!marks.has(name)) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, 64, 64);
+      const texture = new T.CanvasTexture(canvas);
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.magFilter = T.NearestFilter;
+      texture.minFilter = T.NearestFilter;
+      marks.set(name, texture);
+      const icon = harnessIcon(name);
+      icon
+        .decode()
+        .then(() => {
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(icon, 0, 0, 64, 64);
+          texture.needsUpdate = true;
+        })
+        .catch(() => {});
+    }
+    surface.map = marks.get(name);
+    surface.needsUpdate = true;
+  };
+}
 const furnishings = [];
 function accessories(p, i, panels, cup) {
   const g = group(p, 1.59, 1.2, -0.95);
@@ -915,6 +993,7 @@ function desk(x, z, i, owner = room) {
   const p = group(owner, x, 0, z),
     c = colors[i % 4];
   p.scale.x = 0.95;
+  cubeLogo(p, i);
   shadow(p, 0, 0, 2.72, 1.63);
   const wallColor = mat(paper).clone(),
     cup = mat(paper).clone();
@@ -1160,8 +1239,17 @@ function fitOffice(count) {
   refreshRooms();
   resize();
 }
+const disputes = new Disputes();
 let movement = new OfficeTraffic();
 const arrivals = new Map();
+let introTime = 0;
+export function openOffice(roster, reduce) {
+  reset();
+  if (!reduce) {
+    introTime = 1.25;
+    enter(roster.filter((a) => a.parentId == null));
+  }
+}
 export function enter(rows) {
   for (const a of rows) arrivals.set(a.id, true);
 }
@@ -1251,7 +1339,10 @@ function applauseFor(a, t) {
 export function leave(indices) {
   for (const index of indices) {
     arrivals.delete(index.agent.id);
-    const actor = movement.depart(index.agent.id);
+    const actor = movement.depart(
+      index.agent.id,
+      index.agent.state === "done" && !index.mini,
+    );
     if (!actor) continue;
     let d = departures.find((d) => !d.active);
     if (!d) {
@@ -1259,6 +1350,7 @@ export function leave(indices) {
       departures.push(d);
     }
     d.active = true;
+    d.sessionId = index.agent.id;
     d.dress(index.agent);
     d.p.visible = true;
     d.actor = actor;
@@ -1274,6 +1366,9 @@ function exits(t, dt, reduce) {
     place(d, a, dt, reduce);
     d.active = a.visible;
     if (!d.active) continue;
+    d.cup.visible = false;
+    d.head.rotation.x = 0;
+    d.hands[1].position.set(0.37, 1.28, 0.56);
     const stride = a.angle == null ? 0 : Math.sin(t * 14);
     d.body.position.y = -0.57 + 0.12 * Math.abs(stride);
     // Look back and wave goodbye on the way through the doorway.
@@ -1290,6 +1385,10 @@ function exits(t, dt, reduce) {
       f.position.y = 0.2;
       f.position.z = 0.26 * stride * (i ? 1 : -1);
     });
+    if (a.rest > 0) {
+      face(d.p, a.home.x < 0 ? 1.1 : -1.1, dt, reduce);
+      toast(d, t);
+    }
     seatWorker(d, a);
   }
 }
@@ -1342,6 +1441,7 @@ function breaks(agents, groups, t, bays, plans) {
         groups[j].length === 1 &&
         !visits.has(j) &&
         !arrivals.has(agents[j].id) &&
+        !agents[j].dispute &&
         !plans.has(agents[j].id) &&
         !pats.has(agents[j].id),
       gymRequest,
@@ -1354,7 +1454,7 @@ function breaks(agents, groups, t, bays, plans) {
     const snack = kind === "snack";
     const path =
       kind === "gym"
-        ? gymPath(pets[bays[i]].home)
+        ? gymPath(pets[bays[i]].home, commonGym.visible)
         : kitchenPath(pets[bays[i]].home, snack);
     outing = {
       i,
@@ -1407,11 +1507,16 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
         m.p.visible &&
         !actor.leg &&
         wave == null &&
+        dialogue?.id !== a.id &&
         !chatting &&
         (a.state === "idle" || a.state === "done");
       const pose = deskPose(
         a,
-        chatting || pats.has(a.id) || actor.leg || actor.visit,
+        dialogue?.id === a.id ||
+          chatting ||
+          pats.has(a.id) ||
+          actor.leg ||
+          actor.visit,
       );
       const playing = play && (actor.visit || play.settled);
       if (!actor.leg) {
@@ -1427,7 +1532,7 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
               direction.z - m.p.position.z,
             )
           : 0.52 + (playing ? 0.42 * Math.sin(s * 3) : 0);
-        face(m.p, heading, dt, reduce);
+        face(m.p, dialogue?.id === a.id ? 0.644 : heading, dt, reduce);
       }
       m.body.rotation.z = 0;
       if (m.rays) m.rays.visible = false;
@@ -1456,6 +1561,10 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
       );
       affection(m, a, reduce);
       snore(m, sleeping, s, reduce);
+      if (dt > 0 && actor.visible) {
+        if (sleeping) effect("snore", 5.6);
+        if (pose === "typing" && !playing) effect("keys", 1.45);
+      }
     });
   }
   for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
@@ -1503,9 +1612,11 @@ for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
 for (const root of [
   room,
   gymRoom,
+  commonGym,
   closedLeft,
   kitchenRoom,
   conferenceRoom,
+  secondRoom,
   passage,
   corridor,
 ])
@@ -1535,15 +1646,11 @@ export function resize(factor = 1, x = 0, y = 0) {
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
-  const west = upgrades.gym ? -14.1 : -7.65;
-  const east = upgrades.conference
-    ? 21.85
-    : upgrades.kitchen || upgrades.reception
-      ? 12.45
-      : 7.65;
+  const west = gymRoom.visible ? -14.1 : -7.65;
+  const east = upgrades.conference || commonGym.visible ? 21.85 : 12.45;
   const shrink = 35.95 - (east - west);
   const scale = preview
-    ? Math.max(41.4 / w, 24.6 / h)
+    ? Math.max((41.4 - shrink * 0.8) / w, (24.6 - shrink * 0.31) / h)
     : Math.max(
         ((focus ? 21 : 41.4 - shrink * 0.8) + shown * pitch * 0.6) / w,
         ((focus ? 14 : 24.6 - shrink * 0.31) + shown * pitch * 0.42) /
@@ -1608,6 +1715,8 @@ function position(el, p, y, rise = 0) {
 }
 const visits = new Map();
 export function reset() {
+  helloUntil = -1;
+  disputes.events.clear();
   pats.clear();
   arrivals.clear();
   visits.clear();
@@ -1624,7 +1733,56 @@ function face(model, target, dt, reduce) {
     Math.atan2(Math.sin(d), Math.cos(d)) *
     (reduce ? 1 : 1 - Math.exp(-10 * dt));
 }
+let dialogue = null;
+export function address(id, modal) {
+  dialogue = modal ? { id, modal, age: 0 } : null;
+}
+function showDialogue(all, dt, reduce) {
+  if (!dialogue) return;
+  const { id, modal } = dialogue;
+  const i = all.findIndex((a) => a.id === id);
+  const model =
+    id === null
+      ? animateAnnex.secretary
+      : all[i]?.parentId != null
+        ? minis.find((m) => m.index === i)
+        : pets[i];
+  if (!model?.p.visible) return;
+  dialogue.age += dt;
+  if (id === null) face(model.p, 0.644, dt, reduce);
+  model.head.rotation.x = -0.24;
+  model.head.rotation.y = 0;
+  model.head.rotation.z = reduce ? 0 : 0.065 * Math.sin(dialogue.age * 4);
+  model.mouth.scale.y =
+    reduce || dialogue.age > 1.6 ? 1 : 1.35 + 0.8 * Math.sin(dialogue.age * 19);
+  const head = model.head.getWorldPosition(new T.Vector3()).project(camera);
+  const x = ((head.x + 1) * w) / 2,
+    y = ((1 - head.y) * h) / 2;
+  const width = modal.offsetWidth,
+    height = modal.offsetHeight;
+  const left = Math.max(10, Math.min(w - width - 10, x - width / 2));
+  const gap = Math.min(105, (1.35 * w) / (camera.right - camera.left));
+  const below = y < height + gap + 10;
+  const top = below ? y + gap : y - height - gap;
+  modal.style.setProperty("--x", Math.round(left) + "px");
+  modal.style.setProperty(
+    "--y",
+    Math.max(8, Math.min(h - height - 8, Math.round(top))) + "px",
+  );
+  modal.style.setProperty(
+    "--tip",
+    Math.round(Math.max(22, Math.min(width - 22, x - left))) + "px",
+  );
+  modal.classList.toggle("below", below);
+  modal.classList.add("placed");
+}
 export function draw(all, t, dt, labels, reduce, demo) {
+  if (introTime > 0) {
+    introTime = reduce ? 0 : Math.max(0, introTime - dt);
+    camera.zoom = 1 - 0.66 * (introTime / 1.25) ** 3;
+    camera.updateProjectionMatrix();
+    if (introTime > 0.36) dt = 0;
+  }
   kettle(reduce ? 0 : t);
   animateItems(reduce);
   const seating = layout(all);
@@ -1632,6 +1790,14 @@ export function draw(all, t, dt, labels, reduce, demo) {
   // Keep the floor beneath the last traveler until their row is empty.
   let needed = desks;
   const ids = new Set(all.map((a) => a.id));
+  // A restored session reuses its body position if it was still lingering.
+  for (const d of departures) {
+    const a = d.actor;
+    if (!d.active || !ids.has(d.sessionId) || !(a.rest > 0)) continue;
+    d.active = d.p.visible = false;
+    movement.resume(d.sessionId, a);
+    arrivals.delete(d.sessionId);
+  }
   for (const [id, a] of movement.actors) {
     if (!ids.has(id) || a.scale !== (slots.has(id) ? 0.52 : 1)) {
       movement.traffic.remove(a);
@@ -1654,7 +1820,11 @@ export function draw(all, t, dt, labels, reduce, demo) {
       focusProject(current);
   }
   for (const swivel of swivels) swivel.rotation.y = 0;
-  movement.reception = upgrades.reception;
+  movement.door = frontDoor;
+  if (frontDoor.advance(dt, reduce)) {
+    effect("door", 0.9);
+    effect("bell", 0.9, 0.14);
+  }
   exits(t, dt, reduce);
   const arriving = new Set();
   visits.clear();
@@ -1675,7 +1845,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (actor.visit) visits.set(i, actor.visit);
   }
   // Actual conversations, requests and celebrations take priority over play.
+  const contests = disputes.update(agents, upgrades, t, reduce);
   const busy = new Set(pats.keys());
+  for (const [guest, trip] of contests) {
+    busy.add(agents[guest].id);
+    busy.add(agents[trip.host].id);
+  }
   for (const a of all) {
     if (a.talkingTo != null) busy.add(a.talkingTo);
     if (applauseFor(a, t)) busy.add(a.id);
@@ -1688,10 +1863,19 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!seated.has(i)) fn(false, 0, screens.get(i), demo);
   });
   furnishings.forEach((apply, i) => apply(seated.get(i), t, reduce));
+  for (const { index, bay } of slots.values())
+    if (!seated.has(bay)) seated.set(bay, all[index]);
+  plaques.forEach((apply, i) => apply(seated.get(i)));
   const groups = meetingGroups(agents);
   animateAnnex(all, t, reduce, sections, preview);
+  greeting.hidden = !upgrades.reception || t >= helloUntil || !!dialogue;
+  if (!greeting.hidden)
+    position(greeting, animateAnnex.secretary.p.position, 3.32);
+  if (dialogue?.id !== null)
+    face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   breaks(agents, groups, t, bays, plans);
-  for (const weight of gym.weights) weight.visible = false;
+  for (const weight of [...gym.weights, ...sharedGym.weights])
+    weight.visible = false;
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
@@ -1701,41 +1885,53 @@ export function draw(all, t, dt, labels, reduce, demo) {
       upgrades.conference &&
       group.length <= 4 &&
       venueRow(venue) >= 0 &&
-      venueRow(venue) < 2 + extraRows;
+      venueRow(venue) < (upgrades.extraRooms ? 2 + extraRows : 1);
     const gathering = group.length > 2 || !!venue;
     const visitor = gathering || walksToMeeting(agents, group, i);
     const resting = outing?.i === i;
     const home = pets[bays[i]].home;
     const roundup = plans.get(agents[i].id)?.request;
-    const key = roundup
-      ? roundup.key
-      : resting
-        ? "break"
-        : visitor
-          ? (venue || "") + JSON.stringify(group.map((j) => [j, agents[j].id]))
-          : "";
+    const pending = contests.get(i);
+    const roomHost = pending && movement.actors.get(agents[pending.host].id);
+    // Let the current host clear the door before a challenger approaches.
+    const challenge = roomHost?.ready && roomHost.visit ? pending : null;
+    const key = challenge
+      ? challenge.key
+      : roundup
+        ? roundup.key
+        : resting
+          ? "break"
+          : visitor
+            ? (venue || "") +
+              JSON.stringify(group.map((j) => [j, agents[j].id]))
+            : "";
     let request = null;
     if (key && !arriving.has(i)) {
-      request = roundup ?? {
-        key,
-        speed: conference || (resting && outing.gym) ? 6.5 : undefined,
-        path: resting
-          ? outing.path
-          : conference
-            ? conferencePath(home, venue, group.indexOf(i), group.length)
-            : venue
-              ? hallPath(
-                  home,
-                  group.map((j) => bays[j]),
-                  bays[i],
-                  1 + extraRows,
-                )
-              : gathering
-                ? meetingPath(home, 1 + extraRows)
-                : visitPath(home, pets[bays[other]].home),
-      };
+      request = challenge
+        ? challengeVisit(challenge, home)
+        : (roundup ?? {
+            key,
+            speed: conference || (resting && outing.gym) ? 6.5 : undefined,
+            path: resting
+              ? outing.path
+              : conference
+                ? conferencePath(home, venue, group.indexOf(i), group.length)
+                : venue
+                  ? hallPath(
+                      home,
+                      group.map((j) => bays[j]),
+                      bays[i],
+                      1 + extraRows,
+                    )
+                  : gathering
+                    ? meetingPath(home, 1 + extraRows)
+                    : visitPath(home, pets[bays[other]].home),
+          });
     }
+    const outside = !actor.visible;
     movement.update(actor, home, request, dt, reduce);
+    if (outside && actor.leg === "in" && upgrades.reception && !reduce)
+      greet(t);
     place(pets[i], actor, dt, reduce);
     if (actor.visit) visits.set(i, actor.visit);
     else visits.delete(i);
@@ -1756,12 +1952,31 @@ export function draw(all, t, dt, labels, reduce, demo) {
       for (const k of group) talking.set(k, center);
     }
   }
+  const arguing = new Map();
+  for (const [guest, { event, host, key }] of contests) {
+    const visitor = movement.actors.get(agents[guest].id);
+    const incumbent = movement.actors.get(agents[host].id);
+    if (
+      !visitor?.ready ||
+      visitor.visit?.key !== key ||
+      !incumbent?.ready ||
+      !incumbent.visit
+    )
+      continue;
+    event.arrived ??= t;
+    talking.set(host, visitor.position);
+    talking.set(guest, incumbent.position);
+    arguing.set(host, { age: t - event.arrived, reply: true });
+    arguing.set(guest, { age: t - event.arrived, reply: false });
+  }
+  const party = agents.length > 1 ? partyAge(t, preview, reduce) : null;
   const applauded = all.findIndex((a) => a.id === completions.cheer?.id);
   const target =
     applauded >= 0 && all[applauded].parentId != null
       ? minis.find((m) => m.index === applauded)?.p
       : pets[applauded]?.p;
   pets.forEach(({ p, body, head, hands, feet, eyes, mouth }, i) => {
+    if (pets[i].confetti) pets[i].confetti.visible = false;
     const agent = agents[i];
     if (!agent) {
       p.visible = false;
@@ -1788,8 +2003,21 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const play = plans.get(agent.id);
     const calling = play && play.sinceCall >= 0 && actor.ready;
     if (pets[i].rays) pets[i].rays.visible = false;
+    if (pets[i].burst) pets[i].burst.visible = false;
+    const addressing = dialogue?.id === agent.id;
     const other = talking.get(i);
+    const dancing =
+      party != null &&
+      !addressing &&
+      !away &&
+      !clap &&
+      wave == null &&
+      other === undefined &&
+      !pats.has(agent.id) &&
+      canDance(agent);
     const sleeping =
+      !dancing &&
+      !addressing &&
       !away &&
       other === undefined &&
       wave == null &&
@@ -1797,7 +2025,9 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const walk = actor.angle != null,
       pose = deskPose(
         agent,
-        away ||
+        addressing ||
+          dancing ||
+          away ||
           clap ||
           wave != null ||
           other !== undefined ||
@@ -1810,7 +2040,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
     terminals[bays[i]](work, reduce ? 3 : t, screens.get(bays[i]), demo);
-    if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
+    if (addressing && !walk) face(p, 0.644, dt, reduce);
+    else if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
       face(
         p,
@@ -1902,14 +2133,32 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!calling) deskGesture(pets[i], pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
     if (calling) beckon(pets[i], play.sinceCall);
+    if (dancing) dance(pets[i], party, i);
+    const protester = arguing.get(i);
+    if (protester && !clap)
+      protest(pets[i], protester.age, protester.reply, reduce);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
-    if (training) exercise(pets[i], gym.weights, atStation, reduce);
+    if (training)
+      exercise(
+        pets[i],
+        (commonGym.visible ? sharedGym : gym).weights,
+        atStation,
+        reduce,
+      );
     snore(pets[i], sleeping, s, reduce);
+    if (dt > 0) {
+      if (work) effect("keys", 1.45);
+      if (sleeping) effect("snore", 5.6);
+      if (holding && outing.snack && (atStation + 0.9) % 1.5 < 0.22)
+        effect("bite", 1.23);
+    }
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];
     const onBreak = visits.get(i)?.key === "break";
-    const visible = showMessage(message, t, onBreak);
+    const visible =
+      showMessage(message, t, onBreak) &&
+      (message.type !== "thinking" || think);
     if (!visible && !bubble.hidden && bubble.matches(":hover")) {
       tag.classList.remove("reveal");
     }
@@ -1927,9 +2176,23 @@ export function draw(all, t, dt, labels, reduce, demo) {
     );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
+  for (let i = agents.length; i < all.length; i++) {
+    const { bubble, message } = labels[i];
+    const mini = minis.find((m) => m.index === i);
+    const actor = movement.actors.get(all[i].id);
+    bubble.hidden =
+      message?.type !== "thinking" ||
+      !mini?.p.visible ||
+      !!actor?.leg ||
+      !!actor?.visit;
+    if (!bubble.hidden) {
+      typeBubble(bubble, message, t, reduce);
+      position(bubble, mini.p.position, 1.52, 15);
+    }
+  }
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.
   const balloons = labels
-    .slice(0, agents.length)
+    .slice(0, all.length)
     .map(({ bubble: b }, i) => ({ b, i }))
     .filter(({ b }) => !b.hidden);
   for (const { b } of balloons) b.style.translate = "";
@@ -1958,7 +2221,9 @@ export function draw(all, t, dt, labels, reduce, demo) {
     lift = Math.min(lift, r.top - 7);
     if (lift || shift)
       b.style.translate = Math.round(shift) + "px " + Math.round(-lift) + "px";
-    const head = pets[i].head.getWorldPosition(new T.Vector3()).project(camera);
+    const speaker =
+      i < agents.length ? pets[i] : minis.find((m) => m.index === i);
+    const head = speaker.head.getWorldPosition(new T.Vector3()).project(camera);
     const box = {
       left: r.left + shift,
       right: r.right + shift,
@@ -1976,5 +2241,6 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   tails.finish();
   showOutfit();
+  showDialogue(all, dt, reduce);
   gl.render(scene, camera);
 }

@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from continuity import Continuity
 from discovery import discover
-from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, Office, environment
+from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, Office, environment, room_enabled
 import projects
 from launchers import config_root
 from runner import Studio
@@ -99,8 +99,8 @@ def update_agent(data):
         if not item.get("meeting") or data["venue"] not in ("hall", *projects.seating(list({**agents, uid:item}.values()))[1]):
             raise ValueError("venue")
         venue = data["venue"]
-        if venue != "hall" and not office.upgrades["conference"]:
-            return 409, {"error": "Conference rooms are disabled. Use the hall."}
+        if not room_enabled(office.upgrades, venue):
+            return 409, {"error": "That conference room is disabled. Use the hall."}
         peers = [a for a in agents.values() if a["id"] != uid and a.get("meeting")]
         same = [a for a in peers if a["meeting"] == item["meeting"]]
         if any(a.get("venue", "hall") != venue for a in same):
@@ -110,6 +110,8 @@ def update_agent(data):
         if (any(a.get("venue") == venue and a["meeting"] != item["meeting"] for a in peers)
                 or any(v.get("venue") == venue and v["end"] > time.monotonic()
                        for v in office.activities.values())):
+            if venue != "hall":
+                office.contest(item, venue, office.view(list(agents.values()), office.activities))
             return 409, {"error": "Meeting space occupied."}
         item["venue"] = venue
     old = agents.get(uid, {})

@@ -10,6 +10,8 @@ export function showcase(agents, seconds) {
     delete worker.meeting;
     delete worker.venue;
     delete worker.outing;
+    delete worker.host;
+    delete worker.dispute;
   }
   if (t < 4) {
     pi.state = "thinking";
@@ -34,11 +36,17 @@ export function showcase(agents, seconds) {
     claude.output = "Tests passed!";
   }
   if (t >= 18 && t < 32) {
-    for (const a of [orca, pi, claude]) {
+    for (const a of [orca, claude]) {
       a.meeting = "review";
-      a.venue = ["a", "b", "hall"][Math.floor(seconds / 40) % 3];
+      a.venue = "a";
+      a.host = orca.id;
     }
-    if (t >= 27 && t < 30) pi.output = "All set?";
+    if (t >= 19)
+      pi.dispute = {
+        id: "reserve-" + Math.floor(seconds / 40),
+        host: orca.id,
+        venue: "a",
+      };
     if (t >= 30) claude.output = "Let's ship!";
   }
   if (t >= 24 && t < 35)

@@ -56,12 +56,17 @@ def pin_note(notes, agent, text):
     return note
 
 
-UPGRADES = ("conference", "gym", "reception", "kitchen")
+DEFAULT_UPGRADES = dict(conference=True, gym=True, reception=True, kitchen=True, extraRooms=False)
+UPGRADES = tuple(DEFAULT_UPGRADES)
+
+
+def room_enabled(upgrades, key):
+    return key == "hall" or (upgrades.get("conference") and (key == "a" or upgrades.get("extraRooms", False)))
 
 
 def environment(rows, uid=None, upgrades=None):
     """Only share geometry and counts. Agent-controlled text stays private."""
-    upgrades = upgrades or {}
+    upgrades = DEFAULT_UPGRADES if upgrades is None else upgrades
     seats, rooms = projects.seating(rows)
     occupant = next((a for a in rows if a["id"] == uid), {})
     desk = seats.get(occupant.get("parentId", uid))
@@ -76,6 +81,7 @@ def environment(rows, uid=None, upgrades=None):
         "minis": len(rows) - len(seats),
         "agentsByState": states,
         "styleOptions": {"look": LOOK} if occupant.get("parentId") else STYLE,
+        "entrance": {"location": "front right", "door": "automatic"},
         "bulletinBoard": {"location": "back wall", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "right", "stations": ["water", "snack"],
                     "busy": any((a.get("outing") or {}).get("kind") in ("snack","water") for a in rows)},
@@ -83,7 +89,7 @@ def environment(rows, uid=None, upgrades=None):
                 "busy": any((a.get("outing") or {}).get("kind") == "gym" for a in rows)},
         "lobby": {"location": "front entrance", "service": "office status"},
         "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}
-                            for key in rooms if upgrades.get("conference")},
+                            for key in rooms if room_enabled(upgrades, key)},
         "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
     for key, room in (("reception", "lobby"), ("kitchen", "kitchen"), ("gym", "gym")):
@@ -95,12 +101,13 @@ def environment(rows, uid=None, upgrades=None):
 class Office:
     def __init__(self, path=None):
         self.path = path
-        self.upgrades = dict.fromkeys(UPGRADES, False)
+        self.upgrades = DEFAULT_UPGRADES.copy()
+        self.disputes = {}
         if path:
             try:
                 saved = json.loads(path.read_text(encoding="utf8"))
                 if isinstance(saved, dict):
-                    self.upgrades.update({key: saved.get(key) is True for key in UPGRADES})
+                    self.upgrades.update({key: saved[key] is True for key in UPGRADES if key in saved})
             except (OSError, ValueError):
                 pass
         self.notes = []
@@ -114,6 +121,8 @@ class Office:
                 k not in UPGRADES or type(v) is not bool for k, v in changes.items()):
             raise ValueError("upgrades")
         updated = {**self.upgrades, **changes}
+        if not updated["conference"]:
+            updated["extraRooms"] = False
         if self.path:
             try:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -125,18 +134,38 @@ class Office:
         self.upgrades = updated
         for uid, act in list(self.activities.items()):
             if act["kind"] == "meet":
-                keep = act["venue"] == "hall" or updated["conference"]
+                keep = room_enabled(updated, act["venue"])
             else:
                 keep = updated["gym" if act["kind"] == "gym" else "kitchen"]
             if not keep:
                 self.finish(uid)
         return 200, {"upgrades": updated}
 
+    def contest(self, requester, venue, roster):
+        """A brief visual reaction only. The first reservation always stands."""
+        now = time.monotonic()
+        current = self.disputes.get(venue)
+        if current and current["end"] > now:
+            return
+        members = [a for a in roster if a.get("meeting") and a.get("venue") == venue]
+        if not members or not requester or requester.get("parentId"):
+            return
+        host = next((a for a in members if a.get("host") == a["id"]), members[0])
+        def project(a):
+            return a.get("projectId") or a.get("project", "")
+        if project(host) == project(requester) or host["id"] == requester["id"]:
+            return
+        self.disputes[venue] = dict(id=secrets.token_hex(8), host=host["id"], guest=requester["id"],
+                                    meeting=host["meeting"], end=now + 22)
+
     def leave(self, uid):
         self.desks.pop(uid, None)
         self.projects.pop(uid, None)
         self.looks.pop(uid, None)
         self.finish(uid)
+        for venue, event in list(self.disputes.items()):
+            if uid in (event["host"], event["guest"]):
+                del self.disputes[venue]
 
     def finish(self, uid):
         action = self.activities.pop(uid, None)
@@ -160,7 +189,7 @@ class Office:
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
-            if not self.upgrades["conference"] and a.get("venue", "hall") != "hall":
+            if not room_enabled(self.upgrades, a.get("venue", "hall")):
                 for key in ("meeting", "host", "venue"):
                     a.pop(key, None)
             if uid in self.projects:
@@ -176,6 +205,15 @@ class Office:
                     a.update(meeting=act["id"], host=act["host"], venue=act["venue"])
                 else:
                     a["outing"] = {"id": act["id"], "kind": act["kind"]}
+        for venue, event in list(self.disputes.items()):
+            host, guest = roster.get(event["host"]), roster.get(event["guest"])
+            if now >= event["end"] or not room_enabled(self.upgrades, venue):
+                del self.disputes[venue]
+            elif host and guest:
+                if host.get("meeting") != event["meeting"] or host.get("venue") != venue:
+                    del self.disputes[venue]
+                else:
+                    guest["dispute"] = dict(id=event["id"], host=host["id"], venue=venue)
         return list(roster.values())
 
     def act(self, data, rows, hidden=()):
@@ -243,14 +281,18 @@ class Office:
             seats, rooms = projects.seating(list(roster.values()))
             if venue not in (*rooms, "hall", "auto"):
                 raise ValueError("venue")
-            if venue in rooms and not self.upgrades["conference"]:
-                return 409, {"error": "Conference rooms are disabled. Use the hall."}
+            if venue in rooms and not room_enabled(self.upgrades, venue):
+                return 409, {"error": "That conference room is disabled. Use the hall."}
             busy = occupied_venues(roster.values())
             busy.update(v.get('venue') for v in self.activities.values())
             large = len(peers) + 1 > ROOM_CAPACITY
+            preferred = rooms[(seats[uid] - 1) // 2] if self.upgrades["extraRooms"] and roster[uid].get("project") else "a"
+            wanted = preferred if venue == "auto" else venue
+            if not large and wanted != "hall" and wanted in busy and room_enabled(self.upgrades, wanted):
+                self.contest(roster[uid], wanted, roster.values())
             if venue == "auto":
-                preferred = rooms[(seats[uid] - 1) // 2] if roster[uid].get("project") else "a"
-                order = ("hall",) if large or not self.upgrades["conference"] else (preferred, *rooms, "hall")
+                available = [v for v in rooms if room_enabled(self.upgrades, v)]
+                order = ("hall",) if large or not available else (preferred, *available, "hall")
                 venue = next((v for v in order if v not in busy), None)
             if not venue or venue in busy:
                 return 409, {"error": "Meeting space occupied. Try another venue."}

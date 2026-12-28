@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { updateMessage, showMessage, visibleLength } from "./src/bubbles.mjs";
 
 test("a task, activity, or empty text does not create a bubble", () => {
-  for (const state of ["thinking", "working", "idle", "done"]) {
+  for (const state of ["working", "idle", "done"]) {
     const message = updateMessage(
       null,
       { state, task: "Build", output: "  ", detected: true },
@@ -34,8 +34,16 @@ test("new summaries and speech are distinct from each other and from status", ()
   assert.equal(thought.type, "thinking");
   assert.equal(thought.text, a.summary);
   const reply = updateMessage(thought, { ...a, output: "Done checking" }, 2);
-  assert.equal(reply.type, "speech");
-  assert.equal(reply.text, "Done checking");
+  assert.equal(reply.type, "thinking");
+  assert.equal(reply.text, "Checking options");
+  const silent = updateMessage(
+    null,
+    { state: "thinking", task: "Private task" },
+    1,
+  );
+  assert.equal(silent.text, "...");
+  assert.ok(showMessage(silent, 999, false));
+  assert.ok(!showMessage(silent, 9, true));
   assert.equal(
     showMessage(updateMessage(reply, { state: "idle" }, 3), 3, false),
     false,

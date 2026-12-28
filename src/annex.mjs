@@ -27,6 +27,8 @@ export function buildAnnex({
   room,
   office,
   lobby,
+  secondRoom,
+  upgrades,
   passage,
   corridor,
   finish,
@@ -66,7 +68,8 @@ export function buildAnnex({
   floor(10.05, 5.845, 4.8, passage);
   floor(10.05, -5.85, 4.8, corridor, 5.845);
   wall(10.05, -5.68, 4.8, 0, corridor);
-  floor(17.15, -5.85, 9.4);
+  floor(17.15, -5.85, 9.4, room, 3.58);
+  floor(17.15, 3.58, 9.4, secondRoom);
   wall(17.15, -5.68, 9.4, 0, room);
   function partition(x, z, w, turn = 0, h = 1.85, owner = room) {
     const p = group(owner, x, 0, z);
@@ -77,8 +80,8 @@ export function buildAnnex({
     for (const end of [-1, 0, 1])
       box(p, finish.post, end * (w / 2 - 0.06), h / 2, 0, 0.12, h, 0.16);
   }
-  partition(17.15, 3.52, 9.4, 0, 2.36);
-  partition(17.15, 12.17, 9.4, 0, 0.78);
+  partition(17.15, 3.52, 9.4, 0, 1.24);
+  partition(17.15, 12.17, 9.4, 0, 0.78, secondRoom);
   const rooms = [];
   function conference(row, owner = room, base = office) {
     const venue = rowVenue(row);
@@ -186,8 +189,13 @@ export function buildAnnex({
         section?.start === row &&
         (!!section.name || section.start > 0 || count > section.end) &&
         !preview;
-      backdrop.visible = sign.visible = (!preview && !!section) || row >= 2;
-      if (!sign.visible || previous === (section?.label || "General")) return;
+      backdrop.visible = sign.visible =
+        (upgrades.extraRooms && !preview && !!section) || row >= 2;
+      if (
+        (!sign.visible && !badge.visible) ||
+        previous === (section?.label || "General")
+      )
+        return;
       previous = section?.label || "General";
       const ctx = canvas.getContext("2d");
       ctx.fillStyle = "#352d52";
@@ -211,7 +219,7 @@ export function buildAnnex({
     rooms.push({ venue, lamp, update });
   }
   conference(0);
-  conference(1);
+  conference(1, secondRoom);
   // Reception sits between the tea nook and the entry mat, clear of the aisle.
   const desk = group(lobby, 10.05, 0, 8.24);
   soft(desk, finish.wood, 0, 0.72, 0, 4.04, 1.44, 1.03);
@@ -238,10 +246,10 @@ export function buildAnnex({
     [finish.trim, 3.8, 1.58, 0.01],
     [finish.sill, 3.57, 1.37, 0.03],
   ])
-    box(lobby, c, 10.05, y, 11.42, w, 0.02, d);
+    box(passage, c, 10.05, y, 11.42, w, 0.02, d);
   for (const k of [-1, 1])
     box(
-      lobby,
+      passage,
       paper,
       10.05 + k * 0.27,
       0.06,
@@ -276,15 +284,32 @@ export function buildAnnex({
     }
     if (!lobby.visible) return;
     const time = reduce ? 0 : t;
+    const clap =
+      !reduce && completions.cheer && t - completions.cheer.started < 2.55;
     const wave =
+      !clap &&
       !reduce &&
       (performance.now() - started.get("Reception") < 2000 ||
-        (time % 6 < 1.8 &&
-          agents.some((a) => a.question || completions.pending(a))));
+        (time % 6 < 1.8 && agents.some((a) => a.question)));
     bot.head.rotation.y = 0.26 * Math.sin(time * 1.7);
     bot.head.rotation.z = wave ? 0.12 * Math.sin(time * 7) : 0;
     bot.body.position.y = 0.04 * Math.sin(time * 3);
     for (const eye of bot.eyes) eye.scale.y = time % 4 > 3.85 ? 0.1 : 1;
+    if (clap) {
+      const beat = Math.abs(Math.sin(time * 10));
+      bot.head.rotation.y = 0;
+      bot.head.rotation.x = 0.14 * Math.sin(time * 10);
+      bot.body.position.y = 0.1 * beat;
+      for (const [i, hand] of bot.hands.entries())
+        hand.position.set(
+          (i ? 1 : -1) * (0.18 + 0.51 * beat),
+          1.55 + 0.13 * beat,
+          0.82,
+        );
+      return;
+    }
+    bot.head.rotation.x = 0;
+    bot.mouth.scale.y = 1;
     bot.hands[0].position.set(-0.52, 1.52, 0.7);
     bot.hands[1].position.set(
       wave ? 1.04 + 0.2 * Math.sin(time * 13) : 0.51,
@@ -297,22 +322,9 @@ export function buildAnnex({
     const start = floorEnd + (row - 2) * pitch;
     floor(14.75, start, 14.2, owner, start + pitch);
     partition(17.15, start + pitch - 0.12, 9.4, 0, 0.78, owner);
-    // A side lift at the end of the approach for overflow rows.
-    box(owner, finish.trim, 9.4, 0.015, start + pitch - 2.03, 3.32, 0.03, 2.55);
-    box(owner, finish.sill, 9.4, 0.04, start + pitch - 2.03, 3.1, 0.02, 2.35);
-    for (const side of [-1, 1])
-      box(
-        owner,
-        paper,
-        9.4 + side * 0.23,
-        0.065,
-        start + pitch - 2.03,
-        0.66,
-        0.02,
-        0.17,
-      ).rotation.y = -side * 0.6;
     conference(row, owner, base);
     return owner;
   };
+  animate.secretary = bot;
   return animate;
 }

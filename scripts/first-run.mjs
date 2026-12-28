@@ -90,6 +90,14 @@ try {
   await page.goto(base);
   await page.waitForSelector(".setup-tour");
   await check();
+  assert(
+    await page
+      .locator(".setup-tour")
+      .evaluate(
+        (el) =>
+          el.offsetWidth === innerWidth && el.offsetHeight === innerHeight,
+      ),
+  );
   await save("welcome");
   await click("Next");
   await page.click('[data-design="arcade"]');
@@ -134,6 +142,10 @@ try {
     Object.keys(catalog),
   );
   await picker.selectOption("Codex");
+  assert(
+    await picker.evaluate((el) => el.style.backgroundImage.includes("svg")),
+  );
+  await save("picker");
   await click("Start demo harness");
   await page.click("#agents");
   await page.locator(".row").filter({ hasText: "Codex" }).first().waitFor();
@@ -203,6 +215,10 @@ try {
     .waitFor();
   await check();
   await picker.selectOption("Codex");
+  assert(
+    await picker.evaluate((el) => el.style.backgroundImage.includes("svg")),
+  );
+  await save("picker");
   await page.locator(".composer textarea").fill("hello");
   await page.locator('input[name="project"]').fill("API");
   await click("Start harness");

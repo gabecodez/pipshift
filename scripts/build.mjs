@@ -6,6 +6,7 @@ import { build } from "esbuild";
 const check = process.argv.includes("--check");
 const outfile = "docs/club.js";
 const result = await build({
+  loader:{".svg":"dataurl",".wav":"base64"},
   entryPoints: ["src/main.js"],
   define: { PIPSHIFT_MOBILE: "false" },
   bundle: true,

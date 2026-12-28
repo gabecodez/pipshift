@@ -33,6 +33,7 @@ const html = (await readFile("../docs/office.html", "utf8"))
   .replace("</head>", '<link rel="stylesheet" href="mobile.css" /></head>');
 await writeFile("www/index.html", html);
 await build({
+  loader:{".svg":"dataurl",".wav":"base64"},
   entryPoints: ["app.js"],
   outfile: "www/club.js",
   bundle: true,

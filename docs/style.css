@@ -756,7 +756,7 @@ main button.bubble.thinking {
   filter: drop-shadow(0 2px 0 #584574);
 }
 main button.bubble.thinking:hover {
-  filter: brightness(1.05) drop-shadow(0 2px 0 #584574);
+  filter: drop-shadow(0 2px 0 #584574);
 }
 @media (max-width: 740px), (max-height: 575px) {
   main button.bubble.thinking {
@@ -1535,3 +1535,103 @@ body:has(dialog[open]) #releaseNotice { display: none; }
 }
 .upgrades input { margin: 0; flex: none; width: 18px; height: 18px; accent-color: #357d72; }
 .hall-booking { font: 17px Pixel, monospace; padding: 4px 9px; margin-bottom: 10px; }
+
+/* The first-run guide fills the viewport. Keep the text column short on wide displays. */
+dialog.setup-tour[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: max(44px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background-color: var(--paper);
+  background-image: radial-gradient(#e8ddcd 1px, transparent 1.35px);
+  background-size: 16px 16px;
+}
+.setup-tour section {
+  width: min(540px,100%);
+  margin-block: auto;
+  background: var(--paper);
+  box-sizing: border-box;
+  padding: clamp(14px,3vw,32px);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px var(--ink);
+}
+.setup-tour h2 { font-size: clamp(23px,4vw,34px); margin-right:0; }
+.setup-tour .tour-header img { width:68px;height:68px; }
+.setup-tour .tour-actions { justify-content:space-between; }
+.setup-tour::backdrop { background: var(--paper); }
+
+.harness-mark { width:24px; height:24px; flex:none; image-rendering:pixelated; vertical-align:middle; }
+select.marked-picker { padding-left:44px; background-size:24px; background-repeat:no-repeat; background-position:10px center; }
+@supports (appearance:base-select) {
+  select.marked-picker, select.marked-picker::picker(select) { appearance:base-select; }
+  select.marked-picker::picker(select) { border:3px solid var(--ink); background:var(--paper); color:var(--ink); max-height:45dvh; }
+  select.marked-picker option { padding:7px 10px; display:flex; gap:10px; align-items:center; font-family:Pixel,monospace; }
+  select.marked-picker option:is(:hover,:checked,:focus) { background:#b8f1d9; }
+  select.marked-picker::picker-icon { float:right; }
+}
+
+/* The speaker stays visible behind an anchored, keyboard-accessible dialogue. */
+body:has(dialog.dialogue[open]) :is(header, nav, aside, main) { visibility:hidden; }
+dialog.dialogue {
+  position:fixed; inset:var(--y,10px) auto auto var(--x,10px);
+  width:min(355px,calc(100vw - 24px)); margin:0;
+  padding:15px 17px 17px; border-radius:2px;
+  overflow:visible; visibility:hidden; font:18px/1.28 Pixel,monospace;
+}
+.dialogue::backdrop { background:#483a620e; }
+dialog.dialogue.placed {visibility:visible;}
+.dialogue.placed:not(.below) { transform-origin:var(--tip) bottom; }
+.dialogue.below { transform-origin:var(--tip) top; }
+.dialogue::after {
+  position:absolute; content:""; width:18px; height:18px;
+  bottom:-13px; left:calc(var(--tip) - 11px);
+  transform:rotate(45deg); background:var(--paper);
+  border:solid var(--ink); border-width:0 3px 3px 0;
+}
+.dialogue.below::after { top:-13px; bottom:auto; transform:rotate(225deg); }
+.dialogue section {max-height: min(56dvh,420px); overflow:auto;padding-bottom:5px;}
+.dialogue h2 { font-size:21px; margin:0 34px 12px 0; }
+.dialogue #close { right:10px;top:9px; width:26px;height:24px;font-size:19px;padding:0; }
+.dialogue .line { margin:0 0 13px;white-space:pre-line;overflow-wrap:anywhere;max-height:6.6em;overflow:auto; }
+.dialogue .answers { display:flex; gap:7px;flex-wrap:wrap; }
+.dialogue .answers button { font:16px Pixel,monospace; min-height:34px; height:auto; margin:0; width:auto; padding:4px 8px; }
+@media(prefers-reduced-motion:no-preference){
+  body:not(.still) .dialogue.placed { animation:pop-in .19s ease-out both; }
+  @keyframes pop-in { from {transform:scale(.6);opacity:0} to {transform:scale(1);opacity:1} }
+}
+
+body main button.bubble.thinking:not(.expanded) {
+  width:68px; height:42px; min-width:0; min-height:0;
+  padding:0; border:0; border-image:none; background:url("thought.svg") center/100% 100% no-repeat;
+  filter:none; box-shadow:none;
+}
+body main button.bubble.thinking:not(.expanded) span { display:none; }
+body main button.bubble.thinking:not(.expanded)::before {
+  content:"..."; display:block; font:24px/24px Pixel,monospace; letter-spacing:2px;
+  color:var(--ink); padding:0 0 9px; background:none;
+}
+body main button.bubble.thinking.expanded { z-index:50!important; filter:none; }
+.welcome-bubble {
+  position:absolute; transform:translate(-50%,-100%); white-space:nowrap;
+  background:var(--paper); border:2px solid var(--ink); padding:5px 10px;
+  font:16px Pixel,monospace; pointer-events:none;
+}
+.welcome-bubble::after {content:"";position:absolute;top:100%;left:44%;border:6px solid transparent;border-top-color:var(--ink);}
+
+@media (hover:hover) and (pointer:fine) and (forced-colors:none) {
+  body, dialog, #world, dialog::backdrop {cursor:var(--glove,auto);}
+  button, a, select, summary, label:has(input[type=checkbox]), input[type=checkbox], #world.interactive {cursor:var(--point,pointer);}
+  #world:active, button:active, a:active {cursor:var(--press,grabbing);}
+  input:not([type=checkbox]), textarea {cursor:text;}
+  button:disabled, select:disabled {cursor:not-allowed;}
+}

@@ -1,3 +1,4 @@
+import { differentProjects } from "./disputes.mjs";
 import { completions } from "./lifecycle.mjs";
 import { api } from "./bridge.mjs";
 import { layout, rowVenue, venueRow } from "./navigation.mjs";
@@ -7,7 +8,9 @@ export const venues = {
   b: "Conference B",
 };
 
-export function meetingSpaces(agents) {
+export function meetingSpaces(agents, upgrades) {
+  if (upgrades && !upgrades.extraRooms)
+    return { hall: venues.hall, a: "Conference A · Shared" };
   const { sections } = layout(agents);
   const spaces = { ...venues };
   sections.forEach((group, row) => {
@@ -77,32 +80,16 @@ export function reception({
   clock,
   resume,
   upgrades,
+  harnessIcon,
 }) {
   function lobby() {
-    panel("Lobby · Secretary");
-    const info = append("p", "");
-    info.className = "briefing";
-    info.setAttribute("aria-live", "polite");
-    const links = append("div", "");
-    links.className = "item-actions";
-    action(links, "Inbox", () => list(true));
-    action(links, "Agents", () => list(false));
-    action(links, "Bulletin board", bulletin);
-    append("h3", "Meeting spaces");
+    panel("Meeting spaces");
     const directory = append("div", "");
     let rooms, previous;
     watch(() => {
-      const agents = roster(),
-        link = connection();
-      const text =
-        (link?.status === "Offline"
-          ? "Offline · Last known status\n"
-          : !link
-            ? "Demo office\n"
-            : "") + briefing(agents);
-      if (info.textContent !== text) info.textContent = text;
+      const agents = roster();
       const spaces = upgrades.conference
-        ? meetingSpaces(agents)
+        ? meetingSpaces(agents, upgrades)
         : { hall: venues.hall };
       const signature = JSON.stringify(spaces);
       if (signature !== previous) {
@@ -124,15 +111,17 @@ export function reception({
     });
   }
   function book(key) {
-    panel(meetingSpaces(roster())[key]);
-    if (upgrades.reception) action(section, "‹ Secretary", lobby);
+    panel(meetingSpaces(roster(), upgrades)[key]);
+    if (upgrades.reception) action(section, "‹ Meeting spaces", lobby);
     const body = append("div", "");
     let previous,
       submitting = false;
     watch(() => {
       const team = roster(),
         present = occupants(team, key),
-        section = layout(team).sections[venueRow(key)],
+        section = upgrades.extraRooms
+          ? layout(team).sections[venueRow(key)]
+          : null,
         home = new Set(section?.people),
         free = freeAgents(team).sort(
           (a, b) => Number(home.has(b)) - Number(home.has(a)),
@@ -153,6 +142,21 @@ export function reception({
       async function send(data) {
         submitting = true;
         try {
+          if (present.length && data.action === "meet" && !link) {
+            const host = present.find((a) => a.id === a.host) || present[0];
+            const guest = team.find((a) => a.id === data.id);
+            if (differentProjects(host, guest)) {
+              guest.dispute = {
+                id: "demo-" + clock(),
+                host: host.id,
+                venue: key,
+                end: clock() + 22,
+              };
+              resume();
+              close();
+            } else error.textContent = "This room is booked.";
+            return;
+          }
           if (link) {
             await api(link, "actions", data);
             if (connection() === link) await poll(link);
@@ -173,6 +177,13 @@ export function reception({
           }
           if (body.isConnected) close();
         } catch (err) {
+          if (link && present.length && data.action === "meet") {
+            await poll(link);
+            if (roster().find((a) => a.id === data.id)?.dispute) {
+              close();
+              return;
+            }
+          }
           error.textContent = err.message;
           submitting = false;
         }
@@ -189,7 +200,7 @@ export function reception({
             if (!submitting)
               send({ action: "return", id: host.id, meeting: host.meeting });
           });
-        return;
+        if (key === "hall" || free.length < 2) return;
       }
       append(
         "p",
@@ -209,12 +220,15 @@ export function reception({
         input.type = "checkbox";
         input.value = String(a.id);
         input.checked = chosen.size ? chosen.has(input.value) : i < 2;
-        label.append(a.name + (a.project ? " · " + a.project : ""));
+        label.append(
+          harnessIcon(a.harness || a.name),
+          a.name + (a.project ? " · " + a.project : ""),
+        );
         return input;
       });
       action(
         body,
-        "Start meeting",
+        present.length ? "Request this room" : "Start meeting",
         () => {
           if (submitting) return;
           const ids = free
@@ -249,6 +263,7 @@ function clearBooking(a) {
 }
 export function expireBookings(agents, t) {
   for (const a of agents) {
+    if (a.dispute?.end <= t) delete a.dispute;
     if (
       a.bookedUntil &&
       (a.bookedUntil <= t ||

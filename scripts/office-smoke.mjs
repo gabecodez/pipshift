@@ -71,16 +71,12 @@ try {
   const click = (name) =>
     page.locator("dialog").getByRole("button", { name }).click();
   const addRooms = async () => {
-    assert(await page.isHidden("#reception"));
+    await page.waitForSelector("#reception");
     await page.click("#design");
-    assert.equal(await page.locator(".upgrades input:checked").count(), 0);
-    if (!Object.keys(upgrades).length) await shot("office-upgrades");
-    for (const key of ["kitchen", "reception", "conference", "gym"]) {
-      await page
-        .locator('.upgrades input[name="' + key + '"]')
-        .evaluate((input) => input.click());
-      await page.waitForSelector(".upgrades:enabled");
-    }
+    assert.equal(await page.locator(".upgrades input:checked").count(), 4);
+    await shot("office-upgrades");
+    await page.check(".upgrades input[name=extraRooms]");
+    await page.waitForSelector(".upgrades:enabled");
     await page.click("#close");
     await page.waitForSelector("#reception");
   };
@@ -89,6 +85,14 @@ try {
     await page.goto(base + "?demo");
     await page.waitForTimeout(900);
     await shot("starter-office");
+    await page
+      .locator(".tag")
+      .first()
+      .evaluate((el) => el.click());
+    await page.waitForSelector("dialog.dialogue.placed");
+    await page.waitForTimeout(350);
+    await shot("robot-talk");
+    await page.click("#close");
     await page.click("#agents");
     const siblings = page.locator(".row").filter({ hasText: "Baby Orca" });
     assert.equal(await siblings.count(), 2);
@@ -140,7 +144,7 @@ try {
     }
     if (only !== "projects") {
       await page.click("#reception");
-      await page.getByText(/4 working/).waitFor();
+      await click("Meetings");
       await click(/Conference A/);
       await page.getByLabel("Pi", { exact: true }).check();
       await page.getByLabel("Claude Code", { exact: true }).check();
@@ -152,6 +156,7 @@ try {
       await page.waitForTimeout(750);
       await shot("meeting07");
       await page.click("#reception");
+      await click("Meetings");
       await click(/Conference A/);
       await page.getByText(/Meeting in progress/).waitFor();
       await page.setViewportSize({ width: 375, height: 720 });
@@ -193,7 +198,7 @@ try {
     await page.waitForTimeout(800);
     await shot("project-office");
     await page.click("#design");
-    for (const key of Object.keys(upgrades)) {
+    for (const key of ["extraRooms"]) {
       await page
         .locator('.upgrades input[name="' + key + '"]')
         .evaluate((input) => input.click());
@@ -237,6 +242,7 @@ try {
     await shot("project-focus");
     await page.click("#fit");
     await page.click("#reception");
+    await click("Meetings");
     await click(/Conference C/);
     assert.deepEqual(
       await page

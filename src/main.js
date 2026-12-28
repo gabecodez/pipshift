@@ -1,9 +1,12 @@
 import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
+import "./cursor.mjs";
+import { effect, soundOn, audioEnabled } from "./sounds.mjs";
+import { markPicker, harnessIcon } from "./harness-icons.mjs";
 import { layout } from "./navigation.mjs";
 import { projectDirectory, projectPicker } from "./directory.mjs";
 import { version } from "../package.json";
 import { installUpdates } from "./updates.mjs";
-import { reception, expireBookings } from "./reception.mjs";
+import { reception, expireBookings, briefing } from "./reception.mjs";
 import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
@@ -27,6 +30,8 @@ import {
   reset,
   resize,
   focusProject,
+  openOffice,
+  address,
   leave,
   enter,
   preview,
@@ -119,13 +124,45 @@ function makeLabel(i) {
   tag.className = "tag";
   bubble.hidden = true;
   tag.innerHTML = "<i></i><span></span>";
-  bubble.onpointerenter = () => tag.classList.add("reveal");
-  bubble.onpointerleave = () => tag.classList.remove("reveal");
-  tag.onclick = () => inspectAgent(i);
+  const expand = () => {
+    const open =
+      bubble.dataset.type === "thinking" &&
+      !!agents[i]?.summary?.trim() &&
+      (bubble.pinned || bubble.over || bubble.matches(":focus-visible"));
+    bubble.classList.toggle("expanded", open);
+    if (bubble.dataset.type === "thinking")
+      bubble.setAttribute("aria-expanded", String(!!open));
+    else bubble.removeAttribute("aria-expanded");
+  };
+  bubble.onpointerenter = (e) => {
+    if (e.pointerType === "mouse") bubble.over = true;
+    if (bubble.dataset.type !== "thinking" && agents[i]?.parentId == null)
+      tag.classList.add("reveal");
+    expand();
+  };
+  bubble.onpointerleave = () => {
+    bubble.over = false;
+    tag.classList.remove("reveal");
+    expand();
+  };
+  bubble.onfocus = expand;
+  bubble.onblur = () => {
+    bubble.pinned = false;
+    expand();
+  };
+  bubble.onkeydown = (e) => {
+    if (e.key === "Escape") {
+      bubble.blur();
+      bubble.over = false;
+      expand();
+    }
+  };
+  bubble.expand = expand;
+  tag.onclick = () => dialogue(i);
   bubble.onclick = () => {
-    const a = agents[i];
-    if (a && messages.get(a.id)?.direct && writable(a)) chat(a.id);
-    else detail(i);
+    if (bubble.dataset.type !== "thinking") return dialogue(i);
+    bubble.pinned = !bubble.pinned;
+    expand();
   };
   $("#labels").append(tag, bubble);
   return { tag, bubble };
@@ -145,14 +182,14 @@ const percent = (a) => (a.progress == null ? "" : a.progress + "%");
 function sync() {
   setOffice(live?.url || (preview ? "showcase" : "demo"));
   completions.update(agents);
-  const total = agents.filter((a) => a.parentId == null).length;
+  const total = agents.length;
   while (labels.length < total) labels.push(makeLabel(labels.length));
   const present = new Set(agents.map((a) => a.id));
   for (const id of messages.keys()) if (!present.has(id)) messages.delete(id);
   $("#reception").hidden = !upgrades.reception;
   labels.forEach(({ tag, bubble }, i) => {
-    const a = agents[i]?.parentId == null ? agents[i] : null;
-    tag.hidden = !a;
+    const a = agents[i];
+    tag.hidden = !a || a.parentId != null;
     if (!a) {
       bubble.hidden = true;
       return;
@@ -169,10 +206,19 @@ function sync() {
     messages.set(a.id, message);
     labels[i].message = message;
     const line = message.text || "";
-    if (bubble.title !== line || bubble.dataset.type !== (message.type || "")) {
+    if (
+      bubble.line !== line ||
+      bubble.dataset.type !== (message.type || "") ||
+      bubble.agentId !== a.id
+    ) {
+      if (bubble.agentId !== a.id || message.type !== "thinking")
+        bubble.pinned = false;
+      bubble.agentId = a.id;
+      bubble.line = line;
       bubble.className = "bubble " + (message.type || "");
       bubble.dataset.type = message.type || "";
-      bubble.title = line;
+      bubble.title = message.type === "thinking" ? "" : line;
+      bubble.expand();
       bubble.replaceChildren();
       if (line) {
         // An invisible suffix reserves the final line breaks while letters appear.
@@ -437,6 +483,7 @@ function tick() {
   sync();
   refresh?.();
 }
+let firstTour = false;
 let last = 0;
 let previewReady = false;
 const spinning = preview && location.hash === "#wardrobe";
@@ -502,7 +549,7 @@ if (preview) {
 }
 function frame(ms) {
   requestAnimationFrame(frame);
-  if (preview && previewReady && paused) return;
+  if (firstTour || (preview && previewReady && paused)) return;
   if (ms - last < (preview ? 49 : 33)) return;
   const dt = Math.min(0.1, (ms - last) / 1000);
   last = ms;
@@ -521,7 +568,7 @@ let drag = null,
   press;
 function activate(name) {
   playItem(name);
-  if (name === "Reception") frontDesk.lobby();
+  if (name === "Reception") dialogue(null);
   const key = /^Conference ([A-Z]|R[0-9]+)$/.exec(name)?.[1].toLowerCase();
   if (key) frontDesk.book(key);
   if (name === "Clock")
@@ -580,7 +627,7 @@ canvas.onpointermove = (e) => {
     const i = hit(e.clientX, e.clientY),
       a = agents[i];
     hover(i, e);
-    canvas.style.cursor = a || typeof i === "string" ? "pointer" : "grab";
+    canvas.classList.toggle("interactive", !!a || typeof i === "string");
 
     return;
   }
@@ -603,7 +650,7 @@ canvas.onpointerup = (e) => {
       hover(-1);
       if (i === "Bulletin board") bulletin();
       else activate(i);
-    } else if (i >= 0 && agents[i]) inspectAgent(i);
+    } else if (i >= 0 && agents[i]) dialogue(i);
   }
   drag = null;
 };
@@ -614,25 +661,12 @@ canvas.onwheel = (e) => {
 $("#plus").onclick = () => resize(1.2);
 $("#minus").onclick = () => resize(0.83333);
 $("#fit").onclick = () => resize(0);
-let audio,
-  enabled = false;
 function beep() {
-  if (!enabled) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain();
-  o.type = "sine";
-  o.frequency.value = 640;
-  o.frequency.exponentialRampToValueAtTime(960, audio.currentTime + 0.075);
-  g.gain.value = 0.065;
-  g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.17);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(audio.currentTime + 0.18);
+  effect("bell", 0.75);
 }
 $("#sound").onclick = () => {
-  audio ??= new AudioContext();
-  audio.resume();
-  enabled = !enabled;
+  const enabled = !audioEnabled();
+  soundOn(enabled);
   $("#sound").innerHTML = icon(enabled ? "on" : "sound");
   $("#sound").title = enabled ? "Mute sounds" : "Enable sounds";
   $("#sound").setAttribute("aria-label", $("#sound").title);
@@ -645,7 +679,11 @@ function notify(msg) {
   timer = setTimeout(() => ($("#toast").textContent = ""), 3600);
 }
 function panel(title, html = "") {
+  address();
   modal.classList.remove(
+    "dialogue",
+    "placed",
+    "below",
     "design-picker",
     "bulletin",
     "setup-tour",
@@ -673,8 +711,12 @@ modal.onclick = (e) => {
 };
 modal.onclose = () => {
   if (modal.open) return; // The next panel may already have opened.
-  if (modal.classList.contains("setup-tour")) finishSetup();
+  if (modal.classList.contains("setup-tour")) completeTour();
+  address();
   modal.classList.remove(
+    "dialogue",
+    "placed",
+    "below",
     "design-picker",
     "bulletin",
     "setup-tour",
@@ -825,6 +867,76 @@ function demoChat(a, prompt, pin) {
   }
   return { messageId: id };
 }
+function acknowledge(a) {
+  const current = agents.find((b) => b.id === a.id);
+  if (!current || !completions.pending(current)) return;
+  completions.acknowledge(current);
+  refresh = null;
+  modal.close();
+  if (current.closed) receive(agents.filter((b) => b.id !== current.id));
+  else {
+    if (!live && !current.managed) {
+      current.state = "thinking";
+      current.progress = 0;
+      delete current.output;
+    }
+    sync();
+  }
+}
+
+// Start with a short exchange anchored to the robot. Deeper tools stay
+// available through the existing inspector, outside the office view.
+function dialogue(index) {
+  const desk = index === null;
+  const a = desk ? null : agents[index];
+  if (!desk && !a) return;
+  hover(-1);
+  panel(desk ? "Reception" : a.name);
+  modal.classList.add("dialogue");
+  address(desk ? null : a.id, modal);
+  const line = append("p", "");
+  line.className = "line";
+  const choices = append("div", "");
+  choices.className = "answers";
+  if (desk) {
+    action(choices, "Meetings", frontDesk.lobby);
+    action(choices, "Inbox", () => list(true));
+    action(choices, "Agents", () => list(false));
+    refresh = () => {
+      if (!upgrades.reception) return modal.close();
+      line.textContent = briefing(agents).split("\n").slice(0, 2).join("\n");
+    };
+  } else {
+    const waiting = completions.pending(a);
+    const current = () => agents.find((b) => b.id === a.id);
+    const details = () => detail(agents.indexOf(current()));
+    if (a.question) {
+      line.hidden = true;
+      replyForm(a);
+      section.append(choices);
+    } else {
+      if (completions.pending(a))
+        action(choices, "Acknowledge", () => acknowledge(a), "primary");
+      else
+        action(choices, writable(a) ? "Chat" : "View output", () => chat(a.id));
+      action(choices, "Outfit", () => closet(current()));
+    }
+    action(choices, "Details", details);
+    refresh = () => {
+      const b = current();
+      if (!b) return modal.close();
+      if (
+        b.requestId !== a.requestId ||
+        !!b.question !== !!a.question ||
+        waiting !== completions.pending(b)
+      )
+        return dialogue(agents.indexOf(b));
+      line.textContent = speech(b);
+    };
+  }
+  refresh();
+  choices.querySelector("button")?.focus({ preventScroll: true });
+}
 function inspectAgent(i) {
   const a = agents[i];
   if (!a || a.question || completions.pending(a)) return detail(i);
@@ -957,6 +1069,10 @@ function chat(id) {
       ),
     );
     picker.selectedIndex = current;
+    markPicker(
+      picker,
+      options.map((a) => a.harness || a.name),
+    );
     picker.onchange = () => chat(options[picker.selectedIndex].id);
   }
   fill();
@@ -1348,6 +1464,7 @@ function list(help) {
           (help ? detail : inspectAgent)(
             agents.findIndex((item) => item.id === a.id),
           );
+        row.querySelector("i").after(harnessIcon(a.harness || a.name));
         rows.set(a.id, row);
       }
       row.querySelector("i").dataset.state = a.state;
@@ -1514,22 +1631,7 @@ function detail(i) {
   const managed = a.managed && !a.closed && (!live || live.local);
   const ack = append("button", "Acknowledge", section);
   ack.className = "primary acknowledge";
-  ack.onclick = () => {
-    const current = agents.find((b) => b.id === a.id);
-    if (!current || !completions.pending(current)) return;
-    completions.acknowledge(current);
-    refresh = null;
-    modal.close();
-    if (current.closed) receive(agents.filter((b) => b.id !== current.id));
-    else {
-      if (!live && !current.managed) {
-        current.state = "thinking";
-        current.progress = 0;
-        delete current.output;
-      }
-      sync();
-    }
-  };
+  ack.onclick = () => acknowledge(a);
   const past = append("details", "");
   past.hidden = true;
   let toggle;
@@ -1563,6 +1665,7 @@ function detail(i) {
         b.name + " · " + (b.question || b.state),
         team,
       );
+      btn.prepend(harnessIcon(b.harness || b.name));
       btn.className = "row";
       btn.onclick = () => detail(agents.indexOf(b));
     }
@@ -1652,6 +1755,9 @@ function detail(i) {
   refresh = update;
   if (a.answer) append("p", "Your reply · " + a.answer);
   if (!a.question) return;
+  replyForm(a);
+}
+function replyForm(a) {
   const form = append("form", "");
   append("p", a.question, form);
   const input = append("textarea", "", form);
@@ -1742,7 +1848,9 @@ function chooseDesign() {
     input.checked = upgrades[key];
     label.append(title);
     const link = live;
-    input.disabled = !!(link?.hasUpgrades && !link.local);
+    input.disabled =
+      !!(link?.hasUpgrades && !link.local) ||
+      (key === "extraRooms" && !upgrades.conference);
     input.onchange = async () => {
       group.disabled = true;
       try {
@@ -1760,7 +1868,12 @@ function chooseDesign() {
           if (!saveUpgrades(upgrades)) notify("Saved for this visit only.");
           if (!live) {
             for (const a of agents) {
-              if (!upgrades.conference && a.venue && a.venue !== "hall") {
+              if (
+                a.venue &&
+                a.venue !== "hall" &&
+                (!upgrades.conference ||
+                  (!upgrades.extraRooms && a.venue !== "a"))
+              ) {
                 delete a.meeting;
                 delete a.venue;
                 delete a.host;
@@ -1773,7 +1886,10 @@ function chooseDesign() {
       } catch (error) {
         notify(error.message);
       } finally {
-        input.checked = upgrades[key];
+        for (const box of group.querySelectorAll("input")) {
+          box.checked = upgrades[box.name];
+          box.disabled = box.name === "extraRooms" && !upgrades.conference;
+        }
         group.disabled = false;
       }
     };
@@ -1781,10 +1897,26 @@ function chooseDesign() {
   choices.querySelector('[aria-pressed="true"]').focus();
 }
 $("#design").onclick = chooseDesign;
+function completeTour() {
+  finishSetup();
+  if (!firstTour) return;
+  firstTour = false;
+  if (live && !live.loaded) live.firstWalk = true;
+  openOffice(agents, reduce);
+}
 function setupTour() {
-  startGuide({ panel, append, action, section, link: live, roomChoices });
+  startGuide({
+    panel,
+    append,
+    action,
+    section,
+    link: live,
+    roomChoices,
+    onFinish: completeTour,
+  });
 }
 const frontDesk = reception({
+  harnessIcon,
   upgrades,
   panel,
   append,
@@ -1863,19 +1995,19 @@ $("#settings").onclick = () => {
     reduce = e.target.checked;
     document.body.classList.toggle("still", reduce);
   };
-  $("#audio").checked = enabled;
+  $("#audio").checked = audioEnabled();
   $("#audio").onchange = () => $("#sound").click();
   $("#pauseRow").hidden = !!live;
   $("#pause").checked = paused;
   $("#pause").onchange = (e) => (paused = e.target.checked);
 };
-function receive(next) {
+function receive(next, walkIn = false) {
   next = completions.retain(agents, next);
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
   const { departures, arrivals, updates } = rosterChanges(agents, next);
   for (const { agent } of departures) log(agent.name + " left the office.");
   if (departures.length) leave(departures);
-  enter(arrivals);
+  if (walkIn) enter(arrivals);
   for (const { agent: a, question } of updates) {
     if (question) beep();
     log(a.name + " · " + speech(a) + (a.talkingTo ? " → " + a.talkingTo : ""));
@@ -1896,15 +2028,16 @@ async function poll(link) {
     link.hasUpgrades = !!next.upgrades;
     if (next.upgrades) setUpgrades(next.upgrades);
     updateBoard(next.notes, !!link.loaded);
+    const walkIn = link.loaded || link.firstWalk;
     link.loaded = true;
-    receive(next.roster);
+    receive(next.roster, walkIn);
   } catch {
     if (link !== live || link.seq !== seq) return;
     link.status = "Offline";
   }
   link.pending = false;
   sync();
-  if ($(".briefing")) refresh?.();
+  if ($(".briefing") || modal.classList.contains("dialogue")) refresh?.();
 }
 setInterval(() => {
   if (PIPSHIFT_MOBILE && document.hidden) return;
@@ -2004,4 +2137,7 @@ if (
 }
 
 // Intentional deep links and embedded scenes must go straight to their content.
-if (!preview && !modal.open && firstVisit()) setupTour();
+if (!preview && !modal.open && firstVisit()) {
+  firstTour = true;
+  setupTour();
+}

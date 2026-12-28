@@ -94,6 +94,7 @@ export function demoMind(
   function available(a) {
     return (
       !a.question &&
+      !a.dispute &&
       !a.outing &&
       !a.meeting &&
       a.talkingTo == null &&
@@ -120,12 +121,12 @@ export function demoMind(
       if (
         (!upgrades.conference &&
           members.some((a) => a.venue && a.venue !== "hall")) ||
-        age >= (members.length > 2 ? 22 : 11) ||
+        age >= (members[0].meeting ? 22 : 11) ||
         members.some((a) => a.question)
       )
         finish(t);
       else {
-        const index = (age - (members.length > 2 ? 13 : 4)) / 2;
+        const index = (age - (members[0].meeting ? 13 : 4)) / 2;
         if (Number.isInteger(index) && members[index]) {
           const a = members[index];
           const line =
@@ -188,7 +189,11 @@ export function demoMind(
         ];
         gathering = { members, start: t };
         if (review) {
-          const order = upgrades.conference ? ["a", "b", "hall"] : ["hall"];
+          const order = upgrades.conference
+            ? upgrades.extraRooms
+              ? ["a", "b", "hall"]
+              : ["a", "hall"]
+            : ["hall"];
           const start = reviewCount++ % order.length;
           const venue = order
             .slice(start)
@@ -197,6 +202,20 @@ export function demoMind(
           if (!venue) {
             gathering = null;
             break;
+          }
+          if (venue === "a" && !upgrades.extraRooms && members.length >= 3) {
+            const rival = members.find(
+              (b) => b.project && a.project && b.project !== a.project,
+            );
+            if (rival) {
+              members.splice(members.indexOf(rival), 1);
+              rival.dispute = {
+                id: "review-" + t,
+                host: a.id,
+                venue,
+                end: t + 18,
+              };
+            }
           }
           for (const b of members) {
             b.venue = venue;

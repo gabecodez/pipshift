@@ -23,8 +23,11 @@ class OfficeTest(unittest.TestCase):
         with TemporaryDirectory() as folder:
             path = Path(folder) / "office.json"
             self.office = Office(path)
-            self.assertFalse(any(self.office.upgrades.values()))
-            self.assertNotIn("lobby", environment(self.team))
+            scene = environment(self.team)
+            self.assertEqual(list(scene["conferenceRooms"]), ["a"])
+            self.assertTrue(all(key in scene for key in ("lobby", "kitchen", "gym", "entrance")))
+            self.office.configure(dict.fromkeys(self.office.upgrades, False))
+            self.assertNotIn("lobby", environment(self.team, upgrades=self.office.upgrades))
             for activity in ("gym", "water", "snack"):
                 self.assertEqual(409, self.act(activity))
             self.assertEqual(200, self.act("meet", invite=["b"]))
@@ -38,6 +41,26 @@ class OfficeTest(unittest.TestCase):
             for invalid in ({"foo": True}, {"gym": "yes"}, []):
                 with self.assertRaises(ValueError):
                     self.act("upgrades", upgrades=invalid)
+
+    def test_shared_room_dispute_preserves_reservation_and_expires(self):
+        self.office = Office()
+        for i, row in enumerate(self.team):
+            row["project"] = "Web" if i < 2 else "API"
+        with patch("office.time.monotonic", return_value=100):
+            self.assertEqual(200, self.act("meet", invite=["b"], venue="a", seconds=60))
+            self.assertEqual(409, self.act("meet", "c", invite=["d"], venue="a"))
+            self.assertEqual("a", self.view()[2]["dispute"]["host"])
+            self.assertNotIn("meeting", self.view()[2])
+            self.assertEqual(200, self.act("meet", "c", invite=["d"]))
+            self.assertEqual(["a","a","hall","hall"], [a["venue"] for a in self.view()])
+        with patch("office.time.monotonic", return_value=123):
+            self.assertNotIn("dispute", self.view()[2])
+            self.assertEqual("a", self.view()[0]["venue"])
+
+    def test_same_project_does_not_argue(self):
+        self.assertEqual(200, self.act("meet", invite=["b"], venue="a"))
+        self.assertEqual(409, self.act("meet", "c", invite=["d"], venue="a"))
+        self.assertNotIn("dispute", self.view()[2])
 
     def test_desk_follows_agent(self):
         self.assertEqual(200, self.act("desk", color="sky", item="lamp"))

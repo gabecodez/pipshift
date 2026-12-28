@@ -21,6 +21,7 @@ import {
   gymPath,
   kitchenPath,
   exitPath,
+  disputePath,
   conflicts,
   relocate,
 } from "./src/navigation.mjs";
@@ -94,7 +95,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   for (const h of homes) {
     for (const path of [
       exitPath(h),
-      exitPath(h, false),
+      disputePath(h, "a"),
       ...["a", "b"].flatMap((key) =>
         [0, 1, 2, 3].map((k) => conferencePath(h, key, k, 4)),
       ),
@@ -102,6 +103,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
       hallPath(h, [0, 1], 1, 4),
       roundupPath(h),
       gymPath(h),
+      gymPath(h, true),
       kitchenPath(h, true),
       kitchenPath(h, false),
       meetingPath(h),
@@ -169,7 +171,8 @@ test("simultaneous arrivals, a meeting and departures all clear in a crowded off
     [...homes, ...crew],
     true,
   );
-  run(25);
+  // A single entrance serializes the thirty incoming and outgoing routes.
+  run(95);
   people.forEach((a, i) =>
     assert(a.visible && !a.leg && a.position.equals(a.home), String(i)),
   );
@@ -181,7 +184,7 @@ test("simultaneous arrivals, a meeting and departures all clear in a crowded off
     assert(people[i].position.equals(requests[i].path.at(-1)), String(i)),
   );
   people.forEach((a, i) => office.depart(i));
-  run(38);
+  run(140);
   assert.equal(office.traffic.claims.size, 0);
 });
 test("opposite flows wait safely, including a disconnect mid-walk and a replacement", () => {

@@ -27,12 +27,13 @@ export function startGuide({
   section,
   link,
   roomChoices,
+  onFinish,
 }) {
   const local = link?.local;
   const phone = PIPSHIFT_MOBILE;
   const modal = section.closest("dialog");
   function finish(target) {
-    finishSetup();
+    onFinish();
     if (target) document.getElementById(target).click();
     else modal.close();
   }
@@ -63,6 +64,13 @@ export function startGuide({
               ? "Explore the sample team or connect to your own office with a trusted HTTPS bridge and a Pipshift token."
               : "Start with the sample team. Their replies are scripted, so you can explore without an account.",
       );
+      const soundLabel = append("label", "");
+      const sound = append("input", "", soundLabel);
+      sound.type = "checkbox";
+      const toggle = document.getElementById("sound");
+      sound.checked = toggle.title === "Mute sounds";
+      sound.onchange = () => toggle.click();
+      soundLabel.append(" Office sounds");
       if (local) {
         const check = append("p", "Checking for installed chat tools…");
         check.className = "tour-note";
@@ -93,7 +101,7 @@ export function startGuide({
     } else if (step === 1) {
       append(
         "p",
-        "Pick a design. Use the paint roller later to add a kitchen, gym, reception or conference rooms.",
+        "Pick a design. You start with a kitchen, gym, reception and one shared conference room. Use the paint roller to change them later.",
       );
       roomChoices((saved) => {
         note.textContent = saved

@@ -38,12 +38,15 @@ export function roundupPath(home) {
   return [home, point(home.x, home.z + 2.12)];
 }
 
-export function exitPath(home, reception = true) {
-  // Extra floors extend beyond reception. Keep their side entrances so
-  // a large shift change doesn't queue the entire team at the front desk.
-  const row = rowOf(home);
-  if (!reception || row > 1) return cross(home, row, 7.55);
-  return [...cross(home, 1, 10.05), point(10.05, floorEnd)];
+export const entranceX = 10.05;
+export const entranceZ = floorEnd - 0.56;
+export function exitPath(home) {
+  // Even an overflow row connects to the same front door via the center aisle.
+  return [...cross(home, 1, entranceX), point(entranceX, floorEnd)];
+}
+export function disputePath(home, venue) {
+  const row = venueRow(venue);
+  return [...cross(home, row, 13.65), point(13.65, aisle(row) - 1.5)];
 }
 
 // Give each speaker a dedicated approach so a late arrival can always
@@ -102,7 +105,8 @@ export function hallPath(home, group, i, lastRow) {
 }
 export const gymX = -10.7,
   gymZ = -1.15;
-export function gymPath(home) {
+export function gymPath(home, shared = false) {
+  if (shared) return [...cross(home, 1, 17.15), point(17.15, 8)];
   // Stand toward the aisle edge of the mat, clear of the near window frame.
   const x = gymX + 0.68;
   return [...cross(home, 0, x), point(x, gymZ - 0.42)];
@@ -278,11 +282,21 @@ export class OfficeTraffic {
       actor.visible = true;
     return actor;
   }
-  depart(id) {
+  resume(id, actor) {
+    delete actor.exiting;
+    delete actor.rest;
+    actor.visit = {
+      key: "farewell",
+      path: [actor.home, actor.position.clone()],
+    };
+    this.actors.set(id, actor);
+  }
+  depart(id, linger = false) {
     const a = this.actors.get(id);
     this.actors.delete(id);
     if (!a?.visible) return null;
     a.exiting = true;
+    a.linger = linger && !a.staged;
     return a;
   }
   // A visit has two legs. A kitchen stop or conversation may be cancelled
@@ -308,7 +322,7 @@ export class OfficeTraffic {
       let path, leg;
       if (!a.visible) {
         a.home = home;
-        path = exitPath(home, this.reception).reverse();
+        path = exitPath(home).reverse();
         leg = "in";
       } else if (a.visit) {
         if (!a.exiting && a.home.equals(home) && a.visit.key === visit?.key)
@@ -316,8 +330,20 @@ export class OfficeTraffic {
         path = [...a.visit.path].reverse();
         leg = "return";
       } else if (a.exiting) {
-        path = exitPath(a.home, this.reception);
-        leg = "out";
+        // Stop beside the chair, outside the shared cross aisle. Release
+        // all other claims so that other sessions can still pass.
+        if (a.linger) {
+          path = roundupPath(a.home);
+          leg = "linger";
+        } else {
+          if (a.rest > 0) {
+            a.rest -= dt;
+            return;
+          }
+          path = exitPath(a.home);
+          if (a.rest != null) path[0] = a.position.clone();
+          leg = "out";
+        }
       } else if (!a.home.equals(home)) {
         path = relocate(a.home, home);
         leg = "move";
@@ -325,6 +351,13 @@ export class OfficeTraffic {
         path = visit.path;
         leg = "visit";
       } else return;
+      if (
+        leg === "in" &&
+        this.door &&
+        traffic.canStart(a, path, a.scale) &&
+        !this.door.request()
+      )
+        return;
       const wasStaged = a.staged;
       if (!traffic.start(a, path, a.scale)) {
         // A roster reorder can swap two occupied chairs. Step into the
@@ -356,6 +389,13 @@ export class OfficeTraffic {
         angle <= 9 * dt ? 0 : a.seatYaw - Math.sign(a.seatYaw) * 9 * dt;
       return;
     }
+    if (
+      this.door &&
+      (a.leg === "in" || a.leg === "out") &&
+      Math.hypot(a.position.x - entranceX, a.position.z - entranceZ) < 4 &&
+      !this.door.request()
+    )
+      return;
     // Slow down for the turn and hop at either end of a desk transfer.
     const speed =
       chairDistance(a) < 1.85
@@ -367,6 +407,10 @@ export class OfficeTraffic {
             : 5.35;
     a.angle = traffic.advance(a, a.position, dt * speed);
     if (!traffic.moving(a)) {
+      if (a.leg === "linger") {
+        a.linger = false;
+        a.rest = 10;
+      }
       if (a.leg === "out") {
         traffic.remove(a);
         a.visible = false;

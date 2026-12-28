@@ -6,10 +6,10 @@ These five recordings from Freesound are dedicated to the public domain under [C
 | --- | --- | --- | --- | --- |
 | keys.wav | [Keyboard Typing 10](https://freesound.org/people/grcekh/sounds/546167/) | grcekh | 1.16 s | 8.00 s |
 | bite.wav | [Apple bite 01](https://freesound.org/people/Anthousai/sounds/398756/) | Anthousai | 0.66 s | 0.90 s |
-| snore.wav | [Snoring Cat](https://freesound.org/people/lolamadeus/sounds/196255/) | lolamadeus | 4.14 s | 1.20 s |
+| snore.wav | [Baby snoring snore sleeping breathing](https://freesound.org/people/skymary/sounds/372222/) | skymary | 5.90 s | 1.62 s |
 | door.wav | [Automatic Door](https://freesound.org/people/Stroms/sounds/369500/) | Stroms | 0 s | 1.04 s |
 | bell.wav | [Shop door bell](https://freesound.org/people/ryuuzan/sounds/192761/) | ryuuzan | 0 s | 0.92 s |
 
 The keyboard uses an eight-second continuous passage. The final 160 ms crossfade into the beginning at equal power for gapless playback. The office starts a single loop when typing begins and fades it out on the last keypress.
 
-Four additional original effects are distributed under the project’s MIT license. The soft footfall in `step.wav` combines a damped pulse with filtered noise. A loop of 32 short, pitch-bending vowels in `babble.wav` give conversations a wordless voice. The completion cue in `complete.wav` uses two glassy mallet strikes. The claps in `applause.wav` combine five staggered sets of damped pulses and filtered noise. No microphone input is captured for these effects.
+Five additional original effects are distributed under the project’s MIT license. The soft footfall in `step.wav` combines a damped pulse with filtered noise. A loop of 32 short, pitch-bending vowels in `babble.wav` gives conversations a wordless voice. In `drink.wav`, a short breath and a series of damped bubbles follow the cup lift. The completion cue in `complete.wav` uses two glassy mallet strikes. The claps in `applause.wav` combine five staggered sets of damped pulses and filtered noise. No microphone input is captured for these effects.

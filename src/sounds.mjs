@@ -1,3 +1,4 @@
+import drink from "./fx/drink.wav";
 import complete from "./fx/complete.wav";
 import applause from "./fx/applause.wav";
 import step from "./fx/step.wav";
@@ -11,6 +12,7 @@ import snore from "./fx/snore.wav";
 // Audio is embedded at build time. Credits and edits are in fx/README.md.
 // Pool by activity so a roomful of typists never starts dozens of loops.
 const clips = {
+  drink,
   complete,
   applause,
   bite,
@@ -22,6 +24,7 @@ const clips = {
   babble,
 };
 const levels = {
+  drink: 0.185,
   complete: 0.25,
   applause: 0.52,
   step: 0.115,
@@ -56,7 +59,7 @@ export function soundOn(on) {
   if (on) context.resume().catch(() => {});
   else stopLoops();
 }
-export async function effect(key, interval = 0, delay = 0) {
+export async function effect(key, interval = 0, delay = 0, volume = 1) {
   if (!audioEnabled() || document.hidden || context.state !== "running") return;
   const now = context.currentTime;
   if (now < (cooldown.get(key) || 0)) return;
@@ -67,13 +70,15 @@ export async function effect(key, interval = 0, delay = 0) {
     gain = context.createGain();
   sound.buffer = clip;
   sound.playbackRate.value =
-    key === "applause" || key === "complete"
+    key === "applause" ||
+    key === "complete" ||
+    key === "snore" ||
+    key === "drink"
       ? 1
       : key === "step"
         ? 0.88 + Math.random() * 0.28
-        : (key === "snore" ? 1.18 : key === "bite" ? 1.36 : 1.04) +
-          Math.random() * 0.12;
-  gain.gain.value = levels[key];
+        : (key === "bite" ? 1.36 : 1.04) + Math.random() * 0.12;
+  gain.gain.value = levels[key] * volume;
   sound.connect(gain).connect(master);
   sound.start(context.currentTime + delay);
 }
@@ -82,8 +87,8 @@ export async function effect(key, interval = 0, delay = 0) {
 // decode results when the speaker finishes or the office gets muted.
 function loop(key, rate) {
   let current = null;
-  return async function play(active) {
-    if (!active || !audioEnabled() || document.hidden) {
+  return async function play(volume) {
+    if (!volume || !audioEnabled() || document.hidden) {
       const session = current;
       current = null;
       if (session?.source) {
@@ -93,8 +98,19 @@ function loop(key, rate) {
       }
       return;
     }
-    if (current || context.state !== "running") return;
-    const session = (current = {});
+    if (context.state !== "running") return;
+    if (current) {
+      if (current.volume !== volume) {
+        current.volume = volume;
+        current.gain?.gain.setTargetAtTime(
+          levels[key] * volume,
+          context.currentTime,
+          0.085,
+        );
+      }
+      return;
+    }
+    const session = (current = { volume });
     const clip = await buffers.get(key);
     if (!clip || session !== current) return;
     const source = (session.source = context.createBufferSource());
@@ -103,7 +119,11 @@ function loop(key, rate) {
     source.loop = true;
     source.playbackRate.value = rate();
     gain.gain.value = 0;
-    gain.gain.setTargetAtTime(levels[key], context.currentTime, 0.02);
+    gain.gain.setTargetAtTime(
+      levels[key] * session.volume,
+      context.currentTime,
+      0.02,
+    );
     source.connect(gain).connect(master);
     source.start(0, Math.random() * clip.duration);
   };

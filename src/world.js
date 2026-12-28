@@ -1,4 +1,5 @@
 import { partyAge, canDance, dance, toast } from "./social.mjs";
+import { proximity, sip } from "./acoustics.mjs";
 import { effect, typing, talking as babble } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
@@ -1265,6 +1266,15 @@ export function openOffice(roster, reduce) {
 export function enter(rows) {
   for (const a of rows) arrivals.set(a.id, true);
 }
+const ear = new T.Vector3();
+const doorPoint = new T.Vector3(entranceX, 0, entranceZ);
+function loudness(position) {
+  ear.copy(position);
+  ear.y += 1.3;
+  ear.project(camera);
+  return proximity(ear.x, ear.y, zoom * camera.zoom * (focus ? 1.6 : 1));
+}
+
 function place(worker, actor, dt, reduce) {
   worker.p.visible = actor.visible;
   worker.p.position.copy(actor.position);
@@ -1273,7 +1283,7 @@ function place(worker, actor, dt, reduce) {
     if (!reduce && dt > 0) {
       actor.stepIn = (actor.stepIn || 0) - dt;
       if (actor.stepIn <= 0) {
-        effect("step", 0.115);
+        effect("step", 0.115, 0, loudness(actor.position));
         actor.stepIn += actor.scale < 1 ? 0.19 : 0.24;
       }
     }
@@ -1418,7 +1428,8 @@ function exits(t, dt, reduce) {
     });
     if (a.rest > 0) {
       face(d.p, a.home.x < 0 ? 1.1 : -1.1, dt, reduce);
-      toast(d, t);
+      const lift = toast(d, t);
+      if (dt > 0 && sip(a, lift)) effect("drink", 1.1, 0, loudness(a.position));
     }
     seatWorker(d, a);
   }
@@ -1601,8 +1612,10 @@ function drawMinis(
       affection(m, a, reduce);
       snore(m, sleeping, s, reduce);
       if (dt > 0 && actor.visible) {
-        if (sleeping) effect("snore", 5.6);
-        if (pose === "typing" && !playing) audio.typing = true;
+        if (sleeping)
+          audio.snoring = Math.max(audio.snoring, loudness(m.p.position));
+        if (pose === "typing" && !playing)
+          audio.typing = Math.max(audio.typing, loudness(m.p.position));
       }
     });
   }
@@ -1806,7 +1819,7 @@ function showDialogue(all, dt, reduce, audio) {
     dialogue.duration = Math.min(4.5, Math.max(0.55, text.length * 0.047));
   }
   if (text && dialogue.age < dialogue.duration) {
-    audio.speaking = true;
+    audio.speaking = loudness(model.p.position);
     speakPose(
       model,
       dialogue.age,
@@ -1881,8 +1894,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
   for (const swivel of swivels) swivel.rotation.y = 0;
   movement.door = frontDoor;
   if (frontDoor.advance(dt, reduce)) {
-    effect("door", 0.9);
-    effect("bell", 0.9, 0.14);
+    effect("door", 0.9, 0, loudness(doorPoint));
+    effect("bell", 0.9, 0.14, loudness(doorPoint));
   }
   exits(t, dt, reduce);
   const arriving = new Set();
@@ -1915,7 +1928,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (applauseFor(a, t)) busy.add(a.id);
   }
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
-  const audio = { typing: false, speaking: false };
+  const audio = { typing: 0, speaking: 0, snoring: 0 };
   const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
@@ -1936,7 +1949,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   if (!greeting.hidden) {
     position(greeting, animateAnnex.secretary.p.position, 3.32);
     if (helloUntil - t > 1.15) {
-      audio.speaking = true;
+      audio.speaking = loudness(animateAnnex.secretary.p.position);
       speakPose(animateAnnex.secretary, t, reduce, false);
     }
   }
@@ -2182,6 +2195,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
         1.49 + 0.3 * lift,
         holding ? 0.63 : 0.92,
       );
+      if (dt > 0 && holding && !outing.snack && sip(outing, reduce ? 1 : lift))
+        effect("drink", 1.1, 0, loudness(p.position));
       prop.position.copy(hands[1].position);
       prop.position.y += 0.16;
       prop.position.z += 0.12;
@@ -2218,11 +2233,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
-      if (work) audio.typing = true;
+      if (work) audio.typing = Math.max(audio.typing, loudness(p.position));
 
-      if (sleeping) effect("snore", 5.6);
+      if (sleeping)
+        audio.snoring = Math.max(audio.snoring, loudness(p.position));
       if (holding && outing.snack && (atStation + 0.9) % 1.5 < 0.22)
-        effect("bite", 1.23);
+        effect("bite", 1.23, 0, loudness(p.position));
     }
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];
@@ -2243,7 +2259,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       other !== undefined &&
       (protester || group[Math.floor(t / 1.65) % group.length] === i);
     if (!dialogue && !walk && (line || turn)) {
-      audio.speaking = true;
+      audio.speaking = Math.max(audio.speaking, loudness(p.position));
       if (!protester && wave == null && !clap && !dancing)
         speakPose(pets[i], s, reduce, !agent.question && !stop);
     } else if (other !== undefined && !protester) mouth.scale.y = 1;
@@ -2328,18 +2344,20 @@ export function draw(all, t, dt, labels, reduce, demo) {
   if (completions.cheer !== lastCheer) {
     lastCheer = completions.cheer;
     if (lastCheer) {
-      effect("complete", 0.45);
-      effect("applause", 2.33, 0.21);
+      const volume = target ? loudness(target.position) : 1;
+      effect("complete", 0.45, 0, volume);
+      effect("applause", 2.33, 0.21, volume);
     }
   }
+  if (audio.snoring > 0) effect("snore", 5.6, 0, audio.snoring);
   typing(audio.typing);
   tails.finish();
   showOutfit();
   showDialogue(all, dt, reduce, audio);
   babble(
-    dt > 0 &&
-      audio.speaking &&
-      (!!dialogue || !document.querySelector("dialog[open]")),
+    dt > 0 && (dialogue || !document.querySelector("dialog[open]"))
+      ? audio.speaking
+      : 0,
   );
   gl.render(scene, camera);
 }

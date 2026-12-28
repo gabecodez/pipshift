@@ -32,7 +32,7 @@ Watch the minis when the team has a quiet moment. They sometimes play peekaboo b
 
 When a task completes, the robot hops onto its chair to wave. Nearby teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
 
-The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects. Brief dance parties bring out pixel confetti. [Sound credits](src/fx/README.md) list the recordings and original effects.
+The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects. Zoom toward a worker to hear it more clearly. Water breaks include a sip as the cup lifts. Brief dance parties bring out pixel confetti. [Sound credits](src/fx/README.md) list the recordings and original effects.
 
 ### Project rooms
 

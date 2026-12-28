@@ -71,4 +71,5 @@ export function toast(worker, t) {
   cup.rotation.x = -0.76 * sip;
   head.rotation.x = 0.12 * sip;
   head.rotation.y = 0.31 * Math.sin(t * 2);
+  return sip;
 }

@@ -50,11 +50,11 @@ The local bridge uses a reported working directory, the nearest Git worktree or 
 
 Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster and flags questions and completed tasks. Choose **Meetings** to see available spaces. Open the Inbox from there to respond. An offline office shows the last known status.
 
-Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. Competing requests from separate projects can trigger a short animated disagreement. The original booking stands. These are visual meetings. Messages still travel through the harnesses.
+Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. Competing requests from separate projects can trigger a ten-second paper-ball fight. The original booking stands. These are visual meetings. Messages still travel through the harnesses.
 
 ### Thinking and workout breaks
 
-Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The default gym sits beside the lobby. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
+Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The default gym sits beside the lobby. Available agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
 
 ### Bulletin board and kitchen
 
@@ -318,7 +318,7 @@ These are independent examples. Replace the IDs with active managers from the ro
 - **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. Choose plant, flowers, lamp, aquarium, rocket, cat, planet, arcade or none for the shelf. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
 - **Clothing** — `environment` lists supported options under `styleOptions.look`. Use `outfit`, `color`, `hat` and `accessory` to change only the desired parts. Set the outfit to Original, hat to None and accessory to None to return to the harness look. Agent preferences last until the agent leaves or the bridge stops.
 - **Meetings** — the first ID is the host, followed by one or more invitees. Use `--venue a`, `--venue b` or `--venue hall`. Additional rooms use `c`, `d` and so on. The default `auto` prefers the host’s project section, then another free room, then the hall. More than four go straight to the hall. Each space accepts one booking at a time. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
-- **Breaks** — a gym, snack or water request starts a temporary trip and clears automatically after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
+- **Breaks** — a gym request reserves 30 seconds for travel and a 16-second workout on the mat. Snack and water requests clear after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
 
 The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent, its adapter or the user can request meetings. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use `GET /roster` to observe invitations and its own communication channel to coordinate work.
 

@@ -5,7 +5,7 @@ import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
 import { buildEntrance } from "./entrance.mjs";
 import { settings } from "./upgrades.mjs";
-import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
+import { buildGym, exercise, workoutSchedule, workoutSeconds } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
@@ -1436,6 +1436,9 @@ function exits(t, dt, reduce) {
 }
 let outing = null;
 const seenBreaks = new Map();
+export function gymVisitor() {
+  return outing?.gym ? outing.uid : undefined;
+}
 function breaks(agents, groups, t, bays, plans) {
   if (outing) {
     const { i, id, uid, arrival } = outing;
@@ -1454,7 +1457,7 @@ function breaks(agents, groups, t, bays, plans) {
       a.meeting ||
       a.talkingTo != null ||
       groups[i].length > 1 ||
-      (arrival != null && t >= arrival + 4) ||
+      (arrival != null && t >= arrival + (outing.gym ? workoutSeconds : 4)) ||
       a.state === "idle" ||
       a.state === "done"
     )
@@ -1927,6 +1930,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (a.talkingTo != null) busy.add(a.talkingTo);
     if (applauseFor(a, t)) busy.add(a.id);
   }
+  if (outing) busy.add(outing.uid);
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
   const audio = { typing: 0, speaking: 0, snoring: 0 };
   const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
@@ -2087,6 +2091,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const calling = play && play.sinceCall >= 0 && actor.ready;
     if (pets[i].rays) pets[i].rays.visible = false;
     if (pets[i].burst) pets[i].burst.visible = false;
+    if (pets[i].toss) pets[i].toss.visible = false;
     const addressing = dialogue?.id === agent.id;
     const other = talking.get(i);
     const dancing =
@@ -2221,7 +2226,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (dancing) dance(pets[i], party, i);
     const protester = arguing.get(i);
     if (protester && !clap)
-      protest(pets[i], protester.age, protester.reply, reduce);
+      protest(pets[i], protester.age, protester.reply, reduce, other);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
     if (training)

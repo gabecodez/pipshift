@@ -1,6 +1,6 @@
 import { venueRow, disputePath } from "./navigation.mjs";
 import { inProgress } from "./activity.mjs";
-import { group, box, lit } from "./geometry.mjs";
+import { group, box, lit, paper, gold } from "./geometry.mjs";
 
 export function differentProjects(a, b) {
   return (a.projectId || a.project || "") !== (b.projectId || b.project || "");
@@ -36,7 +36,7 @@ export class Disputes {
         owner.question ||
         host === guest ||
         time - event.start >= 21 ||
-        (event.arrived != null && time - event.arrived >= (reduce ? 2 : 4))
+        (event.arrived != null && time - event.arrived >= (reduce ? 2 : 10))
       ) {
         event.finished = true;
       }
@@ -57,12 +57,61 @@ export function challengeVisit(trip, home) {
   return { key: trip.key, path: disputePath(home, trip.venue), speed: 7 };
 }
 
+// Eight alternating throws. Reuse one paper ball and a spray of pixel
+// stars per speaker. All coordinates are relative to the thrower.
+const turnSeconds = 1.25;
+function stationery(parent) {
+  const toss = group(parent);
+  const ball = group(toss);
+  box(ball, paper, 0, 0, 0, 0.42, 0.39, 0.39);
+  box(ball, 0xded4f0, 0, 0, 0, 0.46, 0.32, 0.43).rotation.z = 0.86;
+  box(ball, 0xfffaf3, 0.04, 0.09, 0, 0.36, 0.28, 0.42).rotation.x = 0.74;
+  const sparks = group(toss);
+  for (let i = 0; i < 6; i++) {
+    const star = group(sparks);
+    box(star, gold, 0, 0, 0, 0.12, 0.4, 0.12);
+    box(star, gold, 0, 0, 0, 0.36, 0.12, 0.12);
+  }
+  toss.traverse((o) => (o.castShadow = false));
+  return toss;
+}
+
+function throwPaper(worker, target, phase) {
+  const toss = (worker.toss ??= stationery(worker.p));
+  const [ball, sparks] = toss.children;
+  const hand = worker.hands[1];
+  const u = Math.max(0, Math.min(1, (phase - 0.25) / 0.72));
+  hand.position.set(0.78 - 0.53 * u, 2.23 - 0.9 * u, 0.34 + 0.72 * u);
+  const hit = worker.p.worldToLocal(target.clone());
+  hit.y = 1.85;
+  toss.visible = true;
+  ball.visible = u < 1;
+  sparks.visible = !ball.visible;
+  if (ball.visible) {
+    hand.getWorldPosition(ball.position);
+    worker.p.worldToLocal(ball.position);
+    ball.position.lerp(hit, u);
+    ball.position.y += 7.8 * u * (1 - u);
+    ball.rotation.set(10 * u, 6 * u, 0.5);
+  } else {
+    const fade = Math.min(1, (phase - 0.97) / 0.28);
+    sparks.position.copy(hit);
+    sparks.children.forEach((star, i) => {
+      const angle = (i * Math.PI) / 3;
+      const radius = 0.65 + 0.88 * fade;
+      star.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
+      star.scale.setScalar(1.3 * (1 - fade));
+      star.rotation.y = 0.64 - worker.p.rotation.y;
+    });
+  }
+}
+
 // The speakers take turns throwing up both hands and stamping a foot.
 // A little red pixel burst above the ear fades at the end of each retort.
-export function protest(worker, age, reply, reduce) {
+export function protest(worker, age, reply, reduce, target) {
   const { body, head, hands, feet, eyes, mouth } = worker;
   const t = reduce ? 0 : age;
-  const speaking = reduce || Math.floor(t * 1.5) % 2 === Number(reply);
+  const speaking = reduce || Math.floor(t / turnSeconds) % 2 === Number(reply);
   const beat = reduce ? 0.65 : Math.abs(Math.sin(t * 10));
   if (!worker.burst) {
     const mark = (worker.burst = group(worker.p));
@@ -91,5 +140,15 @@ export function protest(worker, age, reply, reduce) {
       0.79,
     );
     if (speaking && i === 1) feet[i].position.y += 0.23 * beat;
+  }
+  if (worker.toss) worker.toss.visible = false;
+  if (reduce) return;
+  const phase = t % turnSeconds;
+  if (speaking) throwPaper(worker, target, phase);
+  else if (phase >= 0.97) {
+    const bounce = Math.sin(((phase - 0.97) / 0.28) * Math.PI);
+    head.rotation.x -= 0.48 * bounce;
+    body.position.y += 0.26 * bounce;
+    eyes.forEach((eye) => (eye.scale.y = 0.09));
   }
 }

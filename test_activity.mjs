@@ -72,7 +72,12 @@ test("thinking leans both ways and rests in a still chin pose with reduced motio
   assert.deepEqual(sample(1, true), sample(3, true));
 });
 
-import { workoutSchedule, exercise } from "./src/gym.mjs";
+import {
+  workoutSchedule,
+  exercise,
+  pressHeight,
+  workoutSeconds,
+} from "./src/gym.mjs";
 import { Group } from "three";
 
 test("workouts rotate eligible agents and never change their real task", () => {
@@ -104,6 +109,15 @@ test("workouts rotate eligible agents and never change their real task", () => {
     schedule(agents, 141, () => true, true),
     0,
   );
+});
+test("two sets of five presses with a breather on the mat", () => {
+  assert.equal(workoutSeconds, 16);
+  for (const start of [0, 9])
+    for (let i = 0; i < 5; i++) {
+      assert.equal(pressHeight(start + i * 1.4), 0);
+      assert.equal(pressHeight(start + i * 1.4 + 0.7), 1);
+    }
+  for (const t of [7, 8, 9, workoutSeconds]) assert.equal(pressHeight(t), 0);
 });
 test("both weights follow the hands and stay still in reduced motion", () => {
   const pair = () => [new Group(), new Group()];

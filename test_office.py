@@ -110,6 +110,14 @@ class OfficeTest(unittest.TestCase):
             self.assertEqual(200,self.act("return","b"))
             self.assertNotIn("outing",self.view()[1])
 
+    def test_gym_reserves_time_for_travel_and_both_sets(self):
+        with patch("office.time.monotonic", return_value=100):
+            self.assertEqual(200, self.act("gym"))
+        with patch("office.time.monotonic", return_value=129):
+            self.assertEqual("gym", self.view()[0]["outing"]["kind"])
+        with patch("office.time.monotonic", return_value=130):
+            self.assertNotIn("outing", self.view()[0])
+
     def test_shared_gym(self):
         from office import environment
         self.assertEqual(200, self.act("gym"))

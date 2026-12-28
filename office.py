@@ -300,8 +300,10 @@ class Office:
                 return 409, {"error": "For more than four agents use the hall."}
         elif any(v["kind"] != "meet" for v in self.activities.values()):
             return 409, {"error": "Space occupied. Try later."}
+        # Leave time to walk to the mat before the two sets of presses.
+        duration = seconds if kind == "meet" else (30 if kind == "gym" else 12)
         action = dict(host=uid, venue=venue, id=secrets.token_hex(8), kind=kind,
-                      end=time.monotonic() + (seconds if kind == "meet" else 12))
+                      end=time.monotonic() + duration)
         for member in [uid, *peers]:
             self.activities[member] = action
         return 200, {"id": action["id"], "action": kind, **({"venue": venue} if venue else {})}

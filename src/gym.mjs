@@ -144,11 +144,19 @@ export function buildGym({
   return { weights };
 }
 
+// Five presses, a two-second breather, then five more. Only time on the
+// mat counts toward the workout, even when traffic slows the approach.
+export const workoutSeconds = 16;
+export function pressHeight(age) {
+  const setTime = age < 7 ? age : Math.max(0, age - 9);
+  return 0.5 - 0.5 * Math.cos((setTime * 10 * Math.PI) / 7);
+}
+
 // The same pair of weights follows the hands of the current visitor.
 // Feet stay planted while the torso dips in anticipation of each press.
 export function exercise(worker, weights, age, reduce) {
   const { body, head, hands, eyes } = worker;
-  const lift = reduce ? 0.93 : 0.5 - 0.5 * Math.cos(age * Math.PI * 1.4);
+  const lift = reduce ? 0.93 : pressHeight(age);
   body.position.y = -0.58 + 0.21 * lift;
   head.rotation.x = 0.18 - 0.41 * lift;
   head.rotation.z = 0;

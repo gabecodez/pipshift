@@ -177,7 +177,7 @@ A marked context compaction keeps the same seat and previous activity. A support
 
 ### Understand a meeting
 
-Open **Agents → Meet in the hall** in any layout. With reception enabled, click the secretary or bell and choose **Meetings**. Conflicting requests from different projects can trigger a brief animated argument. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
+Open **Agents → Meet in the hall** in any layout. With reception enabled, click the secretary or bell and choose **Meetings**. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
 > Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
 
@@ -217,7 +217,7 @@ The speaker button enables typing, footsteps, babble, snacks, sips, snores, door
 
 Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
-With the gym enabled, agents take turns doing dumbbell presses in the shared gym. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+With the gym enabled, agents do two sets of five presses in 16 seconds on the mat. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 

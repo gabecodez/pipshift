@@ -32,6 +32,7 @@ import {
   resize,
   focusProject,
   openOffice,
+  gymVisitor,
   address,
   leave,
   enter,
@@ -403,7 +404,8 @@ function tick() {
     return;
   }
   expireBookings(agents, n);
-  decide(n);
+  const exercising = gymVisitor();
+  decide(n, exercising);
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
       a.state = "done";
@@ -428,6 +430,8 @@ function tick() {
       if (
         completions.pending(a) ||
         a.managed ||
+        a.id === exercising ||
+        a.dispute ||
         a.parentId != null ||
         a.meeting ||
         a.question ||
@@ -471,6 +475,8 @@ function tick() {
         !b.managed &&
         !completions.pending(b) &&
         !b.outing &&
+        b.id !== exercising &&
+        !b.dispute &&
         !b.meeting &&
         b.talkingTo == null &&
         !agents.some((c) => c.talkingTo === b.id),

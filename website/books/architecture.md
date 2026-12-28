@@ -134,7 +134,7 @@ A path is an ordered list of points. The worker moves along one axis at a time. 
 
 ### A booking is a different problem
 
-Traffic answers “Can I walk there?” A booking answers “Who gets to use the room?” The bridge keeps the reservation in `office.py`. A competing project can trigger a short disagreement in `src/disputes.mjs` without taking over the booking.
+Traffic answers “Can I walk there?” A booking answers “Who gets to use the room?” The bridge keeps the reservation in `office.py`. A competing project can trigger a paper-ball fight in `src/disputes.mjs` without taking over the booking.
 
 Small social events also stay in the client. A party does not complete a real task. A departing avatar can linger by its old desk after its managed session has already closed.
 

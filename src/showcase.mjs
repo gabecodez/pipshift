@@ -35,7 +35,7 @@ export function showcase(agents, seconds) {
     claude.state = "done";
     claude.output = "Tests passed!";
   }
-  if (t >= 18 && t < 32) {
+  if (t >= 18 && t < 36) {
     for (const a of [orca, claude]) {
       a.meeting = "review";
       a.venue = "a";
@@ -47,9 +47,9 @@ export function showcase(agents, seconds) {
         host: orca.id,
         venue: "a",
       };
-    if (t >= 30) claude.output = "Let's ship!";
+    if (t >= 34) claude.output = "Let's ship!";
   }
-  if (t >= 24 && t < 35)
+  if (t >= 17 && t < 39)
     open.outing = {
       kind: Math.floor(seconds / 40) % 2 ? "water" : "gym",
       id: "visit-" + Math.floor(seconds / 40),

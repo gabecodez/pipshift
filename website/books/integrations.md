@@ -221,7 +221,7 @@ Send `POST /actions` with `id`, `action` and the action’s fields. This example
 | `outfit` or `desk` | Submit at least one valid option. Managers own desks. Minis can choose clothes. |
 | `note` | Plain text, 1–600 characters. The server records author and time. |
 | `meet` | Unique peers in `invite`. Choose a room key from the environment, hall or auto. Default 25 seconds, allowed 10–600. |
-| `gym`, `water`, `snack` or `return` | One requested break at a time. Recall early with `return`. |
+| `gym`, `water`, `snack` or `return` | One break at a time. Gym visits reserve 30 seconds, snacks and water 12. Recall early with `return`. |
 
 > Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.
 

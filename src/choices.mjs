@@ -91,9 +91,11 @@ export function demoMind(
     lastChat = -10,
     lastBreak = -15,
     lastMeeting = -10;
+  let exercising;
   function available(a) {
     return (
       !a.question &&
+      a.id !== exercising &&
       !a.dispute &&
       !a.outing &&
       !a.meeting &&
@@ -111,7 +113,8 @@ export function demoMind(
     lastChat = t;
     gathering = null;
   }
-  return function decide(t) {
+  return function decide(t, gymVisitor) {
+    exercising = gymVisitor;
     for (const a of workers)
       if (a.outing && (!upgrades.kitchen || t >= a.outing.end || a.question))
         delete a.outing;
@@ -213,7 +216,7 @@ export function demoMind(
                 id: "review-" + t,
                 host: a.id,
                 venue,
-                end: t + 18,
+                end: t + 22,
               };
             }
           }
@@ -235,6 +238,7 @@ export function demoMind(
       }
       if (
         upgrades.kitchen &&
+        exercising == null &&
         t >= plan.breakAt &&
         t - lastBreak >= 15 &&
         a.state === "working"

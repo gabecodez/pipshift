@@ -57,3 +57,18 @@ test("demo workers choose valid outfits and change decorations between tasks", (
   assert.notEqual(team[3].desk.item, desk.item);
   assert.equal(team[3].progress, 0);
 });
+
+test("demo chats and kitchen breaks wait for an ongoing workout", () => {
+  const team = [0, 1].map((id) => ({ id, progress: 0, state: "working" }));
+  const decide = demoMind(
+    team,
+    () => {},
+    () => 0,
+  );
+  for (let t = 17; t <= 33; t++) {
+    decide(t, 0);
+    for (const a of team) assert(!a.outing && a.talkingTo == null);
+  }
+  decide(34);
+  assert.equal(team[0].talkingTo, 1);
+});

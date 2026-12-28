@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Vector3 } from "three";
+import { Vector3, Group } from "three";
 import { DoorSensor } from "./src/entrance.mjs";
 import { OfficeTraffic } from "./src/navigation.mjs";
-import { Disputes } from "./src/disputes.mjs";
+import { Disputes, protest } from "./src/disputes.mjs";
 import { partyAge, canDance } from "./src/social.mjs";
 import { settings } from "./src/upgrades.mjs";
 const home = new Vector3(-2.62, 0, -2.73);
@@ -84,7 +84,45 @@ test("a room conflict is a single four-second animation, preserving the booking"
   assert.equal(trip.host, 0);
   trip.event.arrived = 5;
   assert.equal(at(8).size, 1);
-  assert.equal(at(9).size, 0);
-  assert.equal(at(11).size, 0);
+  assert.equal(at(14.99).size, 1);
+  assert.equal(at(15).size, 0);
+  assert.equal(at(16).size, 0);
   assert.deepEqual(roster, before);
+});
+
+test("paper arcs to the other speaker, bursts into stars and changes hands", () => {
+  const pair = () => [new Group(), new Group()];
+  const robot = {
+    p: new Group(),
+    body: new Group(),
+    head: new Group(),
+    mouth: new Group(),
+    hands: pair(),
+    eyes: pair(),
+    feet: pair(),
+  };
+  robot.p.add(robot.body);
+  robot.body.add(...robot.hands);
+  robot.p.position.set(14, 0, 1);
+  robot.p.rotation.y = Math.PI / 2;
+  const target = new Vector3(19, 0, 1);
+  const pose = (t, reply = false, reduce = false) =>
+    protest(robot, t, reply, reduce, target);
+  pose(0.61);
+  const [ball, sparks] = robot.toss.children;
+  const apex = ball.getWorldPosition(new Vector3());
+  assert.ok(ball.visible && apex.y > 3 && apex.x > 16 && apex.x < 18);
+  pose(1);
+  assert.ok(sparks.visible && !ball.visible);
+  assert.ok(
+    sparks
+      .getWorldPosition(new Vector3())
+      .distanceTo(new Vector3(19, 1.85, 1)) < 0.001,
+  );
+  pose(1.9);
+  assert.ok(!robot.toss.visible);
+  pose(1.9, true);
+  assert.ok(robot.toss.visible && ball.visible);
+  pose(1.9, true, true);
+  assert.ok(!robot.toss.visible);
 });

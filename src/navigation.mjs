@@ -39,9 +39,24 @@ export function roundupPath(home) {
 }
 
 export function exitPath(home) {
-  const row = rowOf(home),
-    z = aisle(row);
-  return [home, point(home.x, z), point(row === 0 ? 13.25 : 8.45, z)];
+  // Extra floors extend beyond reception. Keep their side entrances so
+  // a large shift change doesn't queue the entire team at the front desk.
+  const row = rowOf(home);
+  if (row > 1) return cross(home, row, 8.45);
+  return [...cross(home, 1, 10.05), point(10.05, floorEnd)];
+}
+
+// Give each speaker a dedicated approach so a late arrival can always
+// reach the table, even with all the other speakers already in place.
+export function conferencePath(home, venue, index, size) {
+  const row = venue === "a" ? 0 : 1;
+  const slot = [0, 3, 1, 2][index];
+  const x = size === 3 && index === 2 ? 17.15 : 13.7 + slot * 2.3;
+  const z = aisle(row) - (index < 2 ? 4.45 : 2.26);
+  return [...cross(home, row, x), point(x, z)];
+}
+export function tableCenter(venue) {
+  return point(17.15, aisle(venue === "a" ? 0 : 1) - 4.45);
 }
 function cross(home, row, x) {
   const from = rowOf(home);
@@ -49,6 +64,33 @@ function cross(home, row, x) {
   if (from !== row) path.push(point(0, aisle(from)), point(0, aisle(row)));
   path.push(point(x, aisle(row)));
   return path;
+}
+// Small scheduled groups use one conversation circle even if their
+// desks are many rows apart. A pair leaves the eastbound aisle open.
+export function hallPath(home, group, i, lastRow) {
+  if (group.length > 4) return meetingPath(home, lastRow);
+  const middle = aisle(lastRow);
+  if (group.length === 2) {
+    const z = middle + (i === group[0] ? -1.12 : 1.12);
+    return [...cross(home, lastRow, -2.62), point(-2.62, z), point(-5.38, z)];
+  }
+  // Reserve the near rank for anyone already sitting beside the circle.
+  const near = [lastRow * 2, lastRow * 2 + 1];
+  if (rowOf(home) === lastRow) return meetingPath(home, lastRow);
+  const slots = [
+    -1,
+    1,
+    ...near.flatMap((seat, k) => (group.includes(seat) ? [] : [k ? 2 : -2])),
+  ];
+  const slot = slots[group.filter((j) => !near.includes(j)).indexOf(i)];
+  const z = middle + (Math.abs(slot) === 1 ? 0.98 : -1.16);
+  return [
+    home,
+    point(home.x, aisle(rowOf(home))),
+    point(0, aisle(rowOf(home))),
+    point(0, z),
+    point(Math.sign(slot) * 2.23, z),
+  ];
 }
 export function kitchenPath(home, snack) {
   const x = snack ? 10.07 : 8.57;
@@ -277,8 +319,8 @@ export class OfficeTraffic {
     const speed =
       chairDistance(a) < 1.85
         ? 3.3
-        : a.exiting
-          ? 5.6
+        : a.exiting || a.leg === "in"
+          ? 8.1
           : a.leg === "visit"
             ? (a.visit.speed ?? 5.35)
             : 5.35;

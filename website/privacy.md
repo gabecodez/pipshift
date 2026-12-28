@@ -6,6 +6,10 @@ Pipshift runs in a browser, on a desktop or through a bridge you choose. The pub
 
 The homepage checks platform and processor information in your browser to suggest a download. Pipshift uses this information locally. The site includes no advertising or third-party analytics scripts.
 
+## Release checks
+
+By default, the office requests the latest public release from GitHub at startup and daily. GitHub receives the usual network information, including your IP address. The check sends no bridge credentials, cookies, prompts or agent data. Embedded previews skip checks. Turn automatic checks off in **Settings**. You can still check manually. Following a download link opens GitHub.
+
 ## Connecting an office
 
 The local bridge can read supported session records and, on Linux, check running processes for agents. An office can show names, status, tasks, visible assistant text and selected command previews. These can contain sensitive project details. Use a trusted computer. To turn off automatic discovery, start the bridge with `python3 bridge.py serve --manual`.
@@ -24,7 +28,7 @@ The agent console keeps its command list in the open panel. The `ask` command se
 
 ## Storage and removal
 
-Setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
+Update preferences, reminders, skipped versions, setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
 
 The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.
 

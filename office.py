@@ -29,6 +29,14 @@ def style_change(section, data):
     return change
 
 
+VENUES = ("hall", "a", "b")
+ROOM_CAPACITY = 4
+
+
+def occupied_venues(rows):
+    return {a.get("venue", "hall") for a in rows if a.get("meeting")}
+
+
 NOTE_LIMIT = 600
 BOARD_SIZE = 30
 
@@ -64,8 +72,10 @@ def environment(rows, uid=None):
         "bulletinBoard": {"location": "back wall", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "right", "stations": ["water", "snack"],
                     "busy": any(a.get("outing") for a in rows)},
-        "meetingArea": {"location": "center aisle",
-                        "busy": any(a.get("meeting") for a in rows)},
+        "lobby": {"location": "front entrance", "service": "office status"},
+        "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}
+                            for key in ("a", "b")},
+        "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
 
 
@@ -89,12 +99,16 @@ class Office:
                 for key in remaining:
                     del self.activities[key]
 
-    def view(self, rows):
+    def view(self, rows, hidden=()):
         roster = {a["id"]: dict(a) for a in rows}
         busy = {a.get("talkingTo") for a in rows}
         now = time.monotonic()
         for uid, activity in list(self.activities.items()):
             a = roster.get(uid)
+            # A token client cannot see local chat desks. A scoped read
+            # must not cancel their meetings as if they had walked out.
+            if a is None and uid in hidden and now < activity["end"]:
+                continue
             if (not a or now >= activity["end"] or a["state"] not in ("active", "working", "thinking")
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
@@ -106,16 +120,16 @@ class Office:
             act = self.activities.get(uid)
             if act:
                 if act["kind"] == "meet":
-                    a.update(meeting=act["id"], host=act["host"])
+                    a.update(meeting=act["id"], host=act["host"], venue=act["venue"])
                 else:
                     a["outing"] = {"id": act["id"], "kind": act["kind"]}
         return list(roster.values())
 
-    def act(self, data, rows):
+    def act(self, data, rows, hidden=()):
         uid, kind = data.get("id"), data.get("action")
         if not isinstance(uid, str):
             raise ValueError("id")
-        roster = {a["id"]: a for a in self.view(rows)}
+        roster = {a["id"]: a for a in self.view(rows, hidden)}
         if uid not in roster:
             return 404, {"error": "Unknown agent. Check roster."}
         if kind == "note":
@@ -131,6 +145,8 @@ class Office:
             self.desks.setdefault(uid, {}).update(changes)
             return 200, {"desk": self.desks[uid].copy()}
         if kind == "return":
+            if "meeting" in data and self.activities.get(uid, {}).get("id") != data["meeting"]:
+                return 409, {"error": "Meeting has changed."}
             self.finish(uid)
             return 200, {"ok": True}
         if kind not in ("snack", "water", "meet"):
@@ -151,11 +167,26 @@ class Office:
                     or member in occupied or member in self.activities
                     or a["state"] not in ("active", "working", "thinking")):
                 return 409, {"error": "Unavailable agent", "id": member}
-        # Reserve the shared meeting area or refreshment station atomically.
-        if any((kind == "meet") == (v["kind"] == "meet") for v in self.activities.values()):
+        # The bridge holds its lock through both the availability check and booking.
+        venue = None
+        if kind == "meet":
+            venue = data.get("venue", "auto")
+            if venue not in (*VENUES, "auto"):
+                raise ValueError("venue")
+            busy = occupied_venues(roster.values())
+            busy.update(v.get('venue') for v in self.activities.values())
+            large = len(peers) + 1 > ROOM_CAPACITY
+            if venue == "auto":
+                order = ("hall",) if large else ("a", "b", "hall")
+                venue = next((v for v in order if v not in busy), None)
+            if not venue or venue in busy:
+                return 409, {"error": "Meeting space occupied. Try another venue."}
+            if large and venue != "hall":
+                return 409, {"error": "For more than four agents use the hall."}
+        elif any(v["kind"] != "meet" for v in self.activities.values()):
             return 409, {"error": "Space occupied. Try later."}
-        action = dict(host=uid, id=secrets.token_hex(8), kind=kind,
+        action = dict(host=uid, venue=venue, id=secrets.token_hex(8), kind=kind,
                       end=time.monotonic() + (seconds if kind == "meet" else 12))
         for member in [uid, *peers]:
             self.activities[member] = action
-        return 200, {"id": action["id"], "action": kind}
+        return 200, {"id": action["id"], "action": kind, **({"venue": venue} if venue else {})}

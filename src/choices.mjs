@@ -81,7 +81,8 @@ export function demoMind(agents, log, random = Math.random) {
       thirst: random() > 0.5,
     };
   });
-  let gathering = null,
+  let reviewCount = 0,
+    gathering = null,
     lastChat = -10,
     lastBreak = -15,
     lastMeeting = -10;
@@ -97,6 +98,7 @@ export function demoMind(agents, log, random = Math.random) {
   function finish(t) {
     for (const a of gathering.members) {
       delete a.meeting;
+      delete a.venue;
       delete a.host;
       delete a.talkingTo;
     }
@@ -109,9 +111,13 @@ export function demoMind(agents, log, random = Math.random) {
     if (gathering) {
       const { members, start } = gathering;
       const age = t - start;
-      if (age >= 11 || members.some((a) => a.question)) finish(t);
+      if (
+        age >= (members.length > 2 ? 22 : 11) ||
+        members.some((a) => a.question)
+      )
+        finish(t);
       else {
-        const index = (age - 4) / 2;
+        const index = (age - (members.length > 2 ? 13 : 4)) / 2;
         if (Number.isInteger(index) && members[index]) {
           const a = members[index];
           const line =
@@ -174,7 +180,18 @@ export function demoMind(agents, log, random = Math.random) {
         ];
         gathering = { members, start: t };
         if (review) {
+          const order = ["a", "b", "hall"];
+          const start = reviewCount++ % 3;
+          const venue = order
+            .slice(start)
+            .concat(order.slice(0, start))
+            .find((key) => !agents.some((b) => b.venue === key));
+          if (!venue) {
+            gathering = null;
+            break;
+          }
           for (const b of members) {
+            b.venue = venue;
             b.meeting = "review-" + t;
             b.host = a.id;
           }

@@ -1,3 +1,6 @@
+import { version } from "../package.json";
+import { installUpdates } from "./updates.mjs";
+import { venues, reception, expireBookings } from "./reception.mjs";
 import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
@@ -43,6 +46,7 @@ const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   section = $("section");
 const icons = {
+  reception: "M3 17v-2a9 9 0 0 1 18 0v2z M2 20h20M12 6V3M9 3h6",
   talk: "M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16",
   agents: "M3 7h3V4h3v3h5V4h3v3h3v12H3z M7 12v2m8-2v2m-5 2h2",
   inbox: "M2 5h19v14H2z M2 6l9.5 7L21 6",
@@ -66,6 +70,7 @@ function icon(id) {
     icons[id] +
     '" fill="' +
     ({
+      reception: "#ffbf58",
       board: "#ffdd76",
       design: "#ff9cae",
       studio: "#ffac8b",
@@ -337,6 +342,7 @@ function tick() {
     sync();
     return;
   }
+  expireBookings(agents, n);
   decide(n);
   for (const a of agents)
     if (a.managed && a.due <= elapsed) {
@@ -505,6 +511,9 @@ let drag = null,
   press;
 function activate(name) {
   playItem(name);
+  if (name === "Reception") frontDesk.lobby();
+  const key = Object.keys(venues).find((k) => venues[k] === name);
+  if (key) frontDesk.book(key);
   if (name === "Clock")
     notify(
       new Date().toLocaleString([], {
@@ -1668,6 +1677,36 @@ $("#design").onclick = chooseDesign;
 function setupTour() {
   startGuide({ panel, append, action, section, link: live, roomChoices });
 }
+const frontDesk = reception({
+  panel,
+  append,
+  action,
+  section,
+  list,
+  bulletin,
+  poll,
+  roster: () => agents,
+  connection: () => live,
+  clock: () => elapsed,
+  close: () => modal.close(),
+  resume: () => {
+    paused = false;
+  },
+  watch: (fn) => {
+    refresh = fn;
+    fn();
+  },
+});
+$("#reception").onclick = () => activate("Reception");
+const updateSettings = preview
+  ? null
+  : installUpdates({ version, mobile: PIPSHIFT_MOBILE, append, action });
+window.addEventListener("pipshift-check-updates", () => {
+  if (modal.open && !$(".releaseSettings"))
+    return notify("Close the current panel to check for updates.");
+  if (!modal.open) $("#settings").click();
+  $(".releaseSettings button")?.click();
+});
 $("#settings").onclick = () => {
   panel(
     "Settings",
@@ -1692,6 +1731,7 @@ $("#settings").onclick = () => {
       activate(name);
     });
   design.after(items);
+  if (updateSettings) items.after(updateSettings(section));
   design.before(action(section, "Replay setup guide", setupTour, "row"));
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {
@@ -1737,6 +1777,7 @@ async function poll(link) {
   }
   link.pending = false;
   sync();
+  if ($(".briefing")) refresh?.();
 }
 setInterval(() => {
   if (PIPSHIFT_MOBILE && document.hidden) return;

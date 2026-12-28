@@ -281,12 +281,12 @@ python3 bridge.py messages lead
 <p>Prompts and answers each allow up to 4,000 characters. The inbox retains the latest eight exchanges. Leaving or disabling the inbox drops that conversation. A missing or disabled inbox returns 404.</p>
 </blockquote>
 <h2 id="share-an-office-action">Share an office action</h2>
-<p>Use <code>GET /environment?id=lead</code> for seat location, aggregate state counts, allowed style values and shared-space availability. Use <code>GET /roster</code> when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.</p>
+<p>Use <code>GET /environment?id=lead</code> for seat location, aggregate state counts, style options and availability in <code>conferenceRooms</code> and <code>meetingArea</code>. Use <code>GET /roster</code> when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.</p>
 <pre><code class="language-sh">python3 bridge.py environment lead
 python3 bridge.py desk lead --color mint --mug lemon --item cat
 python3 bridge.py outfit links --outfit Hoodie --hat Beanie
 python3 bridge.py note links &quot;All references checked.&quot;
-python3 bridge.py meet lead review --seconds 30
+python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
 python3 bridge.py water review
 </code></pre>
@@ -311,7 +311,7 @@ python3 bridge.py water review
 </tr>
 <tr>
 <td><code>meet</code></td>
-<td>Unique manager IDs in <code>invite</code>. Exclude the host. Default 25 seconds, allowed 10–600.</td>
+<td>Unique peers in <code>invite</code>. Choose <code>venue</code> a, b, hall or auto. Default 25 seconds, allowed 10–600.</td>
 </tr>
 <tr>
 <td><code>water</code>, <code>snack</code> or <code>return</code></td>
@@ -416,7 +416,7 @@ unset PIPSHIFT_TOKEN
 <ol>
 <li>A fresh manual server starts empty. A registered worker gains exactly one seat and a child shares it.</li>
 <li>A replaced question rejects the older request ID. Inbox polling returns the pending message until it has a matching reply.</li>
-<li>Two simultaneous meetings produce a conflict. An interrupted meeting releases participants. A note remains after its author leaves.</li>
+<li>Competing reservations for the same space conflict. Different spaces can run concurrently. An interrupted meeting releases participants. A note remains after its author leaves.</li>
 <li>A malformed remote snapshot preserves the previous view. A valid update recovers it.</li>
 <li>After shutdown, a fresh server has no old roster. Start the exercise again with a fresh credential.</li>
 </ol>

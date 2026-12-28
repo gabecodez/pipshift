@@ -13,6 +13,8 @@ import {
   layout,
   visitPath,
   meetingPath,
+  conferencePath,
+  hallPath,
   kitchenPath,
   exitPath,
   conflicts,
@@ -30,6 +32,15 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   const blocks = [
     [-7.75, -5.85, -7.2, 45],
     [-7.65, -5.85, 12.45, -5.4],
+    [8, 7.6, 12.18, 8.87],
+    [9.1, 6.3, 11, 7.6],
+    [12.45, -5.85, 21.84, -5.4],
+    [12.45, 3.4, 21.85, 3.64],
+    ...[-2.84, 5.81].flatMap((z) => [
+      [12.35, z - 2.52, 12.55, z + 2.46],
+      [21.66, z - 2.38, 21.86, z + 6.08],
+      [15.03, z - 0.985, 19.27, z + 0.985],
+    ]),
     [7.9, -2.2, 12.1, -0.89],
     [8.84, 3, 11.2, 5.36],
     [8.08, 3.97, 9.04, 4.93],
@@ -68,6 +79,11 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   for (const h of homes) {
     for (const path of [
       exitPath(h),
+      ...["a", "b"].flatMap((key) =>
+        [0, 1, 2, 3].map((k) => conferencePath(h, key, k, 4)),
+      ),
+      hallPath(h, [0, 1], 0, 4),
+      hallPath(h, [0, 1], 1, 4),
       roundupPath(h),
       kitchenPath(h, true),
       kitchenPath(h, false),
@@ -191,4 +207,34 @@ test("mixed crews retain roster indices and allocate overflow by manager order",
   assert.deepEqual(crews.get(0), [minis[1], minis[3], minis[5]]);
   assert.deepEqual(slots.get(7), { index: 7, bay: 2, slot: 0 });
   assert.deepEqual(slots.get(6), { index: 6, bay: 3, slot: 0 });
+});
+
+test("two full conference rooms and a hall pair can arrive and return independently", () => {
+  const { people, requests, run } = simulation(homes);
+  homes.forEach((home, i) => {
+    requests[i] = {
+      key: "meet",
+      speed: 6.5,
+      path:
+        i < 8
+          ? conferencePath(home, i % 2 ? "a" : "b", Math.floor(i / 2), 4)
+          : hallPath(home, [8, 9], i, 4),
+    };
+  });
+  run(45);
+  people.forEach((a, i) =>
+    assert(a.position.equals(requests[i].path.at(-1)), String(i)),
+  );
+  requests.length = 0;
+  run(45);
+  people.forEach((a, i) => assert(a.position.equals(a.home), String(i)));
+});
+test("a hall meeting draws coworkers from distant rows into one circle", () => {
+  const { people, requests, run } = simulation(homes);
+  const group = [0, 3, 6, 9];
+  for (const i of group)
+    requests[i] = { key: "review", path: hallPath(homes[i], group, i, 4) };
+  run(45);
+  for (const i of group)
+    assert(people[i].position.equals(requests[i].path.at(-1)));
 });

@@ -46,7 +46,7 @@ Select a robot or use **Agents**. **Chat** shows the available conversation and 
 2. Open **Office → Local office**. A quiet room can be normal. Open a supported harness and start a short task to confirm detection.
 3. Choose **View → Always on top** to keep the room above an editor. **Office → Open in browser** shares the running bridge with a tab.
 
-> The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when no chat CLI is installed.
+Open **Settings** for release checks. Pipshift asks GitHub on startup and daily unless disabled. Choose **Update now** to open the download page, **Remind me later** for tomorrow or **Skip this version**. Save work, close the old app and extract the new package.
 
 ## Run from a terminal
 
@@ -139,7 +139,7 @@ A marked context compaction keeps the same seat and previous activity. A support
 
 ### Understand a meeting
 
-Two coworkers meet at a desk. Larger groups gather in the aisle. These animations visualize coordination reported by the tools. Real messages travel through the agent system or adapter. A mini can wander away and be rounded up without changing its task.
+Click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
 > Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
 

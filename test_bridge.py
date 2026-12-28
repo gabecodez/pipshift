@@ -50,6 +50,16 @@ class BridgeTest(unittest.TestCase):
         self.update(id="mini")
         self.assertNotIn("look", bridge.handle("GET", "/agents", {})[1]["agents"][0])
 
+    def test_named_meeting_venues(self):
+        self.assertEqual(200, self.update(meeting="work", venue="a")[0])
+        self.assertEqual(409, self.update(id="b", meeting="work", venue="b")[0])
+        self.assertEqual(409, self.update(id="b", meeting="other", venue="a")[0])
+        self.assertEqual(200, self.update(id="b", meeting="work", venue="a")[0])
+        rows = bridge.handle("GET", "/roster", {})[1]["agents"]
+        self.assertEqual(["a", "a"], [row["venue"] for row in rows])
+        with self.assertRaises(ValueError):
+            self.update(venue="b")
+
     def test_reply(self):
         rid = self.update(question="When?")[1]["requestId"]
         reply = dict(id="a", requestId=rid, answer="Today")

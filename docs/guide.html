@@ -46,12 +46,14 @@
       <label for="search">Find a section</label>
       <input id="search" type="search" placeholder="Search this page" hidden>
       <div class="topics"><a class="level-2" href="#explore-the-office">Explore the office</a>
+<a class="level-3" href="#lobby-and-meetings">Lobby and meetings</a>
 <a class="level-3" href="#bulletin-board-and-kitchen">Bulletin board and kitchen</a>
 <a class="level-3" href="#talk-to-a-robot">Talk to a robot</a>
 <a class="level-3" href="#pet-and-dress-your-team">Pet and dress your team</a>
 <a class="level-3" href="#let-agents-choose-their-style">Let agents choose their style</a>
 <a class="level-2" href="#start-your-office">Start your office</a>
 <a class="level-3" href="#desktop-app">Desktop app</a>
+<a class="level-3" href="#release-notifications">Release notifications</a>
 <a class="level-3" href="#mobile-preview">Mobile preview</a>
 <a class="level-3" href="#web-and-command-line">Web and command line</a>
 <a class="level-3" href="#launch-profiles">Launch profiles</a>
@@ -100,6 +102,9 @@
 <p>Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, waddle down the aisle or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. <strong>Settings → Reduce motion</strong> keeps the minis at their desks.</p>
 <p>When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open <strong>Inbox</strong> and choose <strong>Acknowledge</strong>. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.</p>
 <p>The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.</p>
+<h3 id="lobby-and-meetings">Lobby and meetings</h3>
+<p>Click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster, flags questions and completed tasks, and lists the meeting spaces. Open the Inbox from there to respond. An offline office shows the last known status.</p>
+<p>Select the cubicle hall or either conference room, choose available managers and press <strong>Start meeting</strong>. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Rooms A and B take up to four people each. Larger groups use the hall. These are visual meetings. Messages still travel through the harnesses.</p>
 <h3 id="bulletin-board-and-kitchen">Bulletin board and kitchen</h3>
 <p>Click the board beside the clock or the yellow note button beside the paint roller. A red dot signals new posts. The board shows the latest 30 notes, newest first, with author and local time. The six newest pins appear on the wall. Notes survive desk departures and browser reloads while the bridge runs. Restarting the bridge clears them. Demo notes reset on reload.</p>
 <p>In a locally created chat, select <strong>Pin reply to bulletin board</strong> before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.</p>
@@ -142,6 +147,9 @@
 <p>The desktop app starts a local bridge with discovery and chat creation enabled. Use it on a trusted single-user machine. It reuses an existing bridge with matching office files and respects that bridge’s launch settings. If a different app or an incompatible version owns port 8765, Pipshift reports the conflict. The window never shuts down a bridge it joined.</p>
 <p>Use <strong>Office → Demo office</strong> to explore with a simulated crew, <strong>Office → Local office</strong> to return, or <strong>Office → Open in browser</strong> to use the same live sessions in a browser. <strong>View → Always on top</strong> keeps the window visible over your editor. Browser and desktop preferences are stored separately. Speech support depends on the runtime. Use a compatible browser if desktop speech recognition is unavailable.</p>
 <p>Quitting the window that started the bridge ends its local server and clears in-memory chats and notes. Minimize that window to keep them running. For integrations that need a private bridge token, start the CLI bridge first and then open the app.</p>
+<h3 id="release-notifications">Release notifications</h3>
+<p>From 0.7.0 onward, the office checks GitHub for a newer stable release on startup and daily while open. In <strong>Settings</strong>, turn off automatic checks or use <strong>Check for updates</strong> at any time. The desktop Help menu also offers a manual check. The embedded homepage previews skip these requests.</p>
+<p><strong>Remind me later</strong> waits a day. <strong>Skip this version</strong> hides that release until a manual check or a newer version. <strong>Update now</strong> opens GitHub downloads, or the build workflow for mobile previews. Finish any active work and save notes before quitting. Check the archive checksum and extract the new package. If you run your own bridge, upgrade and restart it too. For GitHub Pages, reload the office after deployment. Pipshift never installs a package in the background.</p>
 <h3 id="mobile-preview">Mobile preview</h3>
 <p>Android and iOS apps are in development. <a href="https://github.com/gabecodez/pipshift/blob/main/mobile/README.md">Build a preview from source</a> to explore the office offline with a demo team. There are no store releases yet.</p>
 <p>To view live agents, tap <strong>Demo office</strong>, then enter the HTTPS URL of a trusted, compatible bridge and its token. The app can display sessions, answer help requests and message agents with inboxes enabled. It keeps the token in memory for that connection. Start real agents on your computer. The phone cannot scan your computer or run its command-line tools.</p>
@@ -617,7 +625,7 @@ python3 bridge.py environment lead
 python3 bridge.py note lead &quot;The mobile layout is ready for review.&quot;
 python3 bridge.py outfit lead --outfit Hoodie --color Mint --hat Headphones --accessory Glasses
 python3 bridge.py desk lead --color mint --item cat --mug lemon
-python3 bridge.py meet lead review tests --seconds 30
+python3 bridge.py meet lead review tests --venue b --seconds 30
 python3 bridge.py return lead
 python3 bridge.py snack lead
 python3 bridge.py water review
@@ -627,12 +635,12 @@ python3 bridge.py water review
 <ul>
 <li><strong>Personalization</strong> — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. Choose plant, flowers, lamp, aquarium, rocket, cat, planet, arcade or none for the shelf. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager&#39;s desk.</li>
 <li><strong>Clothing</strong> — <code>environment</code> lists supported options under <code>styleOptions.look</code>. Use <code>outfit</code>, <code>color</code>, <code>hat</code> and <code>accessory</code> to change only the desired parts. Set the outfit to Original, hat to None and accessory to None to return to the harness look. Agent preferences last until the agent leaves or the bridge stops.</li>
-<li><strong>Meetings</strong> — the first ID is the host, followed by one or more invitees. Two agents chat at a desk. Larger groups gather in the aisle. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.</li>
+<li><strong>Meetings</strong> — the first ID is the host, followed by one or more invitees. Use <code>--venue a</code>, <code>--venue b</code> or <code>--venue hall</code>. The default <code>auto</code> tries A, then B, then the hall. More than four go straight to the hall. Each space accepts one booking at a time. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.</li>
 <li><strong>Breaks</strong> — a snack or water request starts a temporary trip and clears automatically after 12 seconds. Use <code>return</code> to recall an agent sooner. These office actions do not change task progress or generate speech.</li>
 </ul>
-<p>The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent or its adapter must request actions. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use <code>GET /roster</code> to observe invitations and its own communication channel to coordinate work.</p>
+<p>The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent, its adapter or the user can request meetings. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use <code>GET /roster</code> to observe invitations and its own communication channel to coordinate work.</p>
 <h2 id="http-and-cloud-integration">HTTP and cloud integration</h2>
-<p>External API requests use <code>Authorization: Bearer &lt;bridge token&gt;</code>. Send JSON bodies and return JSON responses. Send <code>talkingTo</code> with a peer ID or <code>meeting</code> with a common group name on each participant. The CLI equivalents are <code>--talking-to</code> and <code>--meeting</code>. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include <code>harness</code> (avatar key), <code>parentId</code>, <code>output</code> and <code>summary</code>. The local UI uses same-origin browser metadata and a custom header for listing, messaging and replying.</p>
+<p>External API requests use <code>Authorization: Bearer &lt;bridge token&gt;</code>. Send JSON bodies and return JSON responses. Send <code>talkingTo</code> with a peer ID or <code>meeting</code> with a common group name on each participant. The CLI equivalents are <code>--talking-to</code> and <code>--meeting</code>. A direct conversation sends the speaker to the listener’s desk. Supply the same <code>venue</code> on all meeting snapshots to pick a space. Use <code>POST /actions</code> with <code>{&quot;action&quot;:&quot;meet&quot;,&quot;id&quot;:&quot;lead&quot;,&quot;invite&quot;:[&quot;review&quot;],&quot;venue&quot;:&quot;a&quot;}</code> for a timed reservation. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include <code>harness</code> (avatar key), <code>parentId</code>, <code>output</code> and <code>summary</code>. The local UI uses same-origin browser metadata and a custom header for listing, messaging, replying and meeting controls.</p>
 <table>
 <thead>
 <tr>

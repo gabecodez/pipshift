@@ -91,6 +91,8 @@ npm run check
 
 The print script checks the copy against its footer after fonts and images load. If a page overflows, shorten it or split the chapter. Check the cover and contents, test links, then unzip the kit and open `samples.html`. The ZIP manifest lives in `scripts/kit.py`. Commit regenerated editions in `docs/downloads/` with the sources. Pages builds the manuals again on every deployment. Updating a feature still requires a human edit to its chapter.
 
+Run `node scripts/office-smoke.mjs` after building to test the secretary, bookings and version notices with a synthetic roster and mocked GitHub releases. Keep room geometry in `src/annex.mjs`, routes in `src/navigation.mjs`, controls in `src/reception.mjs` and reservations in `office.py`. Test changes to `src/updates.mjs` with `node --test test_updates.mjs`.
+
 Run `node scripts/first-run.mjs` after building to exercise onboarding, the agent inspector and local-only terminal routing. It uses Playwright with mocked desks and never launches a real terminal.
 
 ### Launch integrations

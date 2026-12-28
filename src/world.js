@@ -1,3 +1,4 @@
+import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { beckon, toddle } from "./play-poses.mjs";
@@ -14,6 +15,8 @@ import {
   chairX,
   chairZ,
   kitchenPath,
+  conferencePath,
+  hallPath,
   visitPath,
   meetingPath,
   miniHome,
@@ -55,15 +58,17 @@ const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-10, 10, 8, -8, 0.1, 100);
 scene.add(new T.HemisphereLight(0xfff6ff, 0xffd8ee, 1.95));
 const sun = new T.DirectionalLight(0xfff0cf, 2);
-sun.position.set(4, 14, 6);
+sun.target.position.set(7, 0, 3);
+scene.add(sun.target);
+sun.position.set(13, 22, 12);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, {
-  left: -13,
-  right: 13,
-  top: 13,
-  bottom: -13,
+  left: -23,
+  right: 23,
+  top: 23,
+  bottom: -23,
   near: 0.5,
-  far: 42,
+  far: 55,
 });
 const shadowSize = preview ? 1024 : 2048;
 sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -437,10 +442,11 @@ target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
 const started = new Map();
+const animateAnnex = buildAnnex({ room, scene, finish, target, wall, started });
 export function playItem(name) {
   started.set(name, performance.now());
 }
-export const officeItems = fixtures.slice(1).map((o) => o.name);
+export const officeItems = [...new Set(fixtures.slice(1).map((o) => o.name))];
 const flyingNote = pins[0].clone();
 scene.add(flyingNote);
 flyingNote.visible = false;
@@ -1415,15 +1421,15 @@ export function resize(factor = 1, x = 0, y = 0) {
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
   const scale = preview
-    ? Math.max(28.5 / w, 18.5 / h)
+    ? Math.max(36.6 / w, 21.5 / h)
     : Math.max(
-        (28.5 + extraRows * pitch * 0.6) / w,
-        (18 + extraRows * pitch * 0.42) / (h - (w < 650 ? 144 : 128)),
+        (36.6 + extraRows * pitch * 0.6) / w,
+        (21.5 + extraRows * pitch * 0.42) / (h - (w < 650 ? 144 : 128)),
       ) / zoom;
   const mid = centerZ + (extraRows * pitch) / 2,
-    dist = 1 + extraRows * 0.4;
+    dist = 1.45 + extraRows * 0.4;
   camera.far = 100 * dist;
-  const centerX = 2.38;
+  const centerX = 7.1;
   camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
@@ -1549,12 +1555,16 @@ export function draw(all, t, dt, labels, reduce, demo) {
   });
   furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
   const groups = meetingGroups(agents);
+  animateAnnex(all, t, reduce);
   breaks(agents, groups, t);
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
-    const gathering = group.length > 2;
-    const visitor = walksToMeeting(agents, group, i);
+    const venue =
+      group.length > 1 && group.map((j) => agents[j].venue).find(Boolean);
+    const conference = group.length <= 4 && (venue === "a" || venue === "b");
+    const gathering = group.length > 2 || !!venue;
+    const visitor = gathering || walksToMeeting(agents, group, i);
     const resting = outing?.i === i;
     const home = pets[i].home;
     const roundup = plans.get(agents[i].id)?.request;
@@ -1563,17 +1573,22 @@ export function draw(all, t, dt, labels, reduce, demo) {
       : resting
         ? "break"
         : visitor
-          ? JSON.stringify(group.map((j) => [j, agents[j].id]))
+          ? (venue || "") + JSON.stringify(group.map((j) => [j, agents[j].id]))
           : "";
     let request = null;
     if (key && !arriving.has(i)) {
       request = roundup ?? {
         key,
+        speed: conference ? 6.5 : undefined,
         path: resting
           ? outing.path
-          : gathering
-            ? meetingPath(home, 1 + extraRows)
-            : visitPath(home, pets[other].home),
+          : conference
+            ? conferencePath(home, venue, group.indexOf(i), group.length)
+            : venue
+              ? hallPath(home, group, i, 1 + extraRows)
+              : gathering
+                ? meetingPath(home, 1 + extraRows)
+                : visitPath(home, pets[other].home),
       };
     }
     movement.update(actor, home, request, dt, reduce);
@@ -1782,7 +1797,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
     .filter(({ b }) => !b.hidden);
   for (const { b } of balloons) b.style.translate = "";
   const boxes = balloons
-    .map(({ b, i }) => ({ b, i, r: b.getBoundingClientRect(), color: getComputedStyle(b).backgroundColor }))
+    .map(({ b, i }) => ({
+      b,
+      i,
+      r: b.getBoundingClientRect(),
+      color: getComputedStyle(b).backgroundColor,
+    }))
     .filter((o) => o.r.width)
     .sort((a, b) => b.r.bottom - a.r.bottom);
   const placed = [];
@@ -1809,8 +1829,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
       bottom: r.bottom - lift,
     };
     placed.push(box);
-    tails.add(box, { x: (head.x + 1) * w / 2, y: (1 - head.y) * h / 2 },
-      b.dataset.type === "thinking", w <= 740 || h <= 575, color);
+    tails.add(
+      box,
+      { x: ((head.x + 1) * w) / 2, y: ((1 - head.y) * h) / 2 },
+      b.dataset.type === "thinking",
+      w <= 740 || h <= 575,
+      color,
+    );
   }
   tails.finish();
   showOutfit();

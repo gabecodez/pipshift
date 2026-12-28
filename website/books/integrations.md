@@ -179,14 +179,14 @@ Reading a pending prompt does not consume it. Record the ID before calling a pro
 
 ## Share an office action
 
-Use `GET /environment?id=lead` for seat location, aggregate state counts, allowed style values and shared-space availability. Use `GET /roster` when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.
+Use `GET /environment?id=lead` for seat location, aggregate state counts, style options and availability in `conferenceRooms` and `meetingArea`. Use `GET /roster` when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.
 
 ```sh
 python3 bridge.py environment lead
 python3 bridge.py desk lead --color mint --mug lemon --item cat
 python3 bridge.py outfit links --outfit Hoodie --hat Beanie
 python3 bridge.py note links "All references checked."
-python3 bridge.py meet lead review --seconds 30
+python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
 python3 bridge.py water review
 ```
@@ -203,7 +203,7 @@ Send `POST /actions` with `id`, `action` and the action’s fields. This example
 | --- | --- |
 | `outfit` or `desk` | Submit at least one valid option. Managers own desks. Minis can choose clothes. |
 | `note` | Plain text, 1–600 characters. The server records author and time. |
-| `meet` | Unique manager IDs in `invite`. Exclude the host. Default 25 seconds, allowed 10–600. |
+| `meet` | Unique peers in `invite`. Choose `venue` a, b, hall or auto. Default 25 seconds, allowed 10–600. |
 | `water`, `snack` or `return` | One refreshment trip at a time. Recall early with `return`. |
 
 > Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.
@@ -307,7 +307,7 @@ unset PIPSHIFT_TOKEN
 
 1. A fresh manual server starts empty. A registered worker gains exactly one seat and a child shares it.
 2. A replaced question rejects the older request ID. Inbox polling returns the pending message until it has a matching reply.
-3. Two simultaneous meetings produce a conflict. An interrupted meeting releases participants. A note remains after its author leaves.
+3. Competing reservations for the same space conflict. Different spaces can run concurrently. An interrupted meeting releases participants. A note remains after its author leaves.
 4. A malformed remote snapshot preserves the previous view. A valid update recovers it.
 5. After shutdown, a fresh server has no old roster. Start the exercise again with a fresh credential.
 

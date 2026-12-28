@@ -85,3 +85,38 @@ class OfficeTest(unittest.TestCase):
             self.assertEqual(200,self.act("meet",invite=["b","c"],seconds=15))
         with patch("office.time.monotonic",return_value=116):
             self.assertEqual(self.view(),self.team)
+
+    def test_concurrent_venues_and_environment(self):
+        from office import environment
+        self.team.extend(dict(id=k, state="active") for k in "efgh")
+        self.assertEqual(200, self.act("meet", invite=["b"]))
+        self.assertEqual("a", self.view()[0]["venue"])
+        self.assertEqual(409, self.act("meet", "c", invite=["d"], venue="a"))
+        self.assertEqual(200, self.act("meet", "c", invite=["d"]))
+        self.assertEqual("b", self.view()[2]["venue"])
+        self.assertEqual(200, self.act("meet", "e", invite=["f"], venue="hall"))
+        self.assertEqual(409, self.act("meet", "g", invite=["h"]))
+        snapshot = environment(self.view())
+        self.assertTrue(snapshot["meetingArea"]["busy"])
+        self.assertEqual(snapshot["conferenceRooms"]["a"], {"capacity": 4, "busy": True})
+        self.assertEqual(409, self.act("return", meeting="stale"))
+        self.office.leave("a")
+        rooms = environment(self.view())["conferenceRooms"]
+        self.assertFalse(rooms["a"]["busy"])
+        self.assertTrue(rooms["b"]["busy"])
+
+    def test_filtered_roster_does_not_evict_local_participants(self):
+        self.assertEqual(200, self.act("meet", invite=["b"], venue="a"))
+        visible = self.office.view(self.team[1:], hidden={"a"})
+        self.assertEqual("a", visible[0]["venue"])
+        self.assertEqual(3, len(visible))
+        self.assertIn("meeting", self.view()[0])
+        self.assertNotIn("meeting", self.office.view(self.team[1:])[0])
+
+    def test_oversized_meetings_use_hall(self):
+        self.team.append(dict(id="e", state="working"))
+        with self.assertRaises(ValueError):
+            self.act("meet", invite=["b"], venue="roof")
+        self.assertEqual(409, self.act("meet", invite=list("bcde"), venue="b"))
+        self.assertEqual(200, self.act("meet", invite=list("bcde")))
+        self.assertTrue(all(a["venue"] == "hall" for a in self.view()))

@@ -1,5 +1,7 @@
 """These tests need only the standard library, even in a web-only checkout."""
+import json
 import socket
+from http.client import HTTPConnection
 import unittest
 from unittest.mock import patch
 
@@ -45,6 +47,35 @@ class DesktopTest(unittest.TestCase):
             self.assertFalse(office.server.scan)
             self.assertIsNone(office.server.studio)
             self.assertTrue(office_running())
+
+    def test_loopback_meeting_controls_do_not_grant_unrelated_actions(self):
+        manager = dict(name="Worker", state="working", task="Review", progress=25)
+        self.patched(patch.object(bridge, "agents", {}))
+        self.patched(patch.object(bridge, "office", bridge.Office()))
+        self.patched(patch.object(bridge, "discover", return_value=[dict(manager, id="reader", harness="Orca")]))
+        headers = {"Sec-Fetch-Site": "same-origin", "X-Pipshift": "local",
+                   "Content-Type": "application/json", "Origin": bridge.LOCAL}
+
+        def post(data, meta):
+            conn = HTTPConnection(bridge.HOST, bridge.PORT, timeout=5)
+            try:
+                conn.request("POST", "/actions", json.dumps(data), meta)
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+
+        with LocalOffice() as owner:
+            owner.server.studio.sessions["author"] = {
+                "agent": dict(manager, id="author", harness="Pi", state="active")}
+            invite = dict(action="meet", id="author", invite=["reader"], venue="b")
+            self.assertEqual(post(invite, {})[0], 401)
+            self.assertEqual(post(dict(action="note", id="reader", text="test"), headers)[0], 403)
+            status, result = post(invite, headers)
+            self.assertEqual(status, 200)
+            self.assertEqual(result["venue"], "b")
+            self.assertEqual(post(dict(action="return", id="author", meeting=result["id"]), headers)[0], 200)
+            self.assertEqual(bridge.office.activities, {})
 
     def test_port_conflict_is_reported_without_loading_unrelated_content(self):
         with socket.socket() as sock:

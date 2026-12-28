@@ -4,6 +4,7 @@ import json
 import os
 import secrets
 import socket
+import time
 from collections import Counter, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from continuity import Continuity
 from discovery import discover
-from office import BOARD_SIZE, DESK, LOOK, Office, environment
+from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, VENUES, Office, environment
 from runner import Studio
 from terminal_preview import preview
 
@@ -27,7 +28,7 @@ TYPES = {"office.html": "text/html", "club.js": "text/javascript", "style.css": 
          "thought.svg": "image/svg+xml", "thought-tail.svg": "image/svg+xml",
          "logo.svg": "image/svg+xml", "pixelify-sans.woff2": "font/woff2", "nunito.woff2": "font/woff2"}
 STATES = ("active", "working", "thinking", "idle", "done")
-ROSTER_FIELDS = ("id", "name", "parentId", "state", "meeting", "host", "outing", "desk", "look")
+ROSTER_FIELDS = ("id", "name", "parentId", "state", "meeting", "venue", "host", "outing", "desk", "look")
 INBOX_ROUTES = {("POST", "/message"), ("GET", "/messages"), ("POST", "/respond")}
 
 # Only adapter registrations live here. Discovery and Studio produce a separate
@@ -83,6 +84,21 @@ def update_agent(data):
     for key in ("harness", "meeting", "talkingTo"):
         if data.get(key):
             item[key] = field(data, key)
+    if data.get("venue") is not None:
+        if not item.get("meeting") or data["venue"] not in VENUES:
+            raise ValueError("venue")
+        venue = data["venue"]
+        peers = [a for a in agents.values() if a["id"] != uid and a.get("meeting")]
+        same = [a for a in peers if a["meeting"] == item["meeting"]]
+        if any(a.get("venue", "hall") != venue for a in same):
+            return 409, {"error": "Choose the same venue for the whole meeting."}
+        if venue != "hall" and len(same) >= ROOM_CAPACITY:
+            return 409, {"error": "Conference room full."}
+        if (any(a.get("venue") == venue and a["meeting"] != item["meeting"] for a in peers)
+                or any(v.get("venue") == venue and v["end"] > time.monotonic()
+                       for v in office.activities.values())):
+            return 409, {"error": "Meeting space occupied."}
+        item["venue"] = venue
     old = agents.get(uid, {})
     if data.get("question"):
         question = field(data, "question", 1000)
@@ -129,21 +145,21 @@ def reply_to_question(data):
     return 200, {"ok": True}
 
 
-def handle(method, path, data, rows=None):
+def handle(method, path, data, rows=None, hidden=()):
     """Route parsed requests under the bridge lock. Rows may include discovered agents."""
     if rows is None:
         rows = list(agents.values())
     if method == "GET" and path == "/environment":
         return 200, environment(office.view(rows), data.get("id"))
     if method == "GET" and path in ("/agents", "/roster"):
-        team = office.view(rows)
+        team = office.view(rows, hidden)
         if path == "/roster":
             # Roster clients never receive prompts, answers, or terminal excerpts.
             team = [{k: a[k] for k in ROSTER_FIELDS if k in a} for a in team]
             return 200, {"agents": team}
         return 200, {"agents": team, "notes": office.notes.copy()}
     if method == "POST" and path == "/actions":
-        return office.act(data, rows)
+        return office.act(data, rows, hidden)
     if (method, path) in INBOX_ROUTES:
         return inbox(path, data)
     if method == "GET" and path == "/answer":
@@ -234,6 +250,11 @@ class Handler(BaseHTTPRequestHandler):
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)
         local_ui = same_site and (self.command, parts.path) in {("GET", "/agents"), ("POST", "/reply"), ("POST", "/message")}
+        booking = (same_site and self.command == "POST" and parts.path == "/actions"
+                   and self.headers.get("Origin") == LOCAL
+                   and self.headers.get_content_type() == "application/json")
+        if booking:
+            local_ui = True
         if action:
             if not (studio and same_site and self.command == "POST"
                     and self.headers.get("Origin") == LOCAL
@@ -252,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
+            if booking and data.get("action") not in ("meet", "return"):
+                return self.reply(403, {})
             if parts.path in ("/providers", "/handoff"):
                 status, result = studio.external(parts.path[1:], data)
                 return self.reply(status, result)
@@ -272,10 +295,11 @@ class Handler(BaseHTTPRequestHandler):
                         rows = office.view(seat_local(studio.merge(rows, True), self.server.order))
                     status, result = studio.action(parts.path[1:], data, rows)
                 else:
-                    if studio and parts.path in ("/agents", "/roster", "/environment"):
+                    if studio and (booking or parts.path in ("/agents", "/roster", "/environment")):
                         rows = studio.merge(rows, local_ui or parts.path == "/environment")
-                    seats = seat_local(rows, self.server.order) if scan or (studio and self.command == "GET") else None
-                    status, result = handle(self.command, parts.path, data, seats)
+                    seats = seat_local(rows, self.server.order) if scan or (studio and (booking or self.command == "GET")) else None
+                    hidden = studio.sessions if studio and not local_ui else ()
+                    status, result = handle(self.command, parts.path, data, seats, hidden)
                     # Notes from managed chats have the same local-only scope as their replies.
                     if studio and local_ui and parts.path == "/agents":
                         result["notes"] = sorted(studio.notes + result["notes"],
@@ -327,6 +351,7 @@ def main():
     update.add_argument("--progress", type=int, default=0)
     update.add_argument("--question")
     update.add_argument("--meeting")
+    update.add_argument("--venue", choices=VENUES)
     update.add_argument("--harness")
     update.add_argument("--parent", dest="parentId")
     update.add_argument("--output")
@@ -357,6 +382,7 @@ def main():
                                  default=argparse.SUPPRESS)
     meet = commands.add_parser("meet")
     meet.add_argument("id")
+    meet.add_argument("--venue", choices=("auto", *VENUES), default="auto")
     meet.add_argument("invite", nargs="+")
     meet.add_argument("--seconds", type=int, default=25)
     answer = commands.add_parser("answer")

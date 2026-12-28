@@ -1,0 +1,234 @@
+import { completions } from "./lifecycle.mjs";
+import { api } from "./bridge.mjs";
+export const venues = {
+  hall: "Cubicle hall",
+  a: "Conference A",
+  b: "Conference B",
+};
+
+export function freeAgents(agents) {
+  const invited = new Set(agents.map((a) => a.talkingTo));
+  return agents.filter(
+    (a) =>
+      a.parentId == null &&
+      !a.meeting &&
+      !a.outing &&
+      !a.question &&
+      a.talkingTo == null &&
+      !invited.has(a.id) &&
+      ["working", "thinking", "active"].includes(a.state),
+  );
+}
+function occupants(agents, venue) {
+  return agents.filter((a) => a.meeting && (a.venue || "hall") === venue);
+}
+export function briefing(agents) {
+  const count = (fn) => agents.filter(fn).length;
+  const minis = count((a) => a.parentId != null);
+  const help = count((a) => a.question);
+  const finished = count((a) => completions.pending(a));
+  const attention = [];
+  if (help) attention.push(help + " waiting for help");
+  if (finished) attention.push(finished + " ready for review");
+  return [
+    attention.join(" · ") || "Your inbox is clear.",
+    agents.length -
+      minis +
+      " " +
+      (agents.length - minis === 1 ? "manager" : "managers") +
+      " · " +
+      minis +
+      " " +
+      (minis === 1 ? "subagent" : "subagents"),
+    ["working", "thinking", "active", "idle", "done"]
+      .filter((state) => agents.some((a) => a.state === state))
+      .map((state) => count((a) => a.state === state) + " " + state)
+      .join(" · "),
+  ].join("\n");
+}
+
+// The secretary summarizes existing data locally. No chat model or extra
+// bridge credentials are needed. Only explicit bookings write to the office.
+export function reception({
+  panel,
+  append,
+  action,
+  section,
+  watch,
+  roster,
+  connection,
+  poll,
+  close,
+  list,
+  bulletin,
+  clock,
+  resume,
+}) {
+  function lobby() {
+    panel("Lobby · Secretary");
+    const info = append("p", "");
+    info.className = "briefing";
+    info.setAttribute("aria-live", "polite");
+    const links = append("div", "");
+    links.className = "item-actions";
+    action(links, "Inbox", () => list(true));
+    action(links, "Agents", () => list(false));
+    action(links, "Bulletin board", bulletin);
+    append("h3", "Meeting spaces");
+    const rooms = Object.entries(venues).map(([key, label]) => {
+      const button = action(section, label, () => book(key), "row");
+      const status = append("small", "", button);
+      return { key, status };
+    });
+    watch(() => {
+      const agents = roster(),
+        link = connection();
+      const text =
+        (link?.status === "Offline"
+          ? "Offline · Last known status\n"
+          : !link
+            ? "Demo office\n"
+            : "") + briefing(agents);
+      if (info.textContent !== text) info.textContent = text;
+      for (const { key, status } of rooms) {
+        const people = occupants(agents, key);
+        status.textContent = people.length
+          ? people.map((a) => a.name).join(", ")
+          : key === "hall"
+            ? "Free · By the cubicles"
+            : "Free · Up to 4";
+      }
+    });
+  }
+  function book(key) {
+    panel(venues[key]);
+    action(section, "‹ Secretary", lobby);
+    const body = append("div", "");
+    let previous,
+      submitting = false;
+    watch(() => {
+      const team = roster(),
+        present = occupants(team, key),
+        free = freeAgents(team);
+      const signature = JSON.stringify([
+        present.map((a) => [a.id, a.meeting]),
+        free.map((a) => [a.id, a.name]),
+      ]);
+      if (previous === signature || submitting) return;
+      previous = signature;
+      const chosen = new Set(
+        Array.from(body.querySelectorAll("input:checked"), (e) => e.value),
+      );
+      body.replaceChildren();
+      const link = connection();
+      const error = append("p", "", body);
+      error.setAttribute("role", "alert");
+      async function send(data) {
+        submitting = true;
+        try {
+          if (link) {
+            await api(link, "actions", data);
+            if (connection() === link) await poll(link);
+          } else {
+            if (data.action === "meet") {
+              const meeting = "booking-" + clock();
+              for (const a of [data.id, ...data.invite].map((id) =>
+                team.find((a) => a.id === id),
+              ))
+                Object.assign(a, {
+                  meeting,
+                  venue: key,
+                  host: data.id,
+                  bookedUntil: clock() + data.seconds,
+                });
+              resume();
+            } else for (const a of present) clearBooking(a);
+          }
+          if (body.isConnected) close();
+        } catch (err) {
+          error.textContent = err.message;
+          submitting = false;
+        }
+      }
+      if (present.length) {
+        append(
+          "p",
+          "Meeting in progress · " + present.map((a) => a.name).join(", "),
+          body,
+        );
+        const host = present.find((a) => a.host === a.id);
+        if (host && (link || host.bookedUntil))
+          action(body, "End meeting", () => {
+            if (!submitting)
+              send({ action: "return", id: host.id, meeting: host.meeting });
+          });
+        return;
+      }
+      append(
+        "p",
+        "Invite " +
+          (key === "hall" ? "two or more" : "two to four") +
+          " available agents for a 45-second meeting. This moves their avatars without sending prompts.",
+        body,
+      );
+      if (free.length < 2) {
+        append("p", "Waiting for at least two available agents.", body);
+        return;
+      }
+      const selections = free.map((a, i) => {
+        const label = append("label", "", body);
+        label.className = "invite";
+        const input = append("input", "", label);
+        input.type = "checkbox";
+        input.value = String(a.id);
+        input.checked = chosen.size ? chosen.has(input.value) : i < 2;
+        label.append(a.name);
+        return input;
+      });
+      action(
+        body,
+        "Start meeting",
+        () => {
+          if (submitting) return;
+          const ids = free
+            .filter((a, i) => selections[i].checked)
+            .map((a) => a.id);
+          if (ids.length < 2 || (key !== "hall" && ids.length > 4)) {
+            error.textContent =
+              key === "hall"
+                ? "Choose at least two agents."
+                : "Choose two to four agents.";
+            return;
+          }
+          send({
+            action: "meet",
+            id: ids[0],
+            invite: ids.slice(1),
+            venue: key,
+            seconds: 45,
+          });
+        },
+        "primary",
+      );
+    });
+  }
+  return { lobby, book };
+}
+function clearBooking(a) {
+  delete a.meeting;
+  delete a.host;
+  delete a.venue;
+  delete a.bookedUntil;
+}
+export function expireBookings(agents, t) {
+  for (const a of agents) {
+    if (
+      a.bookedUntil &&
+      (a.bookedUntil <= t ||
+        a.question ||
+        a.state === "done" ||
+        !agents.some((b) => b !== a && b.meeting === a.meeting))
+    )
+      clearBooking(a);
+  }
+}

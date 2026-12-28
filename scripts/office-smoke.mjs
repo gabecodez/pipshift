@@ -1,0 +1,127 @@
+// Exercise the real WebGL office against a synthetic release and roster.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+const browser = await chromium.launch({
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1260, height: 820 },
+  });
+  page.setDefaultTimeout(15000);
+  const errors = [];
+  page.on("pageerror", (e) => {
+    errors.push(e);
+    console.log(e.message);
+  });
+  let latest = "v0.0.1",
+    requests = 0;
+  const team = ["Orca", "OpenCode", "Pi", "Claude Code"].map((name, i) => ({
+    id: "desk-" + i,
+    name,
+    task: "Review",
+    state: "working",
+    progress: 20,
+  }));
+  const base = "http://127.0.0.1:8765/";
+  await page.route("**/*", async (route) => {
+    const req = route.request(),
+      url = new URL(req.url());
+    if (url.hostname === "api.github.com") {
+      ++requests;
+      assert(!req.headers().authorization && !req.headers().referer);
+      return route.fulfill({
+        json: { tag_name: latest, html_url: "https://example.invalid/" },
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    }
+    if (url.origin + "/" !== base) return route.abort();
+    if (url.pathname === "/agents")
+      return route.fulfill({ json: { agents: team, notes: [] } });
+    if (url.pathname === "/actions") {
+      const data = req.postDataJSON();
+      assert.equal(data.venue, "a");
+      for (const a of team)
+        Object.assign(a, {
+          venue: data.venue,
+          meeting: "review",
+          host: data.id,
+        });
+      return route.fulfill({ json: { action: "meet" } });
+    }
+    const path = resolve("docs", url.pathname.slice(1) || "office.html");
+    if (!path.startsWith(resolve("docs") + "/")) return route.abort();
+    return route.fulfill({ path });
+  });
+  await page.addInitScript(() =>
+    localStorage.setItem("pipshift.onboarding.v1", "done"),
+  );
+  const shot = async (n) => {
+    if (process.env.PREVIEW_DIR)
+      await page.screenshot({
+        path: resolve(process.env.PREVIEW_DIR, n + ".png"),
+      });
+  };
+  const click = (name) =>
+    page.locator("dialog").getByRole("button", { name }).click();
+  await page.goto(base + "?demo");
+  await page.waitForTimeout(900);
+  await shot("office07");
+  await page.click("#reception");
+  await page.getByText(/1 waiting for help/).waitFor();
+  await shot("lobby07");
+  await page.click("#close");
+  latest = "v9.0.0";
+  await page.click("#settings");
+  await click("Check for updates");
+  await click("Remind me later");
+  await page.reload();
+  await page.waitForTimeout(700);
+  assert(await page.isHidden("#releaseNotice"));
+  latest = "v9.0.1";
+  await page.reload();
+  await page.waitForSelector("#releaseNotice a");
+  assert.equal(
+    await page.getAttribute("#releaseNotice a", "href"),
+    "https://github.com/gabecodez/pipshift/releases/latest",
+  );
+  await shot("updates07");
+  await page.getByText("Skip this version").click();
+  await page.reload();
+  await page.waitForTimeout(700);
+  assert(await page.isHidden("#releaseNotice"));
+  await page.click("#settings");
+  await page.getByLabel("Check for updates automatically").uncheck();
+  const before = requests;
+  await page.goto(base);
+  await page.getByText("Local office").waitFor();
+  assert.equal(requests, before);
+  await page.click("#reception");
+  await page.getByText(/4 working/).waitFor();
+  await click(/Conference A/);
+  await page.getByLabel("Pi", { exact: true }).check();
+  await page.getByLabel("Claude Code", { exact: true }).check();
+  await click("Start meeting");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  await page.click("#settings");
+  await page.getByLabel("Reduce motion").check();
+  await page.click("#close");
+  await page.waitForTimeout(750);
+  await shot("meeting07");
+  await page.click("#reception");
+  await click(/Conference A/);
+  await page.getByText(/Meeting in progress/).waitFor();
+  await page.setViewportSize({ width: 375, height: 720 });
+  assert(
+    await page
+      .locator("dialog")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Office booking, secretary, release prompts, settings and mobile layout passed.",
+  );
+} finally {
+  await browser.close();
+}

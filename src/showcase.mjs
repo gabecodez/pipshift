@@ -8,6 +8,7 @@ export function showcase(agents, seconds) {
     worker.output = worker.summary = worker.question = "";
     delete worker.talkingTo;
     delete worker.meeting;
+    delete worker.venue;
     delete worker.outing;
   }
   if (t < 4) {
@@ -32,18 +33,17 @@ export function showcase(agents, seconds) {
     claude.state = "done";
     claude.output = "Tests passed!";
   }
-  if (t >= 18 && t < 27) {
-    for (const a of [orca, pi, claude]) a.meeting = "review";
-    if (t >= 21 && t < 24) pi.output = "All set?";
-    if (t >= 24) claude.output = "Let's ship!";
+  if (t >= 18 && t < 32) {
+    for (const a of [orca, pi, claude]) {
+      a.meeting = "review";
+      a.venue = ["a", "b", "hall"][Math.floor(seconds / 40) % 3];
+    }
+    if (t >= 27 && t < 30) pi.output = "All set?";
+    if (t >= 30) claude.output = "Let's ship!";
   }
   if (t >= 24 && t < 35)
     open.outing = { kind: "water", id: "water-" + Math.floor(seconds / 40) };
-  if (t >= 30 && t < 33) orca.output = "It's live!";
-  if (t >= 32 && t < 38) {
-    orca.talkingTo = pi.id;
-    if (t >= 35) orca.output = "Nice work!";
-  }
+  if (t >= 37 && t < 40) orca.output = "It's live!";
 }
 
 // The homepage renders these looks from Pi's wardrobe. They are only

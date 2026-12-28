@@ -13,7 +13,7 @@ GUIDE = "https://github.com/gabecodez/pipshift"
 
 def external(url):
     # Only the project's fixed help links may leave the sandboxed web view.
-    if url.toString().split("#", 1)[0] == GUIDE:
+    if url.toString().split("#", 1)[0] in (GUIDE, GUIDE + "/releases/latest"):
         QDesktopServices.openUrl(url)
 
 
@@ -59,6 +59,8 @@ class Window(QMainWindow):
         pin.toggled.connect(self.pin)
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction("Setup guide", lambda: external(QUrl(GUIDE + "#start-your-office")))
+        help_menu.addAction("Check for updates", lambda: self.page.runJavaScript(
+            "window.dispatchEvent(new Event('pipshift-check-updates'))"))
         help_menu.addAction("About Pipshift", self.about)
         help_menu.addAction("About Qt", QApplication.aboutQt)
 

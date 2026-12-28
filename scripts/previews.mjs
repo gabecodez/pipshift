@@ -60,6 +60,14 @@ try {
   }
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.waitForFunction(() => !document.querySelector("iframe"));
+  if (process.argv.includes("--write")) {
+    await page.setViewportSize({ width: 1220, height: 880 });
+    await page.setContent('<style>body{margin:0}iframe{border:0;display:block}</style><iframe width="1220" height="880" src="office.html?preview"></iframe>');
+    const hero = page.frameLocator("iframe");
+    await hero.locator(".preview .bubble.help").waitFor();
+    await page.waitForTimeout(900);
+    await page.screenshot({path:"docs/office.png"});
+  }
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

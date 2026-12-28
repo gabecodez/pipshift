@@ -1432,3 +1432,56 @@ dialog.inspector, dialog.setup-tour { width: min(480px, 94vw); }
 .composer [hidden] { display: none; }
 .composer > *, .composer select { min-width: 0; max-width: 100%; }
 .composer details { font-size: 15px; }
+
+/* Reception, bookings and version notices use the office's pixel palette. */
+.briefing {
+  white-space: pre-line;
+  line-height: 1.65;
+  padding: 12px;
+  background: #d8f8e8;
+  border: var(--edge);
+}
+label.invite {
+  display: flex;
+  align-items: center;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+.releaseSettings {
+  border-block: 2px dashed #decac7;
+  padding: 14px 0;
+  margin: 18px 0;
+}
+.releaseSettings small {
+  display: block;
+  margin: 5px 0 12px;
+}
+#releaseNotice {
+  position: fixed;
+  z-index: 85;
+  top: max(85px,env(safe-area-inset-top));
+  right: 18px;
+  width: min(385px, 100vw - 36px);
+  max-height: calc(100dvh - 105px);
+  overflow-y: auto;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 5px var(--ink), inset 0 6px #9ce0cc;
+  padding: 20px 15px;
+}
+#releaseNotice b, #releaseActions b {
+  display: block;
+  margin-top: 10px;
+  font: 22px Pixel, sans-serif;
+}
+#releaseNotice .item-actions, #releaseActions .item-actions {
+  align-items: center;
+}
+#releaseNotice a, #releaseActions a {
+  padding: 9px;
+  background: #9ce0cc;
+  border: var(--edge);
+  color: var(--ink);
+  font: 18px Pixel, sans-serif;
+}
+body:has(dialog[open]) #releaseNotice { display: none; }

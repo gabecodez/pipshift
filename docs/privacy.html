@@ -46,6 +46,7 @@
       <label for="search">Find a section</label>
       <input id="search" type="search" placeholder="Search this page" hidden>
       <div class="topics"><a class="level-2" href="#visiting-the-site">Visiting the site</a>
+<a class="level-2" href="#release-checks">Release checks</a>
 <a class="level-2" href="#connecting-an-office">Connecting an office</a>
 <a class="level-2" href="#chats-and-voice">Chats and voice</a>
 <a class="level-2" href="#storage-and-removal">Storage and removal</a>
@@ -59,6 +60,8 @@
 <h2 id="visiting-the-site">Visiting the site</h2>
 <p><a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a> hosts this website and logs visitor IP addresses for security. The GitHub button requests the repository&#39;s star count from GitHub&#39;s API. That request sends no agent data or sign-in cookies. See the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub privacy statement</a>.</p>
 <p>The homepage checks platform and processor information in your browser to suggest a download. Pipshift uses this information locally. The site includes no advertising or third-party analytics scripts.</p>
+<h2 id="release-checks">Release checks</h2>
+<p>By default, the office requests the latest public release from GitHub at startup and daily. GitHub receives the usual network information, including your IP address. The check sends no bridge credentials, cookies, prompts or agent data. Embedded previews skip checks. Turn automatic checks off in <strong>Settings</strong>. You can still check manually. Following a download link opens GitHub.</p>
 <h2 id="connecting-an-office">Connecting an office</h2>
 <p>The local bridge can read supported session records and, on Linux, check running processes for agents. An office can show names, status, tasks, visible assistant text and selected command previews. These can contain sensitive project details. Use a trusted computer. To turn off automatic discovery, start the bridge with <code>python3 bridge.py serve --manual</code>.</p>
 <p>Connecting a browser or mobile app to a bridge gives that client access to office data. A remote adapter receives your connection token and any messages and answers you send through it. Only connect to services you trust. Keep your token private. For sensitive work use the local office from a checkout you have reviewed.</p>
@@ -68,7 +71,7 @@
 <p>Dictation and voice mode require microphone access. <a href="https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition">Some browsers send audio to an online recognition service</a>. Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use <strong>End voice</strong> to stop or revoke microphone permission in your browser or device settings.</p>
 <p>The agent console keeps its command list in the open panel. The <code>ask</code> command sends a chat message. On a locally created desk, <strong>Open system terminal</strong> launches a separate terminal with your normal user permissions. That shell can keep its own history.</p>
 <h2 id="storage-and-removal">Storage and removal</h2>
-<p>Setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site&#39;s data or the app&#39;s local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.</p>
+<p>Update preferences, reminders, skipped versions, setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site&#39;s data or the app&#39;s local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.</p>
 <p>The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.</p>
 <h2 id="questions">Questions</h2>
 <p>Use the <a href="https://gabecodez.dev/">maintainer&#39;s contact links</a> for privacy questions. Keep tokens, private transcripts and identifying details out of public GitHub issues.</p>

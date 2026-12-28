@@ -2,7 +2,7 @@
 
 [Project site](https://gabecodez.github.io/pipshift/) · [Documentation](https://gabecodez.github.io/pipshift/guide.html) · [Open the web demo](https://gabecodez.github.io/pipshift/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
-**An open-source visual workspace for AI agents.** Start an OpenCode, Pi or Claude Code conversation, send a prompt and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
+**An open-source visual workspace for AI agents.** Choose an installed harness, start a conversation and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
 [Start your office](#start-your-office) · [Supported sessions](#what-gets-detected) · [Connect an adapter](#explicit-integrations) · [HTTP API](#http-and-cloud-integration) · [Development](#development)
 
@@ -96,14 +96,85 @@ python3 bridge.py serve --launch
 
 The homepage terminal shortcut combines the clone and startup steps. On Windows, use Command Prompt and replace `python3` with `py -3`. The clone creates a local folder. Run the server again from that folder when you restart your computer.
 
-Choose **+ Create** in the [local office](http://127.0.0.1:8765/), pick **OpenCode**, **Pi** or **Claude Code** and select **Start harness**. The agent walks to a cubicle. Enter your own first prompt or leave it blank to request a short greeting. Both options invoke your configured provider. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.
+Choose **+ Create** in the [local office](http://127.0.0.1:8765/). Each visit checks for installed tools. Pick a harness under **Chat in Pipshift**, enter a prompt and select **Start harness**. A blank prompt requests a short greeting. Sign in to the CLI first. Provider fees may apply. The public demo simulates the whole catalog.
 
-- **Prerequisites** — install and sign in to your preferred CLI first. The bridge finds `pi`, `opencode` and `claude` on its PATH at startup. Use a compatible Node runtime for Pi. Launch was tested on Linux with Pi supporting `--session-id` and OpenCode supporting `run --standalone --session`.
-- **Scope** — creation starts a chat in a new temporary directory using the CLI's configured provider. Provider charges may apply. The bridge sends prompts via standard input, asks OpenCode to deny tools and disables Pi tools and extensions. Claude Code uses print mode with built-in tools, skills and hooks disabled and strict MCP configuration. This is a chat interface. It has no project editor or sandbox. Use trusted CLI installations and configurations.
+- **Native chat** uses the CLI's own session ID. Pipshift asks OpenCode to deny tools, disables Pi tools and extensions and starts Claude Code with tools and hooks disabled.
+- **ACP** uses the [Agent Client Protocol](https://agentclientprotocol.com/protocol/v1/overview). A desk keeps a single agent process and session between prompts. Pipshift declines permission requests and provides no filesystem or terminal services. The agent can still use its own tools, credentials and existing permissions. Sign in outside Pipshift. A stopped process starts fresh on your next prompt with recent desk history.
+- **CLI** runs a headless command per turn. Follow-ups send up to eight previous turns with truncated replies. Codex runs in ephemeral read-only mode and only its final agent message appears. The other tools use their individual settings. The temporary working directory is not a sandbox. Review each tool's defaults, especially unattended execution, before starting it.
 - **Lifetime** — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a desk clears its temporary work directory. CLIs and their providers may retain their own history.
 - **Access** — omit `--launch` for monitoring alone. Only the loopback UI offers real creation and follow-ups. The bridge checks the browser origin and request headers. Other local programs can imitate these headers, so use launch mode on a trusted single-user computer. Existing sessions discovered in other apps remain read-only.
 
 Open [the local office](http://127.0.0.1:8765) on the same machine in a modern browser. The local page auto-connects and refreshes every 2.5 seconds. The Pages demo cannot inspect your machine by itself. To connect from Pages, choose **Demo office** and paste the printed bridge token if your browser allows loopback requests. For private projects use the local UI from a reviewed checkout.
+
+### Launch profiles
+
+The local bridge checks PATH, common per-user install folders and versioned Orca provider runtimes on Linux, macOS and Windows. Executable names indicate availability. They cannot establish sign-in, model access or compatibility with every CLI version. Install a current version with the listed mode. Check the [ACP registry](https://github.com/agentclientprotocol/registry) for agent distributions. Pipshift never downloads an executable on your behalf. Restart the bridge if its PATH changed.
+
+| Harness | Local executable and launch mode |
+| --- | --- |
+| Aider | `aider` (CLI) |
+| Amazon Q | `qchat` (CLI), `q` (CLI) |
+| Amp | `amp-acp` (ACP), `amp` (CLI) |
+| Antigravity | `agy` (ACP) |
+| Auggie | `auggie` (ACP) |
+| Autohand | `autohand` (ACP) |
+| Claude Code | `claude` (Native chat), `claude-agent-acp` (ACP) |
+| Cline | `cline` (ACP) |
+| CodeBuddy | `codebuddy` (ACP) |
+| Codex | `codex` (CLI), `codex-acp` (ACP) |
+| Continue | `cn` (CLI) |
+| Cortex Code | `cortex` (ACP) |
+| Crush | `crush` (CLI) |
+| Cursor | `cursor-agent` (ACP) |
+| Deep Agents | `deepagents-acp` (ACP) |
+| Devin | `devin` (ACP) |
+| DimCode | `dimcode` (ACP) |
+| Droid | `droid` (ACP) |
+| FastAgent | `fast-agent-acp` (ACP) |
+| GLM | `glm-acp-agent` (ACP) |
+| Gemini CLI | `gemini` (ACP) |
+| GitHub Copilot | `copilot` (ACP) |
+| GitLab Duo | `duo` (ACP) |
+| Goose | `goose` (ACP) |
+| Grok Build | `grok` (ACP) |
+| Harn | `harn` (ACP) |
+| Hermes Agent | `hermes` (ACP), `hermes-acp` (ACP) |
+| IBM Bob | `bob` (ACP) |
+| Junie | `junie` (ACP) |
+| Kilo Code | `kilo` (ACP), `kilocode` (ACP) |
+| Kimchi | `kimchi` (ACP) |
+| Kimi Code | `kimi` (ACP), `kimi-code` (ACP) |
+| Kiro | `kiro-cli` (ACP), `kiro-cli-chat` (ACP) |
+| Minion Code | `minion-code` (ACP) |
+| Mistral Vibe | `vibe-acp` (ACP) |
+| Muse Code | `muse` (ACP) |
+| OpenClaw | `openclaw` (ACP) |
+| OpenCode | `opencode` (Native chat) |
+| OpenHands | `openhands` (ACP) |
+| Orca | `orca-ide` (External app) |
+| Pi | `pi` (Native chat), `pi-acp` (ACP) |
+| Qoder | `qodercli` (ACP) |
+| Qwen Code | `qwen` (ACP) |
+| Roo Code | `roo` (CLI) |
+| Stakpak | `stakpak` (ACP) |
+| VT Code | `vtcode` (ACP) |
+| Windsurf | `windsurf` (External app) |
+
+**Orca** opens a new agent in its active workspace using an installed Orca provider. Select the correct workspace in Orca before launching. The provider uses Orca's permissions and account. The optional prompt is passed as a command-line argument and may be visible to other local programs. Continue in Orca. Pipshift can display the session when Orca reports activity. A standalone CLI may need its own login even if you use that provider in Orca.
+
+**Windsurf** opens a new window and a temporary `Task.txt`. Review it and send it to Cascade in the editor. Delete the file afterward. Pipshift cannot directly submit a Cascade message through the editor launcher. For an in-office chat, configure an ACP adapter that you already use.
+
+### Add a local ACP agent
+
+Put a JSON object in `~/.config/pipshift/agents.json` on Linux (or under `$XDG_CONFIG_HOME`), `~/Library/Application Support/pipshift/agents.json` on macOS or `%APPDATA%\pipshift\agents.json` on Windows. Each value is a trusted local ACP v1 executable followed by its fixed arguments. Example for a separately installed Codex ACP adapter:
+
+```json
+{
+  "Codex ACP": ["codex-acp"]
+}
+```
+
+Reopen **Create**. An existing harness name replaces its profile for new desks. Running desks keep their original executable. Use an absolute path for an unusual location. On Windows use an executable directly, or use `node.exe` with the full script path. Avoid secrets in arguments. Only edit this file with trusted instructions. A configured program runs with your user permissions. The browser never supplies an executable or shell command.
 
 ### What gets detected
 

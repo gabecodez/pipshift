@@ -1,4 +1,5 @@
 // Browser smoke test with a synthetic loopback office. No user sessions or prompts.
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -44,7 +45,22 @@ try {
       return route.fulfill({ json: { agents: roster } });
     if (req.method() === "POST") {
       calls.push([url.pathname, req.postDataJSON()]);
-      return route.fulfill({ json: { tools: ["OpenCode"] } });
+      if (url.pathname === "/providers")
+        return route.fulfill({ json: { providers: { codex: "Codex" } } });
+      if (url.pathname === "/handoff")
+        return route.fulfill({ json: { notice: "Agent opened in Orca" } });
+      return route.fulfill({
+        json: {
+          tools: ["OpenCode", "Codex", "Grok", "Orca", "Windsurf"],
+          modes: {
+            OpenCode: "chat",
+            Codex: "cli",
+            Grok: "acp",
+            Orca: "app",
+            Windsurf: "app",
+          },
+        },
+      });
     }
     const file = resolve("docs", url.pathname.slice(1) || "office.html");
     if (!file.startsWith(resolve("docs") + "/")) return route.abort();
@@ -108,6 +124,20 @@ try {
   await click("Details");
   await page.locator(".pet-agent").waitFor();
   await close();
+  await page.click("#create");
+  const catalog = JSON.parse(readFileSync("src/harnesses.json", "utf8"));
+  const picker = page.locator('select[name="harness"]');
+  assert.deepEqual(
+    await picker
+      .locator("option")
+      .evaluateAll((rows) => rows.map((o) => o.value)),
+    Object.keys(catalog),
+  );
+  await picker.selectOption("Codex");
+  await click("Start demo harness");
+  await page.click("#agents");
+  await page.locator(".row").filter({ hasText: "Codex" }).first().waitFor();
+  await close();
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto(local);
   await page
@@ -147,6 +177,37 @@ try {
     ["/tools", {}],
     ["/terminal", { id: "one" }],
   ]);
+  await close();
+  await page.click("#create");
+  await picker.selectOption("Windsurf");
+  await button("Open in Windsurf ↗").waitFor();
+  await check();
+  await picker.selectOption("Orca");
+  await page.locator("select[name=provider]").selectOption("codex");
+  assert.equal(
+    await page.locator(".composer .context-choice:visible").count(),
+    0,
+  );
+  await check();
+  await click("Start in Orca ↗");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  assert.deepEqual(calls.at(-1), [
+    "/handoff",
+    { harness: "Orca", provider: "codex", prompt: "" },
+  ]);
+  await page.click("#create");
+  await picker.selectOption("Grok");
+  await page
+    .locator(".composer small")
+    .filter({ hasText: "ACP chat" })
+    .waitFor();
+  await check();
+  await picker.selectOption("Codex");
+  await page.locator(".composer textarea").fill("hello");
+  await click("Start harness");
+  await page.waitForSelector("dialog", { state: "hidden" });
+  assert.equal(calls.at(-1)[0], "/create");
+  assert.equal(calls.at(-1)[1].harness, "Codex");
   await page.evaluate(() => localStorage.clear());
   await page.goto(base + "#talk");
   await page.waitForSelector(".chat-log");

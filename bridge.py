@@ -229,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
         studio = self.server.studio
-        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal")
+        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal", "/providers", "/handoff")
         same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)
@@ -252,6 +252,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
+            if parts.path in ("/providers", "/handoff"):
+                status, result = studio.external(parts.path[1:], data)
+                return self.reply(status, result)
             share = parts.path in ("/create", "/prompt") and data.get("environment") is True
             scan = self.server.scan and (share or parts.path in ("/agents", "/roster", "/actions", "/environment"))
             rows = discover() if scan else []
@@ -289,6 +292,11 @@ class OfficeServer(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR can give two processes the same listening port.
     allow_reuse_address = os.name != "nt"
 
+    def server_close(self):
+        if getattr(self, "studio", None):
+            self.studio.close()
+        super().server_close()
+
     def server_bind(self):
         if os.name == "nt":
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -310,7 +318,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     serve = commands.add_parser("serve")
     serve.add_argument("--manual", action="store_true")
-    serve.add_argument("--launch", action="store_true", help="Allow this computer's local UI to run Pi, OpenCode and Claude Code")
+    serve.add_argument("--launch", action="store_true", help="Allow this computer's local UI to launch installed agents")
     update = commands.add_parser("update")
     update.add_argument("id")
     update.add_argument("--name")

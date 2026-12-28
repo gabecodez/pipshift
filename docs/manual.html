@@ -159,7 +159,7 @@
 <li>Choose <strong>View → Always on top</strong> to keep the room above an editor. <strong>Office → Open in browser</strong> shares the running bridge with a tab.</li>
 </ol>
 <blockquote>
-<p>The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when none of the three chat CLIs are installed.</p>
+<p>The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when no chat CLI is installed.</p>
 </blockquote>
 <h2 id="run-from-a-terminal">Run from a terminal</h2>
 <p>Use Git and Python 3.9 or newer. The checkout already contains the browser app. The following commands use a POSIX shell. On Windows, use Command Prompt and substitute <code>py -3</code> for <code>python3</code>.</p>
@@ -209,12 +209,7 @@ python3 bridge.py serve --launch
 <p>A command can finish between two refreshes. A neutral pose tells you the office has no more specific activity signal at that instant. Check the harness before interpreting silence as a stalled job.</p>
 </blockquote>
 <h2 id="start-and-continue-a-chat">Start and continue a chat</h2>
-<p>Install and sign in to OpenCode, Pi or Claude Code. Check that the corresponding executable is visible to the process starting Pipshift. A desktop app opened from a system launcher can inherit a different PATH from a shell.</p>
-<pre><code class="language-sh">command -v opencode
-command -v pi
-command -v claude
-</code></pre>
-<p>On Windows use <code>where pi</code> or substitute the other executable name. Restart the bridge after installing a tool. You only need one available harness to try this flow.</p>
+<p>Install and sign in to a <a href="guide.html#launch-profiles">supported CLI</a>. <strong>Create</strong> checks again each time you open it. A desktop app may inherit a different PATH from a terminal. Use <strong>Missing a harness?</strong> for setup details and custom ACP profiles.</p>
 <h3 id="a-first-conversation">A first conversation</h3>
 <ol>
 <li>Select <strong>+ Create</strong>, choose the harness and enter a short request such as “Suggest three names for a release branch.”</li>
@@ -223,9 +218,9 @@ command -v claude
 <li>Save any output you need. Select <strong>Close desk</strong> when finished.</li>
 </ol>
 <h3 id="what-the-local-chat-can-do">What the local chat can do</h3>
-<p>Each created chat runs in a temporary directory with tool restrictions. Use the original development environment for project edits. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.</p>
+<p>Native and ACP chats keep a session. Headless CLI chats pass recent messages to a new process each turn. Tools can use their own permissions. Check them before sending prompts. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.</p>
 <blockquote>
-<p>If an existing agent lacks a message control, opening a new chat starts a separate conversation. It does not import the other session’s history.</p>
+<p><strong>Open in another app</strong> starts an Orca agent in the active workspace or opens a task file in Windsurf for you to send to Cascade. Continue working in that app.</p>
 </blockquote>
 <h2 id="talk-dictate-and-reply">Talk, dictate and reply</h2>
 <p>Choose <strong>Talk</strong> or the microphone icon on a phone. Check the selected recipient before sending. For a specific agent, select its desk and choose <strong>Chat</strong>. A detected session needs an adapter inbox before it can accept chat through Pipshift.</p>

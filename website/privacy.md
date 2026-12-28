@@ -16,6 +16,8 @@ Connecting a browser or mobile app to a bridge gives that client access to offic
 
 Creating a live chat or sending a message can pass text to your configured agent, its provider or your adapter. They may keep their own logs and history. Check their policies before sharing sensitive information.
 
+Headless CLI follow-ups can include recent conversation history. Agents can use their own tools and permissions. The Orca launch option passes your prompt as a process argument. Other local programs may see it. Windsurf opens your prompt in a temporary file. Delete that file when you finish.
+
 Dictation and voice mode require microphone access. [Some browsers send audio to an online recognition service](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use **End voice** to stop or revoke microphone permission in your browser or device settings.
 
 The agent console keeps its command list in the open panel. The `ask` command sends a chat message. On a locally created desk, **Open system terminal** launches a separate terminal with your normal user permissions. That shell can keep its own history.

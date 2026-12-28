@@ -1428,3 +1428,7 @@ dialog.inspector, dialog.setup-tour { width: min(480px, 94vw); }
   dialog.inspector, dialog.setup-tour { padding: 16px; }
   .inspector-tabs { gap: 6px; font-size: 15px; }
 }
+
+.composer [hidden] { display: none; }
+.composer > *, .composer select { min-width: 0; max-width: 100%; }
+.composer details { font-size: 15px; }

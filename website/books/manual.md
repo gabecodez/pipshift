@@ -46,7 +46,7 @@ Select a robot or use **Agents**. **Chat** shows the available conversation and 
 2. Open **Office → Local office**. A quiet room can be normal. Open a supported harness and start a short task to confirm detection.
 3. Choose **View → Always on top** to keep the room above an editor. **Office → Open in browser** shares the running bridge with a tab.
 
-> The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when none of the three chat CLIs are installed.
+> The desktop app bundles its own Python runtime. You still install and authenticate the agent tools separately. The office can display detected sessions even when no chat CLI is installed.
 
 ## Run from a terminal
 
@@ -91,15 +91,7 @@ Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume
 
 ## Start and continue a chat
 
-Install and sign in to OpenCode, Pi or Claude Code. Check that the corresponding executable is visible to the process starting Pipshift. A desktop app opened from a system launcher can inherit a different PATH from a shell.
-
-```sh
-command -v opencode
-command -v pi
-command -v claude
-```
-
-On Windows use `where pi` or substitute the other executable name. Restart the bridge after installing a tool. You only need one available harness to try this flow.
+Install and sign in to a [supported CLI](guide.html#launch-profiles). **Create** checks again each time you open it. A desktop app may inherit a different PATH from a terminal. Use **Missing a harness?** for setup details and custom ACP profiles.
 
 ### A first conversation
 
@@ -110,9 +102,9 @@ On Windows use `where pi` or substitute the other executable name. Restart the b
 
 ### What the local chat can do
 
-Each created chat runs in a temporary directory with tool restrictions. Use the original development environment for project edits. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.
+Native and ACP chats keep a session. Headless CLI chats pass recent messages to a new process each turn. Tools can use their own permissions. Check them before sending prompts. Pipshift allows 24 created desks and four running prompts at once. A turn times out after three minutes. The office keeps up to eight completed turns, with up to 16,000 characters per answer.
 
-> If an existing agent lacks a message control, opening a new chat starts a separate conversation. It does not import the other session’s history.
+> **Open in another app** starts an Orca agent in the active workspace or opens a task file in Windsurf for you to send to Cascade. Continue working in that app.
 
 ## Talk, dictate and reply
 

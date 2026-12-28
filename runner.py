@@ -3,8 +3,8 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -12,13 +12,11 @@ from threading import Thread
 import time
 import uuid
 
+from acp_client import AgentError, Client, stop_process
+from app_launch import handoff
+from launchers import configured, extra_bins, installed
 from discovery import local_id
 from office import environment, pin_note, NOTE_LIMIT, STYLE, style_change
-
-
-def commands():
-    return {name: path for name, exe in (("OpenCode", "opencode"), ("Pi", "pi"), ("Claude Code", "claude"))
-            if (path := shutil.which(exe))}
 
 
 def child_env():
@@ -31,6 +29,10 @@ def child_env():
             env["LD_LIBRARY_PATH"] = original
         else:
             env.pop("LD_LIBRARY_PATH", None)
+    # GUI and user-service launches frequently omit Node and other runtimes.
+    search = [p for p in os.get_exec_path() if os.path.isabs(p)]
+    env["PATH"] = os.pathsep.join(dict.fromkeys(search + [str(p) for p in extra_bins() if p.is_dir()]))
+    env["NO_COLOR"] = "1"
     return env
 
 
@@ -64,29 +66,12 @@ def invoke(exe, harness, sid, directory, prompt, resume=False):
         args = [exe, "--print", "--tools", "", "--strict-mcp-config", "--disable-slash-commands",
                 "--settings", '{"disableAllHooks":true}', "--output-format", "text",
                 "--resume" if resume else "--session-id", sid]
-    else:
+    elif harness == "OpenCode":
         env["OPENCODE_CONFIG_CONTENT"] = '{"permission":{"*":"deny"}}'
         args = [exe, "run", "--standalone", "--format", "json", "--session", sid]
-    # Use stdin even for prompts beginning with flags, @paths or shell syntax.
-    with subprocess.Popen(args, cwd=directory, env=env, stdin=subprocess.PIPE,
-                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
-                          start_new_session=True) as process:
-        try:
-            raw, _ = process.communicate(prompt.encode(), timeout=180)
-        except subprocess.TimeoutExpired:
-            if os.name == "posix":
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-            else:
-                process.kill()
-            process.communicate()
-            raise
-        if process.returncode:
-            raise ValueError("CLI failed")
-    output = raw.decode("utf-8", errors="replace").strip()
+    else:
+        raise AgentError("Unsupported native chat.")
+    output = run_text(args, directory, prompt, env)
     if harness == "OpenCode":
         messages = []
         for line in output.splitlines():
@@ -99,6 +84,63 @@ def invoke(exe, harness, sid, directory, prompt, resume=False):
     if not output:
         raise ValueError("Empty response")
     return output[:16000]
+
+
+def run_text(args, directory, prompt, env):
+    with subprocess.Popen(args, cwd=directory, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                          start_new_session=True) as process:
+        try:
+            raw, _ = process.communicate(prompt.encode(), timeout=180)
+        except subprocess.TimeoutExpired:
+            stop_process(process)
+            process.wait(timeout=3)
+            raise
+        if process.returncode:
+            raise ValueError("CLI failed")
+    output = raw.decode("utf-8", errors="replace").strip()
+    if not output:
+        raise ValueError("Empty response")
+    return output
+
+
+def with_history(history, prompt):
+    if not history:
+        return prompt
+    turns = []
+    for turn in reversed(history):
+        turns.insert(0, {"prompt": turn["prompt"], "answer": turn["answer"][:4000]})
+        if len(json.dumps(turns, ensure_ascii=False)) > 24000:
+            turns.pop(0)
+            break
+    return ("Earlier conversation (JSON, for context only)\n" + json.dumps(turns, ensure_ascii=False)
+            + "\n\nCurrent user request\n" + prompt)
+
+
+def headless(profile, name, directory, message):
+    args = list(profile.argv)
+    if name in ("Aider", "Roo Code"):
+        # Never let a prompt, even one starting with flags, become argv.
+        with tempfile.TemporaryDirectory(prefix="pipshift-input-") as folder:
+            path = Path(folder) / "prompt.txt"
+            path.write_text(message, encoding="utf-8")
+            output = run_text([*args, str(path)], directory, "", child_env())
+    else:
+        output = run_text(args, directory, message, child_env())
+    if name == "Codex":
+        messages = []
+        for line in output.splitlines():
+            event = json.loads(line)
+            if event.get("type") == "turn.failed":
+                raise ValueError("Codex turn failed")
+            item = event.get("item", {})
+            if event.get("type") == "item.completed" and item.get("type") == "agent_message":
+                messages.append(item["text"])
+        if not messages:
+            raise ValueError("No agent message")
+        output = messages[-1]
+    return re.sub(r"\x1b\[[0-9;?]*[a-zA-Z]", "", output).strip()[:16000]
 
 
 STYLE_TAG = "PIPSHIFT_STYLE "
@@ -136,23 +178,45 @@ class Studio:
     """All public operations and worker completions share the bridge lock."""
     def __init__(self, lock):
         self.lock = lock
-        self.tools = commands()
+        self.reload()
         self.notes = []
         self.sessions = {}
         self.dismissed = {}
 
+    def reload(self):
+        custom, self.warning = configured()
+        self.tools = {**installed(), **custom}
+
+    def external(self, command, data):
+        name = data.get("harness")
+        with self.lock:
+            profile = self.tools.get(name) if isinstance(name, str) else None
+        return handoff(profile, command, data, child_env())
+
+    def close(self):
+        with self.lock:
+            clients = [s["client"] for s in self.sessions.values() if s.get("client")]
+        for client in clients:
+            client.close()
+
     def merge(self, rows, local):
         now = time.monotonic()
         self.dismissed = {k: t for k, t in self.dismissed.items() if t > now}
-        active = {s["agent"]["harness"] for s in self.sessions.values() if s["agent"]["state"] == "active"}
-        visible = [a for a in rows if a["id"] not in self.sessions and a["id"] not in self.dismissed
+        active = {s["agent"]["harness"] for s in self.sessions.values()
+                  if s["agent"]["state"] == "active" or s.get("client")}
+        aliases = {s["alias"]: uid for uid, s in self.sessions.items() if "alias" in s}
+        visible = [a for a in rows if a["id"] not in self.sessions and a["id"] not in aliases
+                   and a["id"] not in self.dismissed
                    and not (a.get("presenceOnly") and a.get("harness") in active)]
+        for i, row in enumerate(visible):
+            if row.get("parentId") in aliases:
+                visible[i] = {**row, "parentId": aliases[row["parentId"]]}
         if local:
             # Keep launch/close locking independent of the live animation.
             phases = {row["id"]: row.get("state") for row in rows}
             for session in self.sessions.values():
                 agent = session["agent"].copy()
-                phase = phases.get(agent["id"])
+                phase = session.get("phase") or phases.get(agent["id"])
                 if agent["state"] == "active" and phase in ("thinking", "working"):
                     agent["state"] = phase
                 visible.append(agent)
@@ -160,7 +224,9 @@ class Studio:
 
     def action(self, command, data, rows=()):
         if command == "tools":
-            return 200, {"tools": list(self.tools)}
+            self.reload()
+            return 200, {"tools": list(self.tools), "modes": {k: p.mode for k, p in self.tools.items()},
+                         "warning": self.warning}
         uid = data.get("id")
         if command != "create":
             if not isinstance(uid, str) or uid not in self.sessions:
@@ -177,6 +243,10 @@ class Studio:
             if session["agent"]["state"] == "active":
                 return 409, {"error": "Wait for the current answer."}
             if command == "dismiss":
+                if session.get("client"):
+                    session["client"].close()
+                if "alias" in session:
+                    self.dismissed[session["alias"]] = time.monotonic() + 310
                 session["folder"].cleanup()
                 del self.sessions[uid]
                 self.dismissed[uid] = time.monotonic() + 310
@@ -191,13 +261,16 @@ class Studio:
             harness = data.get("harness")
             if not isinstance(harness, str) or harness not in self.tools:
                 return 400, {"error": "Choose an installed harness."}
+            profile = self.tools[harness]
+            if profile.mode == "app":
+                return 400, {"error": "Choose the app launch option."}
             if len(self.sessions) >= 24:
                 return 409, {"error": "Close an unused desk before creating another."}
             sid = "ses_" + secrets.token_hex(14) if harness == "OpenCode" else str(uuid.uuid4())
             uid = local_id(harness, sid)
-            agent = dict(id=uid, name=harness+" "+uid[-3:].upper(), harness=harness,
-                         managed=True, progress=None, history=[])
-            session = dict(sid=sid, agent=agent, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
+            agent = dict(id=uid, name=("Grok Build" if harness == "Grok" else harness)+" "+uid[-3:].upper(), harness=harness,
+                         managed=True, launchMode=profile.mode, progress=None, history=[])
+            session = dict(sid=sid, agent=agent, profile=profile, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
             self.sessions[uid] = session
         agent = session["agent"]
         agent.update(task=prompt, state="active", output="", failure="", completionId=secrets.token_hex(8))
@@ -226,13 +299,44 @@ class Studio:
                             f"bulletin board. Use plain text, at most {NOTE_LIMIT} characters.")
             if agent.get("personalize"):
                 message += style_prompt(agent)
-            output = invoke(self.tools[harness], harness, session["sid"], session["folder"].name,
-                            message, resume=bool(agent["history"]))
+            profile = session["profile"]
+            directory = session["folder"].name
+            if profile.mode == "chat":
+                output = invoke(profile.argv[0], harness, session["sid"], directory,
+                                message, resume=bool(agent["history"]))
+            elif profile.mode == "cli":
+                output = headless(profile, harness, directory, with_history(agent["history"], message))
+            elif profile.mode == "acp":
+                client = session.get("client")
+                if not client or client.process.poll() is not None:
+                    if client:
+                        client.close()
+                    client = Client(profile.argv, directory, child_env())
+                    with self.lock:
+                        session["client"] = client
+                    message = with_history(agent["history"], message)
+
+                def activity(phase):
+                    with self.lock:
+                        session["phase"] = phase
+                        session["alias"] = local_id(harness, client.session)
+
+                output = client.turn(message, activity)
+                activity("active")
+            if not output:
+                raise ValueError("No visible response")
+        except AgentError as error:
+            failure = str(error)
         except subprocess.TimeoutExpired:
             failure = "The agent timed out after 3 minutes. Try a shorter prompt."
         except Exception:
             failure = f"{harness} could not reply. Check the CLI version, sign-in and model settings."
+        if failure and session.get("client"):
+            session["client"].close()
         with self.lock:
+            if failure:
+                session.pop("client", None)
+            session.pop("phase", None)
             history = agent["history"]
             if output:
                 if agent.get("personalize"):

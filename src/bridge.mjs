@@ -109,7 +109,7 @@ export async function api(link, path, data) {
       "Content-Type": "application/json",
     },
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(7000),
+    signal: AbortSignal.timeout(path === "handoff" ? 40000 : 7000),
   });
   if (!res.ok && link.local && data && path !== "reply") {
     const info = await res.json().catch(() => ({}));

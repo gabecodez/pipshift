@@ -92,3 +92,7 @@ npm run check
 The print script checks the copy against its footer after fonts and images load. If a page overflows, shorten it or split the chapter. Check the cover and contents, test links, then unzip the kit and open `samples.html`. The ZIP manifest lives in `scripts/kit.py`. Commit regenerated editions in `docs/downloads/` with the sources. Pages builds the manuals again on every deployment. Updating a feature still requires a human edit to its chapter.
 
 Run `node scripts/first-run.mjs` after building to exercise onboarding, the agent inspector and local-only terminal routing. It uses Playwright with mocked desks and never launches a real terminal.
+
+### Launch integrations
+
+Keep the avatar and process aliases in `src/harnesses.json` aligned with the trusted profiles in `launchers.py` and the README launch table. Use `acp_client.py` for ACP v1, `runner.py` for managed CLI conversations and `app_launch.py` for external handoffs. Avoid passing untrusted text to a shell. Include synthetic protocol tests and exercise the Create picker with `node scripts/first-run.mjs`. Never use personal sessions as test fixtures.

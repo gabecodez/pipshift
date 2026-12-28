@@ -1,3 +1,4 @@
+import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
 import { monitorText } from "./monitor.mjs";
@@ -1066,7 +1067,7 @@ function demoTurn(id, harness, prompt, environment, pin, personalize) {
   if (!a) {
     a = {
       id: "sample-" + ++sampleId,
-      name: harness + " " + sampleId,
+      name: displayName(harness) + " " + sampleId,
       harness,
       managed: true,
       history: [],
@@ -1108,7 +1109,7 @@ function studioForm(a) {
   const note = append(
     "small",
     link
-      ? "Uses your local CLI and its configured provider. Usage may cost money. Chat only, with tools disabled by request."
+      ? launchNote(a?.launchMode || "chat") + " Provider fees may apply."
       : "Simulated replies only.",
     form,
   );
@@ -1148,6 +1149,7 @@ function studioForm(a) {
         ? "Waiting for reply…"
         : "Send prompt";
     if (close) close.disabled = submit.disabled;
+    if (select && ready) select.disabled = pending;
   }
   if (!a) {
     input.required = false;
@@ -1181,26 +1183,22 @@ function studioForm(a) {
     };
   }
   toggle(a);
+  let picker;
   if (!a) {
-    const fill = ({ tools }) => {
-      if (!tools.length) {
-        error.textContent =
-          "Install Pi, OpenCode or Claude Code on your PATH and restart the bridge.";
-        return;
-      }
-      for (const tool of tools) select.add(new Option(tool, tool));
-      ready = true;
-      select.disabled = false;
-      toggle();
-    };
-    if (!link) fill({ tools: ["OpenCode", "Pi", "Claude Code"] });
-    else
-      api(link, "tools", {})
-        .then(fill)
-        .catch(() => {
-          error.textContent =
-            "Start the local bridge with python3 bridge.py serve --launch to enable creation.";
-        });
+    picker = harnessPicker({
+      select,
+      form,
+      input,
+      submit,
+      note,
+      error,
+      link,
+      append,
+      setReady(value) {
+        ready = value;
+        toggle();
+      },
+    });
     input.focus();
   }
   form.onsubmit = async (e) => {
@@ -1212,6 +1210,12 @@ function studioForm(a) {
     pending = true;
     toggle(a);
     try {
+      if (picker?.app) {
+        const result = await picker.open();
+        if (form.isConnected) modal.close();
+        notify(result.notice);
+        return;
+      }
       if (link) {
         await api(link, a ? "prompt" : "create", {
           ...(a ? { id: a.id } : { harness: select.value }),

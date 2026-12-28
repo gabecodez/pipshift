@@ -1,3 +1,4 @@
+import { displayName } from "./create.mjs";
 import { api } from "./bridge.mjs";
 
 const key = "pipshift.onboarding.v1";
@@ -69,10 +70,10 @@ export function startGuide({
         api(link, "tools", {})
           .then(({ tools }) => {
             check.textContent = tools.length
-              ? "Available for chat · " +
-                tools.join(", ") +
+              ? "Found on this computer · " +
+                tools.map(displayName).join(", ") +
                 ". Sign in through the CLI before sending a prompt."
-              : "To start a chat, install and sign in to Pi, OpenCode or Claude Code, then restart the bridge.";
+              : "Install and sign in to a supported harness, then open Create to check again.";
           })
           .catch((err) => {
             check.textContent = err.message;

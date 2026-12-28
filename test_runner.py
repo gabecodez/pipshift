@@ -6,12 +6,13 @@ from unittest import TestCase, mock
 
 import bridge
 import runner
+from launchers import Launch
 
 
 class StudioTest(TestCase):
     def setUp(self):
         self.studio = runner.Studio(Lock())
-        self.studio.tools = {"Pi": "/bin/pi", "OpenCode": "/bin/opencode"}
+        self.studio.tools = {"Pi": Launch("chat", ("/bin/pi",)), "OpenCode": Launch("chat", ("/bin/opencode",))}
         self.data = {"harness": "Pi", "prompt": "Hello"}
         self.addCleanup(lambda: [s["folder"].cleanup() for s in self.studio.sessions.values()])
 
@@ -129,7 +130,8 @@ class StudioTest(TestCase):
                     return res.status
                 self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
                 self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
-                self.assertEqual(403, post("https://gabecodez.github.io", "/terminal"))
+                for path in ("/terminal", "/providers", "/handoff"):
+                    self.assertEqual(403, post("https://gabecodez.github.io", path))
                 self.assertEqual(404, post(bridge.LOCAL, "/terminal"))
                 self.assertEqual(200, post(bridge.LOCAL))
                 server.studio = None

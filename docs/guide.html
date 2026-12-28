@@ -54,6 +54,8 @@
 <a class="level-3" href="#desktop-app">Desktop app</a>
 <a class="level-3" href="#mobile-preview">Mobile preview</a>
 <a class="level-3" href="#web-and-command-line">Web and command line</a>
+<a class="level-3" href="#launch-profiles">Launch profiles</a>
+<a class="level-3" href="#add-a-local-acp-agent">Add a local ACP agent</a>
 <a class="level-3" href="#what-gets-detected">What gets detected</a>
 <a class="level-3" href="#linux-process-names">Linux process names</a>
 <a class="level-3" href="#context-compaction-and-handoffs">Context compaction and handoffs</a>
@@ -152,14 +154,222 @@ cd pipshift
 python3 bridge.py serve --launch
 </code></pre>
 <p>The homepage terminal shortcut combines the clone and startup steps. On Windows, use Command Prompt and replace <code>python3</code> with <code>py -3</code>. The clone creates a local folder. Run the server again from that folder when you restart your computer.</p>
-<p>Choose <strong>+ Create</strong> in the <a href="http://127.0.0.1:8765/">local office</a>, pick <strong>OpenCode</strong>, <strong>Pi</strong> or <strong>Claude Code</strong> and select <strong>Start harness</strong>. The agent walks to a cubicle. Enter your own first prompt or leave it blank to request a short greeting. Both options invoke your configured provider. Select the new agent to read its reply, send another prompt to the same session or close its desk. The browser demo simulates this workflow and sends no prompts to a provider.</p>
+<p>Choose <strong>+ Create</strong> in the <a href="http://127.0.0.1:8765/">local office</a>. Each visit checks for installed tools. Pick a harness under <strong>Chat in Pipshift</strong>, enter a prompt and select <strong>Start harness</strong>. A blank prompt requests a short greeting. Sign in to the CLI first. Provider fees may apply. The public demo simulates the whole catalog.</p>
 <ul>
-<li><strong>Prerequisites</strong> — install and sign in to your preferred CLI first. The bridge finds <code>pi</code>, <code>opencode</code> and <code>claude</code> on its PATH at startup. Use a compatible Node runtime for Pi. Launch was tested on Linux with Pi supporting <code>--session-id</code> and OpenCode supporting <code>run --standalone --session</code>.</li>
-<li><strong>Scope</strong> — creation starts a chat in a new temporary directory using the CLI&#39;s configured provider. Provider charges may apply. The bridge sends prompts via standard input, asks OpenCode to deny tools and disables Pi tools and extensions. Claude Code uses print mode with built-in tools, skills and hooks disabled and strict MCP configuration. This is a chat interface. It has no project editor or sandbox. Use trusted CLI installations and configurations.</li>
+<li><strong>Native chat</strong> uses the CLI&#39;s own session ID. Pipshift asks OpenCode to deny tools, disables Pi tools and extensions and starts Claude Code with tools and hooks disabled.</li>
+<li><strong>ACP</strong> uses the <a href="https://agentclientprotocol.com/protocol/v1/overview">Agent Client Protocol</a>. A desk keeps a single agent process and session between prompts. Pipshift declines permission requests and provides no filesystem or terminal services. The agent can still use its own tools, credentials and existing permissions. Sign in outside Pipshift. A stopped process starts fresh on your next prompt with recent desk history.</li>
+<li><strong>CLI</strong> runs a headless command per turn. Follow-ups send up to eight previous turns with truncated replies. Codex runs in ephemeral read-only mode and only its final agent message appears. The other tools use their individual settings. The temporary working directory is not a sandbox. Review each tool&#39;s defaults, especially unattended execution, before starting it.</li>
 <li><strong>Lifetime</strong> — keep up to 24 created desks, with four prompts running at once and a three-minute timeout per turn. Created desks stay available until closed or the bridge stops. Inspect up to eight completed turns, with up to 16,000 characters per answer. Closing a desk clears its temporary work directory. CLIs and their providers may retain their own history.</li>
 <li><strong>Access</strong> — omit <code>--launch</code> for monitoring alone. Only the loopback UI offers real creation and follow-ups. The bridge checks the browser origin and request headers. Other local programs can imitate these headers, so use launch mode on a trusted single-user computer. Existing sessions discovered in other apps remain read-only.</li>
 </ul>
 <p>Open <a href="http://127.0.0.1:8765">the local office</a> on the same machine in a modern browser. The local page auto-connects and refreshes every 2.5 seconds. The Pages demo cannot inspect your machine by itself. To connect from Pages, choose <strong>Demo office</strong> and paste the printed bridge token if your browser allows loopback requests. For private projects use the local UI from a reviewed checkout.</p>
+<h3 id="launch-profiles">Launch profiles</h3>
+<p>The local bridge checks PATH, common per-user install folders and versioned Orca provider runtimes on Linux, macOS and Windows. Executable names indicate availability. They cannot establish sign-in, model access or compatibility with every CLI version. Install a current version with the listed mode. Check the <a href="https://github.com/agentclientprotocol/registry">ACP registry</a> for agent distributions. Pipshift never downloads an executable on your behalf. Restart the bridge if its PATH changed.</p>
+<table>
+<thead>
+<tr>
+<th>Harness</th>
+<th>Local executable and launch mode</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Aider</td>
+<td><code>aider</code> (CLI)</td>
+</tr>
+<tr>
+<td>Amazon Q</td>
+<td><code>qchat</code> (CLI), <code>q</code> (CLI)</td>
+</tr>
+<tr>
+<td>Amp</td>
+<td><code>amp-acp</code> (ACP), <code>amp</code> (CLI)</td>
+</tr>
+<tr>
+<td>Antigravity</td>
+<td><code>agy</code> (ACP)</td>
+</tr>
+<tr>
+<td>Auggie</td>
+<td><code>auggie</code> (ACP)</td>
+</tr>
+<tr>
+<td>Autohand</td>
+<td><code>autohand</code> (ACP)</td>
+</tr>
+<tr>
+<td>Claude Code</td>
+<td><code>claude</code> (Native chat), <code>claude-agent-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>Cline</td>
+<td><code>cline</code> (ACP)</td>
+</tr>
+<tr>
+<td>CodeBuddy</td>
+<td><code>codebuddy</code> (ACP)</td>
+</tr>
+<tr>
+<td>Codex</td>
+<td><code>codex</code> (CLI), <code>codex-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>Continue</td>
+<td><code>cn</code> (CLI)</td>
+</tr>
+<tr>
+<td>Cortex Code</td>
+<td><code>cortex</code> (ACP)</td>
+</tr>
+<tr>
+<td>Crush</td>
+<td><code>crush</code> (CLI)</td>
+</tr>
+<tr>
+<td>Cursor</td>
+<td><code>cursor-agent</code> (ACP)</td>
+</tr>
+<tr>
+<td>Deep Agents</td>
+<td><code>deepagents-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>Devin</td>
+<td><code>devin</code> (ACP)</td>
+</tr>
+<tr>
+<td>DimCode</td>
+<td><code>dimcode</code> (ACP)</td>
+</tr>
+<tr>
+<td>Droid</td>
+<td><code>droid</code> (ACP)</td>
+</tr>
+<tr>
+<td>FastAgent</td>
+<td><code>fast-agent-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>GLM</td>
+<td><code>glm-acp-agent</code> (ACP)</td>
+</tr>
+<tr>
+<td>Gemini CLI</td>
+<td><code>gemini</code> (ACP)</td>
+</tr>
+<tr>
+<td>GitHub Copilot</td>
+<td><code>copilot</code> (ACP)</td>
+</tr>
+<tr>
+<td>GitLab Duo</td>
+<td><code>duo</code> (ACP)</td>
+</tr>
+<tr>
+<td>Goose</td>
+<td><code>goose</code> (ACP)</td>
+</tr>
+<tr>
+<td>Grok Build</td>
+<td><code>grok</code> (ACP)</td>
+</tr>
+<tr>
+<td>Harn</td>
+<td><code>harn</code> (ACP)</td>
+</tr>
+<tr>
+<td>Hermes Agent</td>
+<td><code>hermes</code> (ACP), <code>hermes-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>IBM Bob</td>
+<td><code>bob</code> (ACP)</td>
+</tr>
+<tr>
+<td>Junie</td>
+<td><code>junie</code> (ACP)</td>
+</tr>
+<tr>
+<td>Kilo Code</td>
+<td><code>kilo</code> (ACP), <code>kilocode</code> (ACP)</td>
+</tr>
+<tr>
+<td>Kimchi</td>
+<td><code>kimchi</code> (ACP)</td>
+</tr>
+<tr>
+<td>Kimi Code</td>
+<td><code>kimi</code> (ACP), <code>kimi-code</code> (ACP)</td>
+</tr>
+<tr>
+<td>Kiro</td>
+<td><code>kiro-cli</code> (ACP), <code>kiro-cli-chat</code> (ACP)</td>
+</tr>
+<tr>
+<td>Minion Code</td>
+<td><code>minion-code</code> (ACP)</td>
+</tr>
+<tr>
+<td>Mistral Vibe</td>
+<td><code>vibe-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>Muse Code</td>
+<td><code>muse</code> (ACP)</td>
+</tr>
+<tr>
+<td>OpenClaw</td>
+<td><code>openclaw</code> (ACP)</td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td><code>opencode</code> (Native chat)</td>
+</tr>
+<tr>
+<td>OpenHands</td>
+<td><code>openhands</code> (ACP)</td>
+</tr>
+<tr>
+<td>Orca</td>
+<td><code>orca-ide</code> (External app)</td>
+</tr>
+<tr>
+<td>Pi</td>
+<td><code>pi</code> (Native chat), <code>pi-acp</code> (ACP)</td>
+</tr>
+<tr>
+<td>Qoder</td>
+<td><code>qodercli</code> (ACP)</td>
+</tr>
+<tr>
+<td>Qwen Code</td>
+<td><code>qwen</code> (ACP)</td>
+</tr>
+<tr>
+<td>Roo Code</td>
+<td><code>roo</code> (CLI)</td>
+</tr>
+<tr>
+<td>Stakpak</td>
+<td><code>stakpak</code> (ACP)</td>
+</tr>
+<tr>
+<td>VT Code</td>
+<td><code>vtcode</code> (ACP)</td>
+</tr>
+<tr>
+<td>Windsurf</td>
+<td><code>windsurf</code> (External app)</td>
+</tr>
+</tbody></table>
+<p><strong>Orca</strong> opens a new agent in its active workspace using an installed Orca provider. Select the correct workspace in Orca before launching. The provider uses Orca&#39;s permissions and account. The optional prompt is passed as a command-line argument and may be visible to other local programs. Continue in Orca. Pipshift can display the session when Orca reports activity. A standalone CLI may need its own login even if you use that provider in Orca.</p>
+<p><strong>Windsurf</strong> opens a new window and a temporary <code>Task.txt</code>. Review it and send it to Cascade in the editor. Delete the file afterward. Pipshift cannot directly submit a Cascade message through the editor launcher. For an in-office chat, configure an ACP adapter that you already use.</p>
+<h3 id="add-a-local-acp-agent">Add a local ACP agent</h3>
+<p>Put a JSON object in <code>~/.config/pipshift/agents.json</code> on Linux (or under <code>$XDG_CONFIG_HOME</code>), <code>~/Library/Application Support/pipshift/agents.json</code> on macOS or <code>%APPDATA%\pipshift\agents.json</code> on Windows. Each value is a trusted local ACP v1 executable followed by its fixed arguments. Example for a separately installed Codex ACP adapter:</p>
+<pre><code class="language-json">{
+  &quot;Codex ACP&quot;: [&quot;codex-acp&quot;]
+}
+</code></pre>
+<p>Reopen <strong>Create</strong>. An existing harness name replaces its profile for new desks. Running desks keep their original executable. Use an absolute path for an unusual location. On Windows use an executable directly, or use <code>node.exe</code> with the full script path. Avoid secrets in arguments. Only edit this file with trusted instructions. A configured program runs with your user permissions. The browser never supplies an executable or shell command.</p>
 <h3 id="what-gets-detected">What gets detected</h3>
 <ul>
 <li><strong>Local sessions</strong> — read-only readers for Orca, OpenCode (two SQLite layouts), Pi, Codex, Claude Code, GitHub Copilot CLI, Cursor, OpenClaw and Gemini CLI. They look in standard local session directories. Paths and record formats vary across versions. An unsupported store can leave a desk empty.</li>
@@ -223,11 +433,11 @@ python3 bridge.py serve --launch
 </tr>
 <tr>
 <td>Kimi Code</td>
-<td><code>kimi</code></td>
+<td><code>kimi</code>, <code>kimi-code</code></td>
 </tr>
 <tr>
 <td>Hermes Agent</td>
-<td><code>hermes</code></td>
+<td><code>hermes</code>, <code>hermes-acp</code></td>
 </tr>
 <tr>
 <td>Amp</td>
@@ -263,7 +473,7 @@ python3 bridge.py serve --launch
 </tr>
 <tr>
 <td>Mistral Vibe</td>
-<td><code>vibe</code></td>
+<td><code>vibe</code>, <code>vibe-acp</code></td>
 </tr>
 <tr>
 <td>Grok Build</td>
@@ -284,6 +494,78 @@ python3 bridge.py serve --launch
 <tr>
 <td>Junie</td>
 <td><code>junie</code></td>
+</tr>
+<tr>
+<td>Auggie</td>
+<td><code>auggie</code></td>
+</tr>
+<tr>
+<td>Autohand</td>
+<td><code>autohand</code></td>
+</tr>
+<tr>
+<td>IBM Bob</td>
+<td><code>bob</code></td>
+</tr>
+<tr>
+<td>CodeBuddy</td>
+<td><code>codebuddy</code></td>
+</tr>
+<tr>
+<td>Cortex Code</td>
+<td><code>cortex</code></td>
+</tr>
+<tr>
+<td>Deep Agents</td>
+<td><code>deepagents-acp</code></td>
+</tr>
+<tr>
+<td>Devin</td>
+<td><code>devin</code></td>
+</tr>
+<tr>
+<td>DimCode</td>
+<td><code>dimcode</code></td>
+</tr>
+<tr>
+<td>FastAgent</td>
+<td><code>fast-agent-acp</code></td>
+</tr>
+<tr>
+<td>GitLab Duo</td>
+<td><code>duo</code></td>
+</tr>
+<tr>
+<td>GLM</td>
+<td><code>glm-acp-agent</code></td>
+</tr>
+<tr>
+<td>Harn</td>
+<td><code>harn</code></td>
+</tr>
+<tr>
+<td>Kimchi</td>
+<td><code>kimchi</code></td>
+</tr>
+<tr>
+<td>Minion Code</td>
+<td><code>minion-code</code></td>
+</tr>
+<tr>
+<td>Muse Code</td>
+<td><code>muse</code></td>
+</tr>
+<tr>
+<td>Qoder</td>
+<td><code>qodercli</code></td>
+</tr>
+<tr>
+<td>Stakpak</td>
+<td><code>stakpak</code></td>
+</tr>
+<tr>
+<td>VT Code</td>
+<td><code>vtcode</code></td>
 </tr>
 </tbody></table>
 <h3 id="context-compaction-and-handoffs">Context compaction and handoffs</h3>

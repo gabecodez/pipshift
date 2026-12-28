@@ -19,6 +19,7 @@ from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, Office, environment, r
 import projects
 from launchers import config_root
 from runner import Studio
+import inspection
 from terminal_preview import preview
 
 HOST = "127.0.0.1"
@@ -82,7 +83,15 @@ def update_agent(data):
         item["project"] = projects.label(data["project"])
     if parent:
         item["parentId"] = parent
-    for key in ("output", "summary"):
+    if "context" in data:
+        stats = data["context"]
+        reading = isinstance(stats, dict) and inspection.context(stats.get("used"), stats.get("limit"))
+        if not reading:
+            raise ValueError("context")
+        item["context"] = reading
+    if "files" in data:
+        item["files"] = inspection.shared_files(data["files"])
+    for key in ("output", "summary", "failure"):
         if data.get(key):
             item[key] = field(data, key, 4000)
     if "terminal" in data:
@@ -260,7 +269,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, (ASSETS / name).read_bytes(), TYPES[name])
         auth = self.headers.get("Authorization", "").encode()
         studio = self.server.studio
-        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal", "/providers", "/handoff")
+        action = parts.path in ("/tools", "/create", "/prompt", "/dismiss", "/terminal", "/files", "/providers", "/handoff")
         same_site = (self.headers.get("Sec-Fetch-Site") == "same-origin"
                     and self.headers.get("X-Pipshift") == "local"
                     and self.headers.get("Origin", LOCAL) == LOCAL)
@@ -309,6 +318,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not local_ui or parts.path != "/agents":
                     for row in rows:
                         row.pop("terminal", None)
+                        row.pop("context", None)
                 if action:
                     if share:
                         rows = office.view(seat_local(studio.merge(rows, True), self.server.order))

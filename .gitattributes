@@ -1,1 +1,3 @@
+*.svg text eol=lf
+*.wav binary
 docs/club.js text eol=lf linguist-generated=true

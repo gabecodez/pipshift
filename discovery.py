@@ -14,6 +14,7 @@ import sys
 import time
 
 import terminal_preview as terminal
+import inspection
 from continuity import boundary
 from projects import detected
 
@@ -207,6 +208,9 @@ def orca(path, now):
             manager_phase = orca_state(db, scope, completed=state == "done")
             manager = snapshot("Orca", sid, stamp, manager_phase, text)
             manager[1].update(orca_provider(db, sid))
+            usage = inspection.orca_context(db, sid, epoch)
+            if usage:
+                manager[1]["context"] = usage
             if workspace_id:
                 key = sha256(str(workspace_id).encode()).hexdigest()[:24]
                 # Orca identifies a checkout as <workspace uuid>::<absolute path>.
@@ -464,6 +468,10 @@ def transcript(source, path, now):
         return
     result = snapshot(source, key, stamp, state, text)
     result[1].update(detected(metadata.get("cwd")))
+    if source == "Codex":
+        usage = inspection.transcript_context(lines)
+        if usage:
+            result[1]["context"] = usage
     if parent:
         result[1]["parentId"] = local_id(source, parent)
         if source == "Pi":

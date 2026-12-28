@@ -442,6 +442,7 @@ for (const k of [-1, 1]) {
 // Pick against the fixture's local bounds. Static meshes are batched later,
 // so a hit on the counter must not activate every object with the same paint.
 const fixtures = [];
+const computers = new Map();
 function target(parent, name, x, y, z, w, h, d, owner) {
   parent.updateWorldMatrix(true, false);
   const bounds = new T.Box3().setFromCenterAndSize(
@@ -540,7 +541,7 @@ function refreshRooms() {
     ...new Set(
       fixtures
         .slice(1)
-        .filter(available)
+        .filter((o) => available(o) && !o.name.startsWith("Computer "))
         .map((o) => o.name),
     ),
   );
@@ -1044,6 +1045,7 @@ function desk(x, z, i, owner = room) {
     0.04,
   );
   terminal(pc, i);
+  target(pc, "Computer " + i, 0, 0.72, 0, 1.42, 1.32, 1.25, owner);
   box(pc, leaf, 0.46, 0.23, 0.55, 0.09, 0.045, 0.03);
   for (let j = 0; j < 5; j++)
     box(pc, 0x967881, -0.627, 0.76, -0.39 + j * 0.105, 0.01, 0.38, 0.046);
@@ -1703,6 +1705,10 @@ export function hit(x, y) {
       item = name;
     }
   }
+  if (typeof item === "string" && item.startsWith("Computer ")) {
+    const occupant = computers.get(Number(item.slice(9)));
+    return occupant == null ? -1 : "Screen " + occupant;
+  }
   return item;
 }
 function position(el, p, y, rise = 0) {
@@ -1865,6 +1871,10 @@ export function draw(all, t, dt, labels, reduce, demo) {
   furnishings.forEach((apply, i) => apply(seated.get(i), t, reduce));
   for (const { index, bay } of slots.values())
     if (!seated.has(bay)) seated.set(bay, all[index]);
+  computers.clear();
+  for (const [i, bay] of bays.entries()) computers.set(bay, i);
+  for (const { index, bay } of slots.values())
+    if (!computers.has(bay)) computers.set(bay, index);
   plaques.forEach((apply, i) => apply(seated.get(i)));
   const groups = meetingGroups(agents);
   animateAnnex(all, t, reduce, sections, preview);

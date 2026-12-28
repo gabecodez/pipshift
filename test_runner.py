@@ -130,7 +130,7 @@ class StudioTest(TestCase):
                     return res.status
                 self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
                 self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
-                for path in ("/terminal", "/providers", "/handoff"):
+                for path in ("/terminal", "/files", "/providers", "/handoff"):
                     self.assertEqual(403, post("https://gabecodez.github.io", path))
                 self.assertEqual(404, post(bridge.LOCAL, "/terminal"))
                 self.assertEqual(200, post(bridge.LOCAL))

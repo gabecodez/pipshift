@@ -1,3 +1,4 @@
+import { remaining } from "./inspection.mjs";
 import * as T from "three";
 import { look, fabrics } from "./outfits.mjs";
 import {
@@ -189,8 +190,17 @@ export function createRobot(parent, x, z, palettes) {
   box(body, ink, 0, 1.25, 0.435, 0.48, 0.29, 0.05);
   box(body, light, 0, 1.26, 0.467, 0.28, 0.065, 0.02);
   soft(head, shell, 0, 0, 0, 1.61, 1.31, 1.31, 0.23);
+  const vents = group(head);
   for (let j = -1; j <= 1; j++)
-    box(head, ink, 0.18 * j, 0, -0.655, 0.085, 0.32, 0.039);
+    box(vents, ink, 0.18 * j, 0, -0.655, 0.085, 0.32, 0.039);
+  const battery = group(head, 0, 0, -0.67);
+  battery.visible = false;
+  box(battery, ink, 0, 0, 0, 1.1, 0.52, 0.065);
+  box(battery, ink, -0.57, 0, 0, 0.1, 0.24, 0.06);
+  const fill = new T.MeshBasicMaterial();
+  const cells = Array.from({ length: 5 }, (_, i) =>
+    box(battery, fill, 0.38 - i * 0.19, 0, -0.045, 0.14, 0.32, 0.04),
+  );
   soft(head, 0x26223c, 0, -0.06, 0.62, 1.42, 0.93, 0.23, 0.15);
   const mouth = group(head, 0, -0.25, 0.755);
   box(mouth, light, 0, 0, 0, 0.2, 0.055, 0.02);
@@ -257,6 +267,16 @@ export function createRobot(parent, x, z, palettes) {
   const apply = wardrobe(body, head, styles);
   let last, style;
   function dress(agent, data = look(agent)) {
+    const left = remaining(agent.context);
+    battery.visible = left !== null;
+    vents.visible = !battery.visible;
+    if (battery.visible) {
+      const fraction = left / agent.context.limit;
+      fill.color.set(
+        fraction <= 0.2 ? 0xff536d : fraction <= 0.4 ? 0xffcf53 : 0x77ffbd,
+      );
+      cells.forEach((cell, i) => (cell.visible = i < Math.ceil(fraction * 5)));
+    }
     const name = agent.harness || agent.name;
     if (name === last) return apply(data, style);
     last = name;
@@ -269,6 +289,7 @@ export function createRobot(parent, x, z, palettes) {
     apply(data, style);
   }
   return {
+    battery,
     cup,
     cookie,
     p,

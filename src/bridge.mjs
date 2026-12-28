@@ -55,6 +55,14 @@ function validAgent(a) {
     ![a.desk.color, a.desk.item, a.desk.mug].every(optionalText)
   )
     return false;
+  if (
+    a.files != null &&
+    (!Array.isArray(a.files) ||
+      a.files.length > 80 ||
+      !a.files.every((f) => hasText(f?.name) && optionalText(f.text)))
+  )
+    return false;
+  if (!optionalText(a.failure)) return false;
   if (a.terminal != null && !validTerminal(a.terminal)) return false;
   // Chat bubbles read conversation even when the inbox is currently disabled.
   if (

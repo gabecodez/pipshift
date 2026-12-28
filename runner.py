@@ -17,6 +17,7 @@ from app_launch import handoff
 from launchers import configured, extra_bins, installed
 from discovery import local_id
 import projects
+import inspection
 from office import environment, pin_note, NOTE_LIMIT, STYLE, style_change
 
 
@@ -217,7 +218,16 @@ class Studio:
             phases = {row["id"]: row.get("state") for row in rows}
             for session in self.sessions.values():
                 agent = session["agent"].copy()
-                phase = session.get("phase") or phases.get(agent["id"])
+                key = session.get("alias", agent["id"])
+                phase = session.get("phase") or phases.get(key)
+                client = session.get("client")
+                if client and client.process.poll() is not None:
+                    agent["disconnected"] = True
+                usage = getattr(client, "context_usage", None)
+                if not usage:
+                    usage = next((a.get("context") for a in rows if a["id"] == key), None)
+                if usage:
+                    agent["context"] = usage
                 if agent["state"] == "active" and phase in ("thinking", "working"):
                     agent["state"] = phase
                 visible.append(agent)
@@ -233,6 +243,8 @@ class Studio:
             if not isinstance(uid, str) or uid not in self.sessions:
                 return 404, {"error": "This desk has closed."}
             session = self.sessions[uid]
+            if command == "files":
+                return inspection.preview_files(session["folder"].name, data.get("name"))
             if command == "terminal":
                 if set(data) != {"id"}:
                     return 400, {"error": "Only a desk ID is accepted."}

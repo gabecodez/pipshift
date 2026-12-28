@@ -1,3 +1,4 @@
+import { attachText, healthView, workView } from "./inspection.mjs";
 import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
 import "./cursor.mjs";
 import { effect, soundOn, audioEnabled } from "./sounds.mjs";
@@ -311,7 +312,9 @@ function pinChoice(parent) {
 }
 
 let decide;
+const drafts = new Map();
 function demo() {
+  drafts.clear();
   live = null;
   if (!preview) setUpgrades(savedUpgrades());
   reset();
@@ -327,6 +330,8 @@ function demo() {
     progress,
     state,
     question,
+    context: { used: [15600, 43000, 83500, 108000][id], limit: 128000 },
+    files: [{ name: "task.md", text: "# " + task + "\n\n" + demoLines[id][0] }],
     project: id < 2 ? "Website" : "Release tools",
     summary: state === "thinking" ? demoLines[id][0] : undefined,
   }));
@@ -614,7 +619,9 @@ function hover(i, e) {
             minute: "2-digit",
           })
         : item
-          ? i
+          ? i.startsWith("Screen ")
+            ? "View work"
+            : i
           : a.name;
     miniTip.style.left =
       Math.max(95, Math.min(innerWidth - 95, e.clientX)) + "px";
@@ -649,6 +656,8 @@ canvas.onpointerup = (e) => {
     if (typeof i === "string") {
       hover(-1);
       if (i === "Bulletin board") bulletin();
+      else if (i.startsWith("Screen "))
+        inspectView(agents[Number(i.slice(7))]?.id, "Files");
       else activate(i);
     } else if (i >= 0 && agents[i]) dialogue(i);
   }
@@ -943,6 +952,19 @@ function inspectAgent(i) {
   chat(a.id);
 }
 
+function inspectView(id, selected) {
+  const link = live;
+  const current = () => link === live && agents.find((b) => b.id === id);
+  const a = current();
+  if (!a) return list(false);
+  panel(a.name);
+  inspector(a, selected);
+  const build = selected === "Files" ? workView : healthView;
+  const paint = build({ link, current, section, append, action, retry: poll });
+  refresh = () => (current() ? paint() : list(false));
+  refresh();
+}
+
 function inspector(a, selected) {
   modal.classList.add("inspector");
   const tabs = append("div", "");
@@ -952,7 +974,9 @@ function inspector(a, selected) {
   $("h2").after(tabs);
   for (const [label, open] of [
     ["Chat", () => chat(a.id)],
+    ["Files", () => inspectView(a.id, "Files")],
     ["Terminal", () => terminal(a.id)],
+    ["Health", () => inspectView(a.id, "Health")],
     ["Details", () => detail(agents.findIndex((b) => b.id === a.id))],
   ]) {
     const button = action(tabs, label, open);
@@ -1085,12 +1109,17 @@ function chat(id) {
   input.rows = 2;
   input.maxLength = 4000;
   input.placeholder = "Message " + a.name + "…";
+  input.value = drafts.get(a.id) || "";
+  input.oninput = () =>
+    input.value ? drafts.set(a.id, input.value) : drafts.delete(a.id);
   input.setAttribute("aria-label", "Message");
   const send = append("button", "Send", form);
   send.className = "primary";
   const pin = !link || a.managed ? pinChoice(section) : null;
   const error = append("small", "");
   error.role = "alert";
+  const attach = attachText(form, input, error, append, action);
+  form.insertBefore(attach, send);
   let posting = false,
     waiting,
     previous;
@@ -1118,7 +1147,10 @@ function chat(id) {
       const result = await deliver(current(), link, prompt, pin?.checked);
       if (pin) pin.checked = false;
       if (!available()) return;
-      if (!spoken) input.value = "";
+      if (!spoken) {
+        input.value = "";
+        drafts.delete(a.id);
+      }
       if (spoken && epoch === voice.epoch) {
         if (typeof result.messageId !== "string")
           throw Error("Sent. This bridge cannot match voice replies.");
@@ -1170,7 +1202,7 @@ function chat(id) {
     const locked = posting || busy(b);
     if (pin) pin.disabled = locked;
     controls(locked);
-    send.disabled = locked || input.readOnly;
+    attach.disabled = send.disabled = locked || input.readOnly;
     if (!waiting) return;
     if (b.managed) {
       if (b.completionId === waiting.id && !inProgress(b))
@@ -2005,7 +2037,10 @@ function receive(next, walkIn = false) {
   next = completions.retain(agents, next);
   if (JSON.stringify(next) === JSON.stringify(agents)) return;
   const { departures, arrivals, updates } = rosterChanges(agents, next);
-  for (const { agent } of departures) log(agent.name + " left the office.");
+  for (const { agent } of departures) {
+    drafts.delete(agent.id);
+    log(agent.name + " left the office.");
+  }
   if (departures.length) leave(departures);
   if (walkIn) enter(arrivals);
   for (const { agent: a, question } of updates) {
@@ -2021,23 +2056,38 @@ function receive(next, walkIn = false) {
 async function poll(link) {
   const seq = ++link.seq;
   link.pending = true;
+  const started = performance.now();
   try {
     const next = await api(link, "agents");
     if (link !== live || link.seq !== seq) return;
     link.status = link.local ? "Local office" : "Live office";
+    link.checked = Date.now();
+    link.latency = Math.round(performance.now() - started);
+    link.error = "";
     link.hasUpgrades = !!next.upgrades;
     if (next.upgrades) setUpgrades(next.upgrades);
     updateBoard(next.notes, !!link.loaded);
     const walkIn = link.loaded || link.firstWalk;
     link.loaded = true;
     receive(next.roster, walkIn);
-  } catch {
+  } catch (e) {
     if (link !== live || link.seq !== seq) return;
     link.status = "Offline";
+    link.error =
+      e.name === "TimeoutError"
+        ? "Office reply timed out."
+        : e instanceof TypeError
+          ? "Could not reach the bridge."
+          : e.message;
   }
   link.pending = false;
   sync();
-  if ($(".briefing") || modal.classList.contains("dialogue")) refresh?.();
+  if (
+    $(".briefing") ||
+    $(".desk-health") ||
+    modal.classList.contains("dialogue")
+  )
+    refresh?.();
 }
 setInterval(() => {
   if (PIPSHIFT_MOBILE && document.hidden) return;
@@ -2054,8 +2104,13 @@ $("#connect").onclick = () => {
       : live.url;
     $("section small").textContent =
       live.status === "Offline"
-        ? "Showing last known data. Retrying…"
+        ? live.error + " Showing last known data. Retrying…"
         : "Updates every 2.5 seconds.";
+    const connection = live;
+    action(section, "Check connection", async () => {
+      await poll(connection);
+      if (live === connection && modal.open && !refresh) $("#connect").click();
+    });
     $("section button").onclick = () => {
       demo();
       modal.close();
@@ -2094,6 +2149,7 @@ $("#connect").onclick = () => {
       if (!form.isConnected || !modal.open) return;
       if (PIPSHIFT_MOBILE) form.reset();
       modal.close();
+      drafts.clear();
       live = link;
       logs = [];
       agents = [];

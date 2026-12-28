@@ -1635,3 +1635,28 @@ body main button.bubble.thinking.expanded { z-index:50!important; filter:none; }
   input:not([type=checkbox]), textarea {cursor:text;}
   button:disabled, select:disabled {cursor:not-allowed;}
 }
+
+dialog.inspector {width:min(560px,95vw)}
+.inspector-tabs {display:grid;grid-template-columns: .9fr .9fr 1.28fr 1fr 1fr; gap:6px}
+.inspector-tabs button {font-size:17px; width:auto; margin:0}
+.inspector .chat-form button {padding:0 10px; white-space:nowrap; flex:none}
+.inspector .chat-form textarea {flex:1}
+.inspector .attach-file {background:#ffdf97}
+.inspector h3 {margin:18px 0 8px;font:21px Pixel,monospace}
+.desk-health {border:2px solid var(--ink); padding:12px; background:#dcfaef}
+.desk-health.fault {background:#ffe0d6}
+.desk-health p {margin:8px 0}
+.desk-health button {display:block;margin:12px 0 0; font-size:16px}
+.inspector meter {width:100%;height:26px}
+.desk-files {display:grid; gap:7px;margin:12px 0 16px}
+.desk-files button {text-align:left;padding:7px 12px; height:auto; min-width:0; margin:0; background:#ede6ff}
+.inspector :is(strong,.work-summary,.desk-files button) {white-space:pre-wrap; overflow-wrap:anywhere; user-select:text}
+.inspector .work-summary {max-height:19dvh; overflow:auto}
+.inspector .file-preview {max-height:38dvh;user-select:text;tab-size:2}
+@media(max-width:490px){
+  .inspector-tabs {grid-template-columns:repeat(3,1fr)}
+  .inspector-tabs button {font-size:15px}
+  .inspector .chat-form {flex-wrap:wrap}
+  .inspector .chat-form textarea {flex:1 0 100%}
+  .inspector .chat-form button {flex:1}
+}

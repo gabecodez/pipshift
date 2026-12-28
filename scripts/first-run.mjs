@@ -15,6 +15,7 @@ try {
     calls = [];
   const base = "https://preview.invalid/";
   const local = "http://127.0.0.1:8765/";
+  let offline = false;
   const roster = [
     {
       id: "one",
@@ -41,6 +42,14 @@ try {
     const req = route.request(),
       url = new URL(req.url());
     if (![base, local].includes(url.origin + "/")) return route.abort();
+    if (url.pathname === "/agents" && offline)
+      return route.fulfill({ status: 401, json: {} });
+    if (url.pathname === "/files")
+      return route.fulfill({
+        json: req.postDataJSON().name
+          ? { text: "<script>plain text</script>" }
+          : { files: [{ name: "result.md" }] },
+      });
     if (url.pathname === "/agents")
       return route.fulfill({ json: { agents: roster } });
     if (req.method() === "POST") {
@@ -129,6 +138,29 @@ try {
   await page.locator(".chat-log .mine").getByText("Hello").waitFor();
   await check();
   await save("chat");
+  await page
+    .locator(".chat-form input[type=file]")
+    .setInputFiles({
+      name: "review.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Check headings"),
+    });
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".chat-form textarea")
+      .value.includes("Check headings"),
+  );
+  await click("Files");
+  await click("task.md");
+  await save("work");
+  await click("Health");
+  await page.getByText(/tokens left/).waitFor();
+  await save("health");
+  await click("Chat");
+  assert.match(
+    await page.locator(".chat-form textarea").inputValue(),
+    /Check headings/,
+  );
   await click("Details");
   await page.locator(".pet-agent").waitFor();
   await close();
@@ -179,6 +211,18 @@ try {
   await close();
   await page.click("#agents");
   await page.locator(".row").filter({ hasText: "Local desk" }).click();
+  await click("Files");
+  await click("result.md");
+  await page.getByText("<script>plain text</script>").waitFor();
+  await check();
+  await click("Health");
+  offline = true;
+  await click("Check connection");
+  await page.getByText(/Check your token/).waitFor();
+  await check();
+  offline = false;
+  await click("Check connection");
+  await page.getByText(/The bridge can see/).waitFor();
   await click("Terminal");
   await check();
   await click("Open system terminal ↗");

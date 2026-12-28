@@ -102,6 +102,9 @@ class Client:
                     continue
                 update = data.get("update", {})
                 kind = update.get("sessionUpdate")
+                if kind == "usage_update":
+                    from inspection import context
+                    self.context_usage = context(update.get("used"), update.get("size"))
                 content = update.get("content", {})
                 if activity and kind in ("tool_call", "tool_call_update", "agent_thought_chunk", "agent_message_chunk"):
                     if kind.startswith("tool_call"):

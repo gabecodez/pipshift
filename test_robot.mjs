@@ -26,3 +26,23 @@ test("a reused robot keeps its seat and reuses wardrobe pieces across harnesses"
   assert(hat.visible && hoodie.visible);
   assert.equal(robot.p.getObjectsByProperty("isMesh", true).length, count);
 });
+
+test("rear battery tracks reported context independently of progress and resets when unknown", () => {
+  const bot = createRobot(new Group(), 0, 0, palettes);
+  for (const [used, cells] of [
+    [0, 5],
+    [80, 1],
+    [100, 0],
+    [125, 0],
+    [10, 5],
+  ]) {
+    bot.dress({ name: "Codex", progress: 100, context: { used, limit: 100 } });
+    assert(bot.battery.visible);
+    assert.equal(
+      bot.battery.children.slice(2).filter((x) => x.visible).length,
+      cells,
+    );
+  }
+  bot.dress({ name: "Codex", progress: 0 });
+  assert(!bot.battery.visible);
+});

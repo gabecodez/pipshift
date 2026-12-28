@@ -116,7 +116,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   }
   for (const [i, m] of crew.entries()) {
     check(exitPath(m), 0.54);
-    for (const destination of ["desk", "aisle", "neighbor"]) {
+    for (const destination of ["desk", "aisle", "neighbor", "explore"]) {
       const path = playPath(m, i % 2, destination);
       check(path, 0.54);
       for (const other of crew)

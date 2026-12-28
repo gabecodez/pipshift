@@ -44,12 +44,25 @@ function office(counts) {
   let t = 0;
   function run(
     seconds,
-    { reduce = false, busy = new Set(), observe = () => {} } = {},
+    {
+      reduce = false,
+      busy = new Set(),
+      observe = () => {},
+      preview = true,
+    } = {},
   ) {
     for (let f = 0; f < seconds * 20; f++) {
       t += 0.05;
       const seating = layout(rows);
-      const plans = runRoundups(rows, seating, motion, t, reduce, busy, true);
+      const plans = runRoundups(
+        rows,
+        seating,
+        motion,
+        t,
+        reduce,
+        busy,
+        preview,
+      );
       for (const a of gone)
         if (a.visible) motion.update(a, a.home, null, 0.05, reduce);
       for (const a of [...rows].reverse()) {
@@ -176,4 +189,22 @@ test("a solo mini varies trips between the aisle, a neighboring cubicle and its 
   });
   assert.deepEqual([...destinations], ["aisle", "neighbor", "desk"]);
   o.checkHome();
+});
+
+test("in a live office a mini crosses a row, looks around, then scurries home", () => {
+  const o = office([1, 0, 0, 0]);
+  let visited = 0,
+    recalled = false;
+  o.run(17, {
+    preview: false,
+    observe(plans) {
+      const kid = o.motion.actors.get("0.0");
+      if (kid.visit && !kid.leg && kid.position.z > rowZ(1) + 4) visited++;
+      if (plans.get(0)?.sinceCall >= 0) recalled = true;
+    },
+  });
+  assert(visited >= 20);
+  assert(recalled);
+  o.checkHome();
+  assert.equal(o.motion.traffic.claims.size, 5);
 });

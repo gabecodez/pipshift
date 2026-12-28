@@ -17,7 +17,15 @@ export function miniHome(seat, slot) {
 }
 // A wandering mini uses the cross aisle. Its sibling takes a shorter path
 // away from the other bay, leaving room for the manager to step out.
-export function playPath(home, slot, destination) {
+export function playPath(home, slot, destination, lastRow = 1) {
+  if (destination === "explore") {
+    // Use the same opening in each project wall as a full-sized worker.
+    // Finish just beyond the next intersection, clear of the chair approach.
+    const row = rowOf(home);
+    const next = row >= lastRow ? row - 1 : row + 1;
+    const x = home.x < 0 ? 3.3 : -4.25;
+    return [...cross(home, next, x), point(x, aisle(next) + 0.48)];
+  }
   if (destination !== "desk") {
     const z = aisle(rowOf(home));
     const path = [home, point(home.x, z)];

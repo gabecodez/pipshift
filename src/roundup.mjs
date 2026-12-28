@@ -19,7 +19,7 @@ function atDesk(actor) {
   return !actor.leg && !actor.visit && actor.position.equals(actor.home);
 }
 
-function start(manager, crew, slots, motion, busy, round) {
+function start(manager, crew, slots, motion, busy, round, lastRow) {
   const { actors, traffic } = motion;
   const path = roundupPath(manager.home);
   if (!traffic.canStart(manager, path)) return;
@@ -37,12 +37,19 @@ function start(manager, crew, slots, motion, busy, round) {
   const turn = Math.floor(round / pairs.size);
   if (turn % 2) pair.reverse();
   const kids = [];
+  let excursion = false;
   for (const kid of pair) {
     const { actor, slot } = kid;
     const destination = kids.length
       ? "desk"
-      : ["aisle", "neighbor", "desk"][turn % 3];
-    let route = playPath(actor.home, slot, destination);
+      : lastRow == null
+        ? ["aisle", "neighbor", "desk"][turn % 3]
+        : ["explore", "neighbor", "aisle", "explore", "desk"][turn % 5];
+    let route = playPath(actor.home, slot, destination, lastRow);
+    if (destination === "explore") {
+      if (traffic.canStart(actor, route, actor.scale)) excursion = true;
+      else route = playPath(actor.home, slot, "neighbor");
+    }
     if (destination !== "desk" && !traffic.canStart(actor, route, actor.scale))
       route = playPath(actor.home, slot, "desk");
     if (!traffic.canStart(actor, route, actor.scale)) continue;
@@ -55,7 +62,8 @@ function start(manager, crew, slots, motion, busy, round) {
   if (kids.length)
     return {
       kids,
-      fetchAfter: turn % 3 === 1 ? 3.25 : 2.2,
+      fetchAfter: excursion ? 7.4 : turn % 3 === 1 ? 3.25 : 2.2,
+      timeout: excursion ? 16 : 9,
       request: { key: "roundup", path, reserveReturn: true },
     };
 }
@@ -96,7 +104,15 @@ export function runRoundups(
       continue;
     }
     if (!clock.trip && t >= clock.next && atDesk(parent)) {
-      clock.trip = start(parent, crew, slots, motion, busy, clock.round);
+      clock.trip = start(
+        parent,
+        crew,
+        slots,
+        motion,
+        busy,
+        clock.round,
+        preview ? null : Math.max(1, seating.sections.length - 1),
+      );
       if (!clock.trip) {
         clock.next = t + 1.3;
         continue;
@@ -119,7 +135,7 @@ export function runRoundups(
         available(all[current.index], actor, busy)
       );
     });
-    if (!trip.kids.length || age > 9) {
+    if (!trip.kids.length || age > trip.timeout) {
       clock.trip = null;
       continue;
     }

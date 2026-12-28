@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { books } from "./library.mjs";
 
 const version = JSON.parse(await readFile("package.json")).version;
-const site = "https://gabecodez.github.io/pipshift/";
+const site = "https://pipshift.tech/";
 const out = "docs/downloads";
 await mkdir(out, {recursive:true});
 const browser = await chromium.launch();

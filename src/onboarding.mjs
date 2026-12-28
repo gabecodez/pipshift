@@ -94,7 +94,7 @@ export function startGuide({
             : "To see local agents, open the desktop app or run the bridge on your computer. You can also connect with a bridge URL and token.",
         ).className = "tour-note";
         const guide = append("a", "Setup instructions ↗");
-        guide.href = "https://gabecodez.github.io/pipshift/manual.html";
+        guide.href = "https://pipshift.tech/manual.html";
         guide.target = "_blank";
         guide.rel = "noopener";
       }

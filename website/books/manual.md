@@ -6,7 +6,7 @@ Start with the kind of work you want to see. A robot can represent a real conver
 
 | If you want to… | Start here |
 | --- | --- |
-| Explore without signing in | [Web demo](https://gabecodez.github.io/pipshift/office.html). Try the example team and its scripted replies. |
+| Explore without signing in | [Web demo](https://pipshift.tech/office.html). Try the example team and its scripted replies. |
 | Follow existing sessions | Desktop app or local bridge. Discovered desks are read-only. |
 | Start a conversation | Desktop app or local browser with launch enabled. Install and sign in to a supported CLI first. |
 | Answer questions from another tool | Connect an adapter that publishes questions or accepts messages. |
@@ -32,7 +32,7 @@ Select a robot for a short conversation or use **Agents** for the full panel. **
 
 ## Install the desktop app
 
-[Choose a package](https://gabecodez.github.io/pipshift/#setup) for the computer that runs your agents. The download button uses browser platform hints. If it offers a choice, check your system settings for the CPU type. Pick **Other platforms** to see every build.
+[Choose a package](https://pipshift.tech/#setup) for the computer that runs your agents. The download button uses browser platform hints. If it offers a choice, check your system settings for the CPU type. Pick **Other platforms** to see every build.
 
 | Platform | What to do after downloading |
 | --- | --- |
@@ -287,4 +287,4 @@ Before screen sharing, check the board, agent names and visible replies. Automat
 
 Quitting the desktop window that started the bridge stops that server. A window attached to an existing server leaves it running. Minimize the owning window to keep its session alive.
 
-> For a presentation, use a fictional team and the public demo. Review the [privacy policy](https://gabecodez.github.io/pipshift/privacy.html) before connecting real work.
+> For a presentation, use a fictional team and the public demo. Review the [privacy policy](https://pipshift.tech/privacy.html) before connecting real work.

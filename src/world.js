@@ -69,13 +69,15 @@ const canvas = document.querySelector("#world");
 const tails = tailLayer(document.querySelector("#labels"));
 export const preview =
   window.parent !== window && location.search === "?preview";
+export const featuredDesk = preview && !location.hash;
 const gl = new T.WebGLRenderer({ canvas, alpha: true, antialias: false });
 gl.shadowMap.enabled = true;
 gl.shadowMap.type = T.PCFShadowMap;
 gl.outputColorSpace = T.SRGBColorSpace;
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-10, 10, 8, -8, 0.1, 100);
-scene.add(new T.HemisphereLight(0xfff6ff, 0xffd8ee, 1.95));
+const daylight = new T.HemisphereLight(0xfff6ff, 0xffd8ee, 1.95);
+scene.add(daylight);
 const sun = new T.DirectionalLight(0xfff0cf, 2);
 sun.target.position.set(7, 0, 3);
 scene.add(sun.target);
@@ -1198,11 +1200,29 @@ function affection(worker, a, reduce) {
   for (const e of eyes) e.scale.y = 0.16;
 }
 
+// The homepage frames one furnished cubicle. Reuse the live desk, worker
+// and mini rigs, but keep office geometry out of its render and shadow pass.
+const stage = featuredDesk ? new T.Scene() : scene;
+if (featuredDesk) {
+  const [x,z] = seats[0];
+  const light = sun.clone();
+  light.target = sun.target.clone();
+  stage.add(daylight.clone(), light, light.target);
+  const base = group(stage, x, 0, z + 0.85);
+  box(base, 0x925770, 0, -0.28, 0, 6.3, 0.46, 6.08);
+  box(base, 0xe29778, 0, -0.13, 0, 6.4, 0.24, 6.18);
+  for (let i = 0; i < 12; i++)
+    box(base, [0xffd5a2, 0xf9bd91, 0xffc894][i % 3], 0, -0.04, (i-5.5)*0.51, 6.36, 0.08, 0.495);
+  desk(x,z,0,stage);
+  batch(stage);
+}
 function robotAtSeat(i) {
   const [x, z] = seats[i];
-  return createRobot(scene, x + chairX, z + chairZ, palettes);
+  return createRobot(stage, x + chairX, z + chairZ, palettes);
 }
-seats.forEach(([x, z], i) => desk(x, z, i));
+seats.forEach(([x, z], i) => {
+  if (!featuredDesk || i) desk(x, z, i);
+});
 // Render the actual dressed model into the wardrobe swatch before the room.
 let fitting, portrait;
 export function tryOn(canvas, agent, data, angle = 0.3) {
@@ -1853,9 +1873,17 @@ export function resize(factor = 1, x = 0, y = 0) {
     bottom: v - (h * scale) / 2,
     top: v + (h * scale) / 2,
   });
+  if (featuredDesk) {
+    const [x, z] = seats[0];
+    const center = new T.Vector3(x, 0.85, z + 0.85);
+    camera.position.copy(center).add(new T.Vector3(10, 10.8, 16));
+    camera.lookAt(center);
+    const unit = Math.max(9.6 / w, 7.06 / h);
+    Object.assign(camera, {left:-w*unit/2, right:w*unit/2, top:h*unit/2, bottom:-h*unit/2});
+  }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  const r = Math.min(0.93, 715 / w, 610 / h);
+  const r = featuredDesk ? Math.min(0.82, 400 / w) : Math.min(0.93, 715 / w, 610 / h);
   if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r))
     gl.setSize(Math.round(w * r), Math.round(h * r), false);
 }
@@ -2518,5 +2546,5 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const audible = dt > 0 && (dialogue || !document.querySelector("dialog[open]"));
   babble(audible ? audio.speaking : 0);
   babyTalking(audible ? audio.baby * 0.82 : 0);
-  gl.render(scene, camera);
+  gl.render(stage, camera);
 }

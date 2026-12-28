@@ -73,3 +73,10 @@ test("the showcases have neutral labels and a compact installer", () => {
   assert.doesNotMatch(read("platform.mjs"), /install summary/);
   assert.doesNotMatch(read("preview.js"), /\bPi\b/);
 });
+
+test("the single-desk poster and public metadata point to the custom site", () => {
+  assert.match(home, /rel="canonical" href="https:\/\/pipshift\.tech\/"/);
+  assert.match(home, /property="og:url" content="https:\/\/pipshift\.tech\/"/);
+  assert.match(home, /<div class="scene">\s*<img\s+src="cubicle\.png"/);
+  assert.ok(existsSync("docs/cubicle.png"));
+});

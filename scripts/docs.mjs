@@ -46,7 +46,7 @@ async function render(page, title, markdown) {
     },
     walkTokens(token) {
       if (token.type !== "link") return;
-      const site = "https://gabecodez.github.io/pipshift/";
+      const site = "https://pipshift.tech/";
       if (token.href.startsWith(site)) {
         token.href = "./" + token.href.slice(site.length);
         return;

@@ -37,6 +37,7 @@ import {
   leave,
   enter,
   preview,
+  featuredDesk,
   showPins,
   playItem,
   officeItems,
@@ -52,7 +53,7 @@ import { Voice } from "./voice.mjs";
 import { demoMind, demoStyle, styleFor } from "./choices.mjs";
 import { updateMessage } from "./bubbles.mjs";
 import { completions, rosterChanges } from "./lifecycle.mjs";
-import { previewLooks, showcase } from "./showcase.mjs";
+import { previewLooks, showcase, deskShowcase } from "./showcase.mjs";
 
 const $ = (s) => document.querySelector(s),
   canvas = $("#world"),
@@ -380,6 +381,15 @@ function demo() {
     ],
     false,
   );
+  if (featuredDesk) {
+    agents = [agents[3], agents[4], agents[5]];
+    for (const mini of agents.slice(1)) {
+      mini.parentId = agents[0].id;
+      mini.harness = agents[0].name;
+      mini.name = babyName(mini.harness);
+    }
+    deskShowcase(agents, 0);
+  }
   decide = demoMind(agents, log, Math.random, upgrades);
   agents.forEach((a) => log(a.name + " · " + (a.question || a.task)));
   sync();
@@ -406,7 +416,8 @@ function tick() {
   if (n === offset) return;
   offset = n;
   if (preview) {
-    showcase(agents, n);
+    if (featuredDesk) deskShowcase(agents, n);
+    else showcase(agents, n);
     sync();
     return;
   }
@@ -543,7 +554,7 @@ function signalPreview(message) {
   );
 }
 if (preview) {
-  agents[2].look = previewLooks.kitty;
+  if (!featuredDesk) agents[2].look = previewLooks.kitty;
   document.body.classList.add("preview");
   if (spinning) document.body.style.background = "transparent";
   if (roomPreview || spinning) $("#labels").hidden = true;

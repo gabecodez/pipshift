@@ -117,7 +117,7 @@ export function installUpdates({ version, mobile, append, action }) {
     !mobile &&
     location.origin === "http://127.0.0.1:8765" &&
     navigator.userAgent.includes(" PipshiftDesktop/1");
-  const pages = !mobile && location.origin === "https://gabecodez.github.io";
+  const pages = !mobile && ["https://gabecodez.github.io", "https://pipshift.tech"].includes(location.origin);
   const banner = append("div", "", document.body);
   banner.id = "releaseNotice";
   banner.hidden = true;

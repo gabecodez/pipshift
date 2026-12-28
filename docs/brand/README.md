@@ -7,4 +7,4 @@ Open samples.html in a browser to inspect the components. Keep this folder toget
 - office.png shows a fictional office. The four Pi PNGs are transparent wardrobe previews. Use the screenshots to explain the product and preserve their proportions.
 - Keep the project license and both font notices with redistributed assets. Third-party harness marks are excluded from this kit.
 
-Full guide at [Pipshift brand and design](https://gabecodez.github.io/pipshift/brand.html). The project's [source repository](https://github.com/gabecodez/pipshift) contains the generator and artwork.
+Full guide at [Pipshift brand and design](https://pipshift.tech/brand.html). The project's [source repository](https://github.com/gabecodez/pipshift) contains the generator and artwork.

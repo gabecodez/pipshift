@@ -64,6 +64,25 @@ export function showcase(agents, seconds) {
   }
 }
 
+// A single desk has enough room for a report, but no aisles to wander into.
+export function deskShowcase([lead, helper, sibling], seconds) {
+  const t = seconds % 20;
+  for (const worker of [lead, helper, sibling]) {
+    worker.state = "working";
+    worker.output = worker.summary = "";
+  }
+  if (t < 3) {
+    lead.state = "thinking";
+    lead.summary = "Checking the layout…";
+  } else if (t >= 6 && t < 13) {
+    lead.state = helper.state = "active";
+    helper.output = "Mobile fits!";
+  } else if (t >= 15 && t < 19) {
+    lead.state = "done";
+    lead.output = "Tests passed!";
+  }
+}
+
 // The homepage renders these looks from Pi's wardrobe. They are only
 // suggestions until a visitor chooses "Wear it" in the interactive demo.
 export const previewLooks = {

@@ -1,6 +1,6 @@
 # Pipshift
 
-[Project site](https://gabecodez.github.io/pipshift/) · [Documentation](https://gabecodez.github.io/pipshift/guide.html) · [Open the web demo](https://gabecodez.github.io/pipshift/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
+[Project site](https://pipshift.tech/) · [Documentation](https://pipshift.tech/guide.html) · [Open the web demo](https://pipshift.tech/office.html) · [Download the desktop app](https://github.com/gabecodez/pipshift/releases/latest) · [MIT license](LICENSE) · [Contributor guide](CONTRIBUTING.md)
 
 **An open-source visual workspace for AI agents.** Choose an installed harness, start a conversation and click the agent to follow up. See your other coding sessions alongside it in a PS1-inspired office.
 
@@ -8,7 +8,7 @@
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
-[Inside Pipshift](https://gabecodez.github.io/pipshift/architecture.html) · [Office manual](https://gabecodez.github.io/pipshift/manual.html) · [Integration handbook](https://gabecodez.github.io/pipshift/integrations.html) · [Brand and design guide](https://gabecodez.github.io/pipshift/brand.html) · [PDF downloads and brand kit](https://gabecodez.github.io/pipshift/guide.html#library)
+[Inside Pipshift](https://pipshift.tech/architecture.html) · [Office manual](https://pipshift.tech/manual.html) · [Integration handbook](https://pipshift.tech/integrations.html) · [Brand and design guide](https://pipshift.tech/brand.html) · [PDF downloads and brand kit](https://pipshift.tech/guide.html#library)
 
 ## Explore the office
 
@@ -20,11 +20,11 @@ Select an avatar for a short conversation. Click a computer for its current task
 
 The agent console accepts `help`, `status`, `output`, `history`, `clear` and `ask <message>`. Use ↑ and ↓ to recall commands. A local managed desk also offers **Open system terminal**. This launches a separate shell in its working folder with your user permissions. OpenCode Build folders persist. Copy important files out of temporary desks before closing them. The local-only `POST /terminal` action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.
 
-The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop rendered by the office itself with a scripted team. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
+The [homepage](https://pipshift.tech/) shows a 20-second loop at one cubicle with a manager and two helpers. Click the scene to enter the interactive demo. The preview stops offscreen and has a pause button. A still image takes its place with reduced motion or without WebGL.
 
-[Talk to an agent](https://gabecodez.github.io/pipshift/#meet) opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the [wardrobe showcase](https://gabecodez.github.io/pipshift/#wardrobe), pet the agent, browse four outfits and open the selected look in the demo.
+[Talk to an agent](https://pipshift.tech/#meet) opens a simulated chat. The microphone stays off until you choose dictation or voice mode. In the [wardrobe showcase](https://pipshift.tech/#wardrobe), pet the agent, browse four outfits and open the selected look in the demo.
 
-[Preview the rooms](https://gabecodez.github.io/pipshift/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
+[Preview the rooms](https://pipshift.tech/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
 
 The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
@@ -128,7 +128,7 @@ The included Python server listens on computer loopback. A phone needs a separat
 
 ### Web and command line
 
-The [public web office](https://gabecodez.github.io/pipshift/office.html) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.
+The [public web office](https://pipshift.tech/office.html) starts with a simulated team. To work with local agents, open the desktop office in your browser or start the server below.
 
 Run the local bridge with Python 3.9 or newer. It includes the built office. No npm install is needed to use it.
 
@@ -251,7 +251,7 @@ Speech bubbles use visible assistant text in a supported record, up to 4,000 cha
 
 A local managed desk accepts same-origin `POST /files` with `{"id":"desk-id"}` to list up to 80 supported text files. Include a listed relative `name` to preview up to 32 KiB. The viewer skips hidden files and links. It cannot browse detected projects. Closing a managed desk removes its temporary folder.
 
-Adapters may publish `"context":{"used":12000,"limit":64000}`, `"files":[{"name":"plan.md","text":"Draft"}]` and a short `failure` string on a snapshot. Shared text is visible to clients of the feed. See the [integration handbook](https://gabecodez.github.io/pipshift/integrations.html) for the limits.
+Adapters may publish `"context":{"used":12000,"limit":64000}`, `"files":[{"name":"plan.md","text":"Draft"}]` and a short `failure` string on a snapshot. Shared text is visible to clients of the feed. See the [integration handbook](https://pipshift.tech/integrations.html) for the limits.
 
 ### Context compaction and handoffs
 

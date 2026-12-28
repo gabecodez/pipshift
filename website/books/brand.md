@@ -215,4 +215,4 @@ Use a 1200 × 630 canvas with 64 px outer margins. Place the mark and product na
 3. Test keyboard navigation, touch, long labels and reduced motion. Review the room at the smallest published size.
 4. Compare screen and print. Enable background graphics for a browser reprint. Use the prepared PDF for predictable pagination.
 
-> The [brand kit](https://gabecodez.github.io/pipshift/downloads/pipshift-brand-kit.zip) includes original artwork, palette, web fonts, tokens and component examples. Third-party harness logos are separate from the Pipshift identity.
+> The [brand kit](https://pipshift.tech/downloads/pipshift-brand-kit.zip) includes original artwork, palette, web fonts, tokens and component examples. Third-party harness logos are separate from the Pipshift identity.

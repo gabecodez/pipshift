@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { outfit } from "./src/outfits.mjs";
-import { previewLooks, showcase } from "./src/showcase.mjs";
+import { previewLooks, showcase, deskShowcase } from "./src/showcase.mjs";
 
 test("the preview loops, with silent breaks and both chats and meetings", () => {
   const cast = Array.from({ length: 4 }, (_, id) => ({ id }));
@@ -37,4 +37,16 @@ test("the four homepage outfits use wardrobe options and have preview sprites", 
     assert.deepEqual(outfit(clothes), clothes);
     assert(existsSync(new URL(`./docs/pi-${name}.png`, import.meta.url)));
   }
+});
+
+test("the header stays at one desk through a review and a celebration", () => {
+  const team = [{id:3}, {id:4,parentId:3}, {id:5,parentId:3}];
+  const seen = new Set();
+  for (let t=0; t<=40; t++) {
+    deskShowcase(team, t);
+    seen.add(team[0].state);
+    assert(team.every(a => !a.outing && !a.meeting));
+    assert.equal(team[1].output !== "", t%20 >= 6 && t%20 < 13);
+  }
+  assert.deepEqual([...seen], ["thinking","working","active","done"]);
 });

@@ -177,6 +177,7 @@ class StudioTest(TestCase):
                     conn.close()
                     return res.status
                 self.assertEqual(403, post("https://gabecodez.github.io", "/create"))
+                self.assertEqual(403, post("https://pipshift.tech", "/create"))
                 self.assertEqual(403, post("http://127.0.0.1:8080", "/prompt"))
                 for path in ("/terminal", "/files", "/providers", "/models", "/handoff"):
                     self.assertEqual(403, post("https://gabecodez.github.io", path))

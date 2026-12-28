@@ -25,7 +25,7 @@ from terminal_preview import preview
 HOST = "127.0.0.1"
 PORT = 8765
 LOCAL = f"http://{HOST}:{PORT}"
-ORIGINS = {LOCAL, "http://127.0.0.1:8080", "https://gabecodez.github.io"}
+ORIGINS = {LOCAL, "http://127.0.0.1:8080", "https://gabecodez.github.io", "https://pipshift.tech"}
 ASSETS = Path(__file__).resolve().parent / "docs"
 TYPES = {"office.html": "text/html", "club.js": "text/javascript", "style.css": "text/css",
          "thought.svg": "image/svg+xml", "thought-tail.svg": "image/svg+xml",

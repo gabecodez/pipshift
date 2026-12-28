@@ -97,7 +97,7 @@ export function harnessPicker({
       );
       const guide = append("a", "Launch commands and setup ↗", details);
       guide.href =
-        "https://gabecodez.github.io/pipshift/guide.html#launch-profiles";
+        "https://pipshift.tech/guide.html#launch-profiles";
       guide.target = "_blank";
       guide.rel = "noopener";
       if (warning) append("p", warning, details);

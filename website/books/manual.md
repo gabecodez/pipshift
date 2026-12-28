@@ -167,7 +167,7 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 ## Manage a team
 
-A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
+A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. A mini that slips hops right back up if it is still working. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
 
 {{hierarchy}}
 
@@ -217,7 +217,7 @@ The speaker button enables typing, footsteps, babble, roundup calls and replies,
 
 Take the center aisle through the back hallway to the kitchen. Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
-With the gym enabled, agents do two sets of five presses in 16 seconds on the mat. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+Follow the first aisle behind reception past the conference room to the gym. Agents do two sets of five presses in 16 seconds on the mat. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 

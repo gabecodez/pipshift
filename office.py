@@ -85,7 +85,7 @@ def environment(rows, uid=None, upgrades=None):
         "bulletinBoard": {"location": "reception corridor", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "through the back hallway", "stations": ["water", "snack"],
                     "busy": any((a.get("outing") or {}).get("kind") in ("snack","water") for a in rows)},
-        "gym": {"location": "left" if upgrades.get("extraRooms") else "front right", "stations": ["dumbbells"],
+        "gym": {"location": "back right, along the first aisle", "stations": ["dumbbells"],
                 "busy": any((a.get("outing") or {}).get("kind") == "gym" for a in rows)},
         "lobby": {"location": "front entrance", "service": "office status"},
         "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}

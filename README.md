@@ -28,7 +28,7 @@ The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop ren
 
 The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
-Working minis hop onto the edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Typing sounds start when their hands reach the keys.
+Working minis hop onto the edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Occasionally a mini loses its balance, lands beside the desk and hops back up if it still has work. Typing sounds start when its hands reach the keys.
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, follow the central aisle to the next row or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
@@ -56,7 +56,7 @@ Select the cubicle hall or a conference room, choose available managers and pres
 
 ### Thinking and workout breaks
 
-Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The default gym sits beside the lobby. Available agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
+Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The first conference room occupies the space behind reception. Follow the same aisle past the table to reach the shared gym. Available agents do two sets of five dumbbell presses with a breather in between. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
 
 ### Bulletin board and kitchen
 

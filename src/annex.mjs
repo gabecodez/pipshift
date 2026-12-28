@@ -30,7 +30,7 @@ export function buildAnnex({
   secondRoom,
   upgrades,
   passage,
-  corridor,
+  wing,
   finish,
   target,
   wall,
@@ -65,12 +65,12 @@ export function buildAnnex({
       );
     }
   }
-  floor(10.05, 5.845, 4.8, passage);
-  floor(10.05, -5.85, 4.8, corridor, 5.845);
-  wall(10.05, -5.68, 4.8, 0, corridor);
-  floor(17.15, -5.85, 9.4, room, 3.58);
+  // Keep the approach underfoot even when only the gym is enabled.
+  floor(10.05, -5.85, 4.8, passage);
+  wall(10.05, -5.68, 4.8, 0, passage);
+  floor(14.75, -5.85, 4.6, wing, 3.58);
+  wall(14.75, -5.68, 4.6, 0, wing);
   floor(17.15, 3.58, 9.4, secondRoom);
-  wall(17.15, -5.68, 9.4, 0, room);
   function partition(x, z, w, turn = 0, h = 1.85, owner = room) {
     const p = group(owner, x, 0, z);
     p.rotation.y = turn;
@@ -80,7 +80,7 @@ export function buildAnnex({
     for (const end of [-1, 0, 1])
       box(p, finish.post, end * (w / 2 - 0.06), h / 2, 0, 0.12, h, 0.16);
   }
-  partition(17.15, 3.52, 9.4, 0, 1.24);
+  partition(14.75, 3.52, 4.6, 0, 1.24, wing);
   partition(17.15, 12.17, 9.4, 0, 0.78, secondRoom);
   const rooms = [];
   function conference(row, owner = room, base = office) {
@@ -90,8 +90,9 @@ export function buildAnnex({
     const accent = [0x54c5b6, 0xb495eb, 0xff9883, 0x88b9fc, 0xffc553][row % 5],
       trim = [0x2d8b94, 0x75539e, 0xbc5569, 0x486bb1, 0xc58740][row % 5];
     const label = "Conference " + venue.toUpperCase();
-    partition(12.45, z - 0.03, 4.98, Math.PI / 2, 1.85, owner);
-    partition(21.76, z + 1.85, 8.46, Math.PI / 2, 0.76, owner);
+    partition(x - 4.7, z - 0.03, 4.98, Math.PI / 2, 1.85, owner);
+    if (first) partition(x + 4.7, z - 0.03, 4.98, Math.PI / 2, 1.24, owner);
+    else partition(x + 4.61, z + 1.85, 8.46, Math.PI / 2, 0.76, owner);
     const p = group(owner, x, 0, z);
     // Inlaid carpet, trestle legs, a stack of papers and a little microphone.
     box(p, trim, 0, 0.007, 0.8, 8.58, 0.014, 5.54);

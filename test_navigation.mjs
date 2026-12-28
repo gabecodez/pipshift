@@ -35,11 +35,10 @@ const crew = seats.flatMap((s) => [miniHome(s, 0), miniHome(s, 1)]);
 test("all chair, meeting, kitchen and exit routes clear the walls, counters and cubicles", () => {
   // Use the rendered furniture footprints, independent of the path planner.
   const blocks = [
-    [-7.75, 3.45, -7.2, 45],
-    [-7.75, -5.85, -7.2, -0.19],
-    [-13.99, -5.85, -13.55, 3.55],
-    [-13.4, -5.75, -7.6, -3.5],
-    [-13.3, 2.38, -11.56, 3],
+    [-7.75, -5.85, -7.2, 45],
+    [17.6, -5.1, 23.3, -3.72],
+    [22.41, 1.02, 22.95, 2.72],
+    [23.2, -5.85, 23.45, 3.55],
     [-7.65, -5.85, -1.7, -5.4],
     [1.7, -5.85, 12.45, -5.4],
     [-1.82, -9.63, -1.56, -5.8],
@@ -50,13 +49,14 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
     [8.42, 3.3, 11.68, 4.06],
     [8, 7.6, 12.18, 8.87],
     [9.1, 6.3, 11, 7.6],
-    [12.45, -5.85, 21.84, -5.4],
-    [12.45, 3.4, 21.85, 3.64],
-    ...[-2.84, 5.81].flatMap((z) => [
-      [12.35, z - 2.52, 12.55, z + 2.46],
-      [21.66, z - 2.38, 21.86, z + 6.08],
-      [15.03, z - 0.985, 19.27, z + 0.985],
-    ]),
+    [12.45, -5.85, 23.45, -5.4],
+    [12.45, 3.4, 23.45, 3.64],
+    [7.55, -5.36, 7.75, -0.38],
+    [16.95, -5.36, 17.15, -0.38],
+    [10.23, -3.825, 14.47, -1.855],
+    [12.35, 3.29, 12.55, 8.27],
+    [21.66, 3.43, 21.86, 11.89],
+    [15.03, 4.825, 19.27, 6.795],
     ...[1, 2, 3, 4].flatMap((row) =>
       [-1, 1].map((side) => {
         const x = side * 4.43,
@@ -106,7 +106,6 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
       hallPath(h, [0, 1], 1, 4),
       roundupPath(h),
       gymPath(h),
-      gymPath(h, true),
       kitchenPath(h, true),
       kitchenPath(h, false),
       meetingPath(h),
@@ -288,5 +287,18 @@ test("project bays stay together across interleaved rows, minis and duplicate na
     const path = conferencePath(start, room, 0, 4);
     assert.equal(path.at(-1).z, tableCenter(room).z);
     assert.ok(Math.abs(tableCenter(room).z - rowZ(row)) < 1);
+  }
+});
+
+test("a full meeting and its challenger leave the gym aisle clear", () => {
+  const aisle = gymPath(homes[1]);
+  const visitors = [0, 1, 2, 3].map((i) =>
+    conferencePath(homes[i], "a", i, 4).at(-1),
+  );
+  visitors.push(disputePath(homes[4], "a").at(-1));
+  for (const [i, spot] of visitors.entries()) {
+    assert(!conflicts(aisle, [spot], 2.06));
+    for (const other of visitors.slice(i + 1))
+      assert(spot.distanceTo(other) > 2.06);
   }
 });

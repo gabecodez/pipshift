@@ -27,7 +27,7 @@ class OfficeTest(unittest.TestCase):
             self.assertEqual(list(scene["conferenceRooms"]), ["a"])
             self.assertEqual(scene["kitchen"]["location"], "through the back hallway")
             self.assertEqual(scene["bulletinBoard"]["location"], "reception corridor")
-            self.assertEqual(scene["gym"]["location"], "front right")
+            self.assertEqual(scene["gym"]["location"], "back right, along the first aisle")
             self.assertTrue(all(key in scene for key in ("lobby", "kitchen", "gym", "entrance")))
             self.office.configure(dict.fromkeys(self.office.upgrades, False))
             self.assertNotIn("lobby", environment(self.team, upgrades=self.office.upgrades))

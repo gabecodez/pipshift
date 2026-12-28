@@ -13,74 +13,38 @@ function dumbbell(owner, color) {
 }
 
 // One shared room, reached through the opening on the first cross aisle.
-export function buildGym({
-  room,
-  wall,
-  windowPane,
-  finish,
-  target,
-  scene,
-  shared = false,
-}) {
-  const gym = group(room, shared ? 17.15 : gymX, 0, shared ? 7.94 : -1.15);
-  if (shared) {
-    box(gym, finish.base, 0, -0.56, 0, 9.4, 0.28, 8.7);
-    box(gym, finish.edge, 0, -0.34, 0, 9.52, 0.38, 8.8);
-    box(gym, finish.lip, 0, -0.14, 0, 9.56, 0.19, 8.83);
-    for (let i = -6; i <= 6; i++)
-      box(
-        gym,
-        i % 2 ? finish.tile : finish.frame,
-        0,
-        -0.05,
-        i * 0.67,
-        9.4,
-        0.1,
-        0.66,
-      );
-    for (const side of [-1, 1]) {
-      box(gym, finish.panel, side * 4.6, 0.54, -1.49, 0.18, 1.08, 5.64);
-      box(gym, finish.trim, side * 4.6, 1.1, -1.49, 0.24, 0.1, 5.7);
-    }
-    box(gym, finish.panel, 0, 0.86, -4.24, 9.4, 1.72, 0.18);
-    box(gym, finish.trim, 0, 1.74, -4.24, 9.4, 0.12, 0.24);
-  } else {
-    box(gym, finish.base, 0, -0.56, 0, 6.4, 0.28, 9.4);
-    box(gym, finish.edge, 0, -0.34, 0, 6.55, 0.38, 9.5);
-    box(gym, finish.lip, 0, -0.14, 0, 6.6, 0.19, 9.55);
-    for (let i = 0; i < 13; i++)
-      box(
-        gym,
-        i % 2 ? finish.tile : finish.frame,
-        0,
-        -0.05,
-        (i - 6) * 0.72,
-        6.4,
-        0.1,
-        0.71,
-      );
-    wall(gymX, -5.68, 6.45, 0);
-    windowPane(wall(gymX - 3.09, -1.15, 9.4, Math.PI / 2), 0, 4.25);
-  }
+export function buildGym({ room, wall, finish, target, scene }) {
+  const gym = group(room, gymX, 0, gymZ);
+  box(gym, finish.base, 0, -0.56, 0, 6.4, 0.28, 9.4);
+  box(gym, finish.edge, 0, -0.34, 0, 6.55, 0.38, 9.5);
+  box(gym, finish.lip, 0, -0.14, 0, 6.6, 0.19, 9.55);
+  for (let i = 0; i < 13; i++)
+    box(
+      gym,
+      i % 2 ? finish.tile : finish.frame,
+      0,
+      -0.05,
+      (i - 6) * 0.72,
+      6.4,
+      0.1,
+      0.71,
+    );
+  wall(gymX, -5.68, 6.45, 0);
+  // Keep the front edge low so the workout is visible from the lobby.
+  box(gym, finish.panel, 3.1, 0.45, 0, 0.18, 0.9, 9.4);
+  box(gym, finish.sill, 3.1, 0.95, 0, 0.22, 0.1, 9.4);
+  box(gym, finish.panel, 0, 0.42, 4.6, 6.4, 0.84, 0.18);
+  box(gym, finish.trim, 0, 0.89, 4.6, 6.4, 0.1, 0.22);
   for (const [height, color, size] of [
     [0.01, ink, 4.35],
     [0.035, paper, 4.18],
     [0.06, 0x78d9c5, 4.02],
   ]) {
-    box(gym, color, 0, height, gymZ + 1.15, size, 0.025, size + 0.26);
+    box(gym, color, 0, height, 0, size, 0.025, size + 0.26);
   }
   for (const side of [-1, 1])
     for (let i = -1; i <= 1; i++)
-      box(
-        gym,
-        paper,
-        i * 0.39,
-        0.08,
-        gymZ + 1.15 + side * 1.8,
-        0.24,
-        0.02,
-        0.08,
-      );
+      box(gym, paper, i * 0.39, 0.08, side * 1.8, 0.24, 0.02, 0.08);
   // Free weights and a pixel heart over the rack.
   const rack = group(gym, -0.45, 0, -3.42);
   for (const side of [-1, 1])
@@ -132,13 +96,13 @@ export function buildGym({
     cyl(
       gym,
       [rose, 0x7ec8ff, gold][i],
-      (shared ? 2.4 : -2.3) + i * 0.58,
+      2.43,
       0.53,
-      shared ? 2.95 : 3.8,
+      2.44+i*0.58,
       0.262,
       1.06,
     );
-  target(gym, "Gym", 0, 0.7, 0, shared ? 9.2 : 5.8, 1.5, 8.7);
+  target(gym, "Gym", 0, 0.7, 0, 5.8, 1.5, 8.7);
   const weights = [dumbbell(scene, rose), dumbbell(scene, rose)];
   for (const w of weights) w.visible = false;
   return { weights };

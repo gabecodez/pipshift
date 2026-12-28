@@ -86,3 +86,47 @@ test("walking, leaving and reduced motion never produce phantom typing", () => {
   assert.equal(keys.scale.x, 1);
   assert.equal(keys.rotation.y, 1.28);
 });
+
+test("a slip lands in the reserved spot and only a working mini springs back", () => {
+  for (const resume of [true, false]) {
+    const seat = [0, 0],
+      home = miniHome(seat, 0);
+    const a = { home, position: home.clone(), visible: true, balanceIn: 0 };
+    const pair = () => [new Group(), new Group()];
+    const worker = {
+      p: new Group(),
+      head: new Group(),
+      body: new Group(),
+      eyes: pair(),
+      hands: pair(),
+      feet: pair(),
+      mouth: new Group(),
+    };
+    const step = (work) => climb(a, home, 0, 0, work, 0.05, false);
+    let plan;
+    for (let i = 0; i < 12 && plan?.slip == null; i++) plan = step(true);
+    assert.equal(plan.slip, 0);
+    for (let i = 0; i < 21; i++) {
+      plan = step(resume);
+      assert(!plan.typing);
+      worker.p.position.copy(a.position);
+      onDesk(worker, plan, seat, i * 0.05, false);
+      assert(worker.p.position.y >= 0);
+      assert(a.position.equals(home));
+    }
+    assert(worker.p.position.equals(home));
+    for (let i = 0; i < 12; i++) plan = step(resume);
+    if (resume) assert(plan.typing && a.balanceIn > 30);
+    else assert.equal(plan, null);
+  }
+});
+
+test("reduced motion never starts a fall and can stop one in progress", () => {
+  const home = miniHome([0, 0], 1);
+  const a = { home, position: home.clone(), visible: true, balanceIn: 0 };
+  const step = (reduce) => climb(a, home, 0, 1, true, 0.1, reduce);
+  assert(step(true).typing);
+  assert.equal(step(false).slip, 0);
+  assert(step(true).typing);
+  assert.equal(a.perch.slip, undefined);
+});

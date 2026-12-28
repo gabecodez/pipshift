@@ -125,15 +125,13 @@ function plant(p, x, y, z, s = 1, color = paper) {
 const room = group(scene);
 // Separate roots keep baked geometry, hit testing and shadow maps in sync.
 export const upgrades = settings();
-const commonGym = group(scene),
-  gymRoom = group(scene),
-  closedLeft = group(scene),
+const gymRoom = group(scene),
   kitchenRoom = group(scene),
   conferenceRoom = group(scene),
   secondRoom = group(scene),
   lobby = group(scene),
   passage = group(scene),
-  corridor = group(scene);
+  wing = group(scene);
 const conferenceRows = [];
 const interior = interiors({ mat, group, box, cyl, batch });
 const finish = interior.finishes;
@@ -226,10 +224,7 @@ function windowPane(p, x, w) {
   if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
 }
 for (const x of [-2.07, 2.07]) windowPane(left, x, 3.38);
-// Short partition beside the gym leaves the west end of the first aisle open.
-windowPane(wall(-7.49, -1.2, 9.3, Math.PI / 2, closedLeft), 0, 4.2);
-box(gymRoom, finish.trim, -7.49, 0.39, -2.94, 0.18, 0.78, 5.5);
-box(gymRoom, finish.sill, -7.49, 0.8, -2.94, 0.22, 0.09, 5.5);
+windowPane(wall(-7.49, -1.2, 9.3, Math.PI / 2), 0, 4.2);
 windowPane(back, -4.35, 4.1);
 function books(p, x, y, z, n) {
   for (let i = 0; i < n; i++) {
@@ -275,7 +270,7 @@ for (let i = 0; i < 6; i++) {
 }
 const wallArt = group(board);
 interior.artwork(wallArt);
-const clock = group(back, 10.05, 3.06, 0.23);
+const clock = group(back, 8.74, 3.06, 0.23);
 for (let i = 0; i < 2; i++)
   cyl(
     clock,
@@ -515,19 +510,11 @@ target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
-const sharedGym = buildGym({
-  room: commonGym,
-  finish,
-  scene,
-  target,
-  shared: true,
-});
 const gym = buildGym({
   room: gymRoom,
   scene,
   finish,
   wall: (...args) => wall(...args, gymRoom),
-  windowPane,
   target,
 });
 let workouts = workoutSchedule(),
@@ -554,7 +541,7 @@ const animateAnnex = buildAnnex({
   office: room,
   lobby,
   passage,
-  corridor,
+  wing,
   finish,
   target,
   wall,
@@ -571,9 +558,8 @@ function available({ owner }) {
   return true;
 }
 function refreshRooms() {
-  gymRoom.visible = upgrades.gym && upgrades.extraRooms;
-  commonGym.visible = upgrades.gym && !upgrades.extraRooms;
-  closedLeft.visible = !gymRoom.visible;
+  gymRoom.visible = upgrades.gym;
+  wing.visible = upgrades.gym || upgrades.conference;
   kitchenRoom.visible = upgrades.kitchen;
   hallPlug.visible = !upgrades.kitchen;
   lobby.visible = upgrades.reception;
@@ -768,7 +754,10 @@ const sharing = new Map();
 const miniTyping = new Set();
 function perchMini(worker, perch, time, reduce) {
   const { bay, amount } = perch;
-  sharing.set(bay, Math.max(sharing.get(bay) ?? 0, amount));
+  sharing.set(
+    bay,
+    Math.max(sharing.get(bay) ?? 0, perch.recovering ? 1 : amount),
+  );
   onDesk(worker, perch, seats[bay], time, reduce);
   if (perch.typing) miniTyping.add(bay);
 }
@@ -1561,7 +1550,7 @@ function breaks(agents, groups, t, bays, plans) {
     const snack = kind === "snack";
     const path =
       kind === "gym"
-        ? gymPath(pets[bays[i]].home, commonGym.visible)
+        ? gymPath(pets[bays[i]].home)
         : kitchenPath(pets[bays[i]].home, snack);
     outing = {
       i,
@@ -1737,14 +1726,12 @@ for (const { p } of pets) p.traverse((o) => (o.castShadow = false));
 for (const root of [
   room,
   gymRoom,
-  commonGym,
-  closedLeft,
   kitchenRoom,
   hallPlug,
   conferenceRoom,
   secondRoom,
   passage,
-  corridor,
+  wing,
 ])
   batch(root);
 refreshRooms();
@@ -1772,8 +1759,14 @@ export function resize(factor = 1, x = 0, y = 0) {
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
-  const west = gymRoom.visible ? -14.1 : -7.65;
-  const east = upgrades.conference || commonGym.visible ? 21.85 : 12.45;
+  const west = -7.65;
+  const east = upgrades.gym
+    ? 23.45
+    : upgrades.extraRooms
+      ? 21.85
+      : upgrades.conference
+        ? 17.05
+        : 12.45;
   const shrink = 35.95 - (east - west);
   const hasHall = kitchenRoom.visible && !focus;
   const height = hasHall ? 26.7 : 24.6 - shrink * 0.31;
@@ -2037,8 +2030,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   if (dialogue?.id !== null)
     face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   breaks(agents, groups, t, bays, plans);
-  for (const weight of [...gym.weights, ...sharedGym.weights])
-    weight.visible = false;
+  for (const weight of gym.weights) weight.visible = false;
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
@@ -2316,13 +2308,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       protest(pets[i], protester.age, protester.reply, reduce, other);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
-    if (training)
-      exercise(
-        pets[i],
-        (commonGym.visible ? sharedGym : gym).weights,
-        atStation,
-        reduce,
-      );
+    if (training) exercise(pets[i], gym.weights, atStation, reduce);
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
       if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));

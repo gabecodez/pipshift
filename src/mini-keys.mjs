@@ -21,6 +21,16 @@ export function climb(actor, dest, bay, slot, wantsKeys, dt, reduce) {
     actor.home.equals(dest);
   const up =
     ready && wantsKeys && (!old || (old.bay === bay && old.slot === slot));
+  // Finish a fall even if the task changes midair. The floor reservation
+  // stays put until landing, and only a still-working mini climbs back up.
+  if (old?.slip != null && !reduce) {
+    old.slip += dt;
+    if (old.slip < 1.08) return old;
+    delete old.slip;
+    old.amount = 0;
+    old.recovering = true;
+  }
+  if (old && reduce) delete old.slip;
   const target = up ? 1 : 0;
   const amount = reduce
     ? target
@@ -35,12 +45,28 @@ export function climb(actor, dest, bay, slot, wantsKeys, dt, reduce) {
   const perch = (actor.perch ??= { bay, slot });
   perch.amount = amount;
   perch.typing = up && amount === 1;
+  if (perch.typing) delete perch.recovering;
+  if (perch.typing && !reduce && dt > 0) {
+    // Count only actual typing time. Stagger siblings and vary later
+    // mishaps without tying the odds to the display's frame rate.
+    actor.balanceIn ??= 8 + slot * 6 + Math.random() * 5;
+    actor.balanceIn -= dt;
+    if (actor.balanceIn <= 0) {
+      actor.balanceIn = 32 + Math.random() * 24;
+      perch.slip = 0;
+      perch.typing = false;
+    }
+  }
   return perch;
 }
 
 export function onDesk(worker, perch, seat, t, reduce) {
   const { p, hands, head, feet, body } = worker;
   const { slot, amount } = perch;
+  if (perch.slip != null) {
+    tumble(worker, seat, slot, perch.slip);
+    return;
+  }
   const slide = Math.max(0, (amount - 0.35) / 0.65);
   const spring = Math.sin(Math.PI * amount);
   p.position.x += (seat[0] + lane(slot) * 0.95 - p.position.x) * slide;
@@ -69,6 +95,48 @@ export function onDesk(worker, perch, seat, t, reduce) {
       side * 0.38 + 0.11 * Math.sin(time * 5),
       perch.typing ? 1.17 + 0.13 * side * beat : 1.24 + spring,
       perch.typing ? 0.92 + 0.09 * side * beat : 0.44,
+    );
+  }
+}
+
+// Windmill, slip backwards over the edge, squash on landing and spring up.
+// The root only turns around Y, so its shadow stays flat on the floor.
+function tumble(worker, seat, slot, age) {
+  const { p, body, head, hands, feet, eyes, mouth } = worker;
+  const side = slot ? 1 : -1;
+  const windup = Math.min(1, age / 0.34);
+  const fall = Math.min(1, Math.max(0, (age - 0.34) / 0.48));
+  const land = Math.max(0, (age - 0.82) / 0.26);
+  const flail = Math.sin(Math.PI * Math.min(1, age / 0.82));
+  const squash = Math.sin(Math.PI * land);
+  const reach = 1 - fall;
+  p.position.x += (seat[0] + lane(slot) * 0.95 - p.position.x) * reach;
+  p.position.z +=
+    (seat[1] + 1.49 - p.position.z) * reach +
+    0.23 * windup * reach +
+    0.19 * Math.sin(Math.PI * fall);
+  p.position.y = top * (1 - fall * fall) + 0.26 * fall * reach;
+  p.rotation.y = Math.PI + side * 0.92 * flail;
+  body.rotation.z =
+    side *
+    (0.24 * Math.sin(age * 19) * flail + 0.55 * Math.sin(Math.PI * fall));
+  body.position.y = -0.6 - 0.24 * squash;
+  head.rotation.x = 0.22 - 0.68 * flail + 0.27 * squash;
+  head.rotation.z = -body.rotation.z * 0.42;
+  mouth.scale.y = 1 + 3 * flail;
+  for (const [i, hand] of hands.entries()) {
+    const sign = i ? 1 : -1;
+    const wave = sign * Math.sin(age * 29);
+    eyes[i].scale.y = 1 + 0.38 * flail - 0.94 * squash;
+    hand.position.set(
+      sign * (0.44 + 0.49 * flail),
+      1.2 + (0.92 + 0.6 * wave) * flail,
+      0.47,
+    );
+    feet[i].position.set(
+      sign * 0.24,
+      0.2 + flail * (0.25 + 0.24 * wave),
+      -0.22 * flail,
     );
   }
 }

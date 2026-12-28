@@ -54,7 +54,9 @@ export function exitPath(home) {
 }
 export function disputePath(home, venue) {
   const row = venueRow(venue);
-  return [...cross(home, row, 13.65), point(13.65, aisle(row) - 1.5)];
+  const x = tableCenter(venue).x - 3.45;
+  // Leave the through aisle open to the gym during a booking dispute.
+  return [...cross(home, row, x), point(x, aisle(row) - 2.2)];
 }
 
 // Give each speaker a dedicated approach so a late arrival can always
@@ -70,12 +72,16 @@ export const venueRow = (key) =>
 export function conferencePath(home, venue, index, size) {
   const row = venueRow(venue);
   const slot = [0, 3, 1, 2][index];
-  const x = size === 3 && index === 2 ? 17.15 : 13.7 + slot * 2.3;
+  const center = tableCenter(venue).x;
+  const x = size === 3 && index === 2 ? center : center + (slot - 1.5) * 2.3;
   const z = aisle(row) - (index < 2 ? 4.45 : 2.26);
   return [...cross(home, row, x), point(x, z)];
 }
 export function tableCenter(venue) {
-  return point(17.15, aisle(venueRow(venue)) - 4.45);
+  const row = venueRow(venue);
+  // The first room opens directly off the cubicles. Later rows leave
+  // space for the reception corridor and its entrance.
+  return point(row === 0 ? 12.35 : 17.15, aisle(row) - 4.45);
 }
 function cross(home, row, x) {
   const from = rowOf(home);
@@ -111,13 +117,10 @@ export function hallPath(home, group, i, lastRow) {
     point(Math.sign(slot) * 2.23, z),
   ];
 }
-export const gymX = -10.7,
+export const gymX = 20.25,
   gymZ = -1.15;
-export function gymPath(home, shared = false) {
-  if (shared) return [...cross(home, 1, 17.15), point(17.15, 8)];
-  // Stand toward the aisle edge of the mat, clear of the near window frame.
-  const x = gymX + 0.68;
-  return [...cross(home, 0, x), point(x, gymZ - 0.42)];
+export function gymPath(home) {
+  return [...cross(home, 0, gymX), point(gymX, gymZ)];
 }
 // The center aisle continues through the opening in the back wall.
 // Turn toward the cooler only after clearing the hallway.

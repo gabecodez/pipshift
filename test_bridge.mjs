@@ -15,9 +15,28 @@ test("rosters keep seat order even with children first and omitted notes", () =>
   const other = { ...lead, id: "other", managed: true, history: [] };
   const agents = Object.freeze([mini, other, lead]);
   assert.deepEqual(parseOffice({ agents }), {
-    roster: [other, lead, mini],
+    roster: [other, lead, { ...mini, harness: "Pi", name: "Baby Pi" }],
     notes: [],
   });
+});
+
+test("siblings share their harness name but keep distinct IDs and tasks", () => {
+  const one = { ...mini, harness: "Codex", name: "1", task: "Write" };
+  const two = { ...one, id: "two", name: "Codex · 2", task: "Review" };
+  const { roster, notes } = parseOffice({
+    agents: [two, lead, one],
+    notes: [{ agentId: "two", author: "2", id: "n", text: "Hi", created: 1 }],
+  });
+  assert.deepEqual(
+    roster.map((a) => [a.id, a.name, a.task]),
+    [
+      ["lead", "Pi", "Build"],
+      ["two", "Baby Codex", "Review"],
+      ["mini", "Baby Codex", "Write"],
+    ],
+  );
+  assert.equal(notes[0].author, "Baby Codex");
+  assert.equal(two.name, "Codex · 2");
 });
 
 test("reject duplicate IDs, missing managers, and nested minis", () => {

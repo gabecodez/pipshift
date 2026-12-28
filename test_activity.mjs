@@ -5,7 +5,7 @@ import { updateMessage } from "./src/bubbles.mjs";
 
 test("turns remain busy without showing keyboard activity", () => {
   for (const [state, pose] of [
-    ["active", "neutral"],
+    ["active", "listening"],
     ["thinking", "thinking"],
     ["working", "typing"],
   ]) {
@@ -24,10 +24,11 @@ test("social actions, questions and breaks interrupt both desk poses", () => {
       { talkingTo: 0 },
       { meeting: "team" },
       { outing: { kind: "snack" } },
-      { question: "Proceed?" },
     ]) {
       assert.equal(deskPose({ state, ...event }), "neutral");
     }
+    assert.equal(deskPose({ state, question: "Proceed?" }), "asking");
+    assert.equal(deskPose({ state, question: "Proceed?" }, true), "neutral");
     assert.equal(deskPose({ state }, true), "neutral");
   }
 });
@@ -46,7 +47,7 @@ test("a thinking bubble closes when the agent starts doing work", () => {
   assert(!working.text);
 });
 
-import { ponder } from "./src/play-poses.mjs";
+import { ponder, deskGesture } from "./src/play-poses.mjs";
 import { Vector3 } from "three";
 
 test("thinking leans both ways and rests in a still chin pose with reduced motion", () => {
@@ -123,4 +124,20 @@ test("both weights follow the hands and stay still in reduced motion", () => {
   const still = weights[0].position.y;
   exercise(robot, weights, 0.7, true);
   assert.equal(weights[0].position.y, still);
+});
+
+test("a seated hand raise, resting hands and alternating keystrokes are distinct", () => {
+  function sample(pose, t, reduce = false) {
+    const worker = { head: new Group(), hands: [new Group(), new Group()] };
+    deskGesture(worker, pose, t, reduce);
+    return worker.hands.map((hand) => hand.position);
+  }
+  const [low, high] = sample("asking", 1);
+  assert.ok(low.y < 1.5 && high.y > 2.5);
+  assert.deepEqual(sample("listening", 1), sample("listening", 2));
+  const [left, right] = sample("typing", Math.PI / 26);
+  const [nextLeft, nextRight] = sample("typing", (3 * Math.PI) / 26);
+  assert.ok(left.y < right.y && nextLeft.y > nextRight.y);
+  for (const pose of ["asking", "listening", "typing"])
+    assert.deepEqual(sample(pose, 1, true), sample(pose, 2, true));
 });

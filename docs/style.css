@@ -1535,28 +1535,3 @@ body:has(dialog[open]) #releaseNotice { display: none; }
 }
 .upgrades input { margin: 0; flex: none; width: 18px; height: 18px; accent-color: #357d72; }
 .hall-booking { font: 17px Pixel, monospace; padding: 4px 9px; margin-bottom: 10px; }
-.desk-status {
-  --state: #ffe397;
-  position: absolute;
-  transform: translate(-50%,-50%);
-  background: #fff8e9;
-  border: 2px solid var(--ink);
-  box-shadow: 0 2px var(--ink);
-  font: 14px/1.1 Pixel,monospace;
-  pointer-events: none;
-  text-align: center;
-  white-space: nowrap;
-}
-.desk-status > * { display: block; overflow: hidden; text-overflow: ellipsis; padding: 2px 5px; }
-.desk-status b { background: var(--state); font-weight: normal; }
-.desk-status b::before { content: attr(data-activity) " · "; }
-.desk-status[data-state=working] { --state: #9de9bf; }
-.desk-status[data-state=thinking] { --state: #d3b7ff; }
-.desk-status[data-state=idle] { --state: #c2d2ec; }
-.desk-status[data-state=done] { --state: #8adfff; }
-.desk-status[data-state=help] { --state: #ff96b6; }
-.desk-status.compact { font-size: 12px; }
-.desk-status.compact b::before { display: block; content: attr(data-activity); }
-.desk-status.compact span, .desk-status span:empty { display: none; }
-.desk-status.tiny { font-size: 10px; border-width: 1px; box-shadow: none; }
-.desk-status.tiny b { padding: 1px; }

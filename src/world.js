@@ -3,7 +3,7 @@ import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
-import { beckon, toddle, ponder } from "./play-poses.mjs";
+import { beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
@@ -1441,16 +1441,10 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
       });
       m.head.rotation.x = 0;
       m.mouth.scale.y = 1;
-      m.hands.forEach((h, k) =>
-        h.position.set(
-          k ? 0.47 : -0.47,
-          1.3 + (pose === "typing" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.04),
-          0.49,
-        ),
-      );
+      m.hands.forEach((h, k) => h.position.set(k ? 0.47 : -0.47, 1.34, 0.49));
       m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
-      if (pose === "thinking" && !playing && wave == null && !applauseFor(a, t))
-        ponder(m, s, reduce);
+      if (!playing && wave == null && !applauseFor(a, t))
+        deskGesture(m, pose, s, reduce);
       if (playing) toddle(m, actor, play, s);
       if (wave != null) m.p.rotation.y = 0.62;
       cheerPose(
@@ -1774,40 +1768,6 @@ export function draw(all, t, dt, labels, reduce, demo) {
       return;
     }
     const actor = movement.actors.get(agent.id);
-    const plate = labels[i].plate;
-    if (!preview) {
-      const desk = seats[bays[i]];
-      const state = agent.question
-        ? "help"
-        : actor.visit?.key === "break"
-          ? outing?.gym
-            ? "gym"
-            : "break"
-          : agent.meeting || agent.talkingTo != null || talking.has(i)
-            ? "meeting"
-            : agent.state;
-      if (plate.dataset.state !== state) {
-        plate.dataset.state = state;
-        plate.firstChild.dataset.activity = {
-          help: "Help",
-          active: "Active",
-          working: "Working",
-          thinking: "Thinking",
-          idle: "Sleeping",
-          done: "Done",
-          meeting: "Meeting",
-          gym: "Gym",
-          break: "Break",
-        }[state];
-      }
-      const pixels = w / (camera.right - camera.left);
-      const width = Math.min(178, Math.floor(5.85 * pixels));
-      plate.style.maxWidth = Math.max(46, width) + "px";
-      plate.classList.toggle("compact", width < 112);
-      plate.classList.toggle("tiny", width < 77);
-      position(plate, new T.Vector3(desk[0] + 0.84, 0, desk[1] + 3.58), 0.08);
-      plate.style.zIndex = "1";
-    }
     labels[i].tag.hidden = !actor.visible;
     if (!actor.visible) {
       labels[i].bubble.hidden = true;
@@ -1895,8 +1855,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       -0.57 + (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
     head.rotation.y = 0;
     head.rotation.z = 0.043 * Math.sin(s * 3);
-    head.rotation.x =
-      other !== undefined ? 0.15 * Math.sin(s * 10) : work ? 0.058 * beat : 0;
+    head.rotation.x = other !== undefined ? 0.15 * Math.sin(s * 10) : 0;
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
@@ -1909,14 +1868,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
       hands[j].position.set(
         k * 0.37,
         1.28 +
-          (walk
-            ? 0.22 * k * beat
-            : other !== undefined
-              ? 0.18 * k * beat
-              : work
-                ? k * 0.124 * beat
-                : 0),
-        work ? 0.89 : 0.56,
+          (walk ? 0.22 * k * beat : other !== undefined ? 0.18 * k * beat : 0),
+        0.56,
       );
     }
     if (stop && !training) {
@@ -1946,7 +1899,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
         (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
-    if (think && !calling) ponder(pets[i], s, reduce);
+    if (!calling) deskGesture(pets[i], pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
     if (calling) beckon(pets[i], play.sinceCall);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);

@@ -158,6 +158,7 @@ class Readers(unittest.TestCase):
         hosted, mini, cli = [item for _, item in results.values()]
         self.assertEqual(hosted["id"], leader["id"])
         self.assertEqual((hosted["harness"], hosted["hostHarness"], hosted["state"]), ("Codex", "Orca", "thinking"))
+        self.assertEqual(mini["name"], "Baby Codex")
         self.assertEqual((mini["harness"], mini["parentId"]), ("Codex", hosted["id"]))
         self.assertEqual(cli["id"], discovery.local_id("Codex", "cli"))
         self.assertNotIn("_providerAliases", hosted)

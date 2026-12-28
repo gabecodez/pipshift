@@ -17,12 +17,12 @@ class BridgeTest(unittest.TestCase):
 
     def test_minis_pin_independently_and_notes_outlive_their_desk(self):
         self.update()
-        self.update(id="mini", name="Pi", parentId="a")
+        self.update(id="mini", name="Pi", harness="Pi", parentId="a")
         post = dict(id="mini", action="note", text="  Tests passed!  ", author="other")
         status, result = bridge.handle("POST", "/actions", post)
         self.assertEqual(status, 200)
         note = result["note"]
-        self.assertEqual((note["author"], note["agentId"], note["text"]), ("Pi", "mini", "Tests passed!"))
+        self.assertEqual((note["author"], note["agentId"], note["text"]), ("Baby Pi", "mini", "Tests passed!"))
         self.assertNotIn("notes", bridge.handle("GET", "/roster", {})[1])
         self.assertNotIn("Tests passed!", str(bridge.handle("GET", "/environment", {})))
         bridge.handle("POST", "/leave", {"id": "a"})
@@ -99,7 +99,7 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(prior, ["lead", "next", "new"])
         self.assertEqual([agent["id"] for agent in seated], ["a", "lead", "next", "new", "mini", "mini2"])
         self.assertEqual([agent["name"] for agent in seated],
-                         ["Bean", "Pi EAD", "Pi EXT", "Orca", "Codex · 1", "Codex · 2"])
+                         ["Bean", "Pi EAD", "Pi EXT", "Orca", "Baby Codex", "Baby Codex"])
         self.assertEqual((rows[2]["name"], rows[3]["name"]), ("First", "Pi"))
 
     def test_invalid_replacement_keeps_question_and_inbox(self):
@@ -113,6 +113,7 @@ class BridgeTest(unittest.TestCase):
         self.update(harness="Codex",output="Public",summary="Reviewing",meeting="review")
         child=self.update(id="b",parentId="a",question="Ready?")[1]
         self.assertEqual("a",child["parentId"])
+        self.assertEqual("Baby Codex",child["name"])
         self.assertEqual("Public",bridge.agents["a"]["output"])
         self.assertEqual(409,self.update(id="c",parentId="missing")[0])
         self.assertEqual(200,bridge.handle("POST","/reply",dict(id="b",requestId=child["requestId"],answer="Yes"))[0])

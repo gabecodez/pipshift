@@ -79,7 +79,7 @@ Stop your own foreground server with Ctrl+C. To restart, change into the same ch
 
 Open **Agents** to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use **Reset view** to see everyone. Questions and finished tasks from every project still appear in **Inbox**.
 
-Walls with open doorways separate projects. A team can fill several rows without a wall between them. Miniatures stay with their manager. Desk labels show the project and current activity. Zoom in to read short task previews. Hover over an agent for its name.
+Walls with open doorways separate projects. A team can fill several rows without a wall between them. Subagents stay with their manager. Hover over one to see its harness name, such as **Baby Codex**. Siblings can share a name. Their tasks and messages stay separate. Project signs hang on the walls. Hover over an agent for its name.
 
 ### Add office upgrades
 
@@ -93,7 +93,7 @@ Pipshift groups local desks by reported working directory, Git checkout or works
 
 When Orca identifies a Codex provider, one **Codex · Orca** desk follows the journal across thread changes. Independent Codex sessions keep their own desks.
 
-Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use **Settings → Reduce motion** for still poses.
+A robot with a question raises one hand. Between events, active robots rest their hands and glance around. Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use **Settings → Reduce motion** for still poses.
 
 ## Read the room
 

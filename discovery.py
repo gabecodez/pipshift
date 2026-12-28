@@ -217,7 +217,7 @@ def orca(path, now):
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
                 AND producer_agent_id IS NOT NULL AND root=0
                 GROUP BY producer_agent_id ORDER BY min(ordinal)""", (sid,epoch,turn[0]))
-            for number, (child,) in enumerate(children, 1):
+            for child, in children:
                 row = db.execute("""SELECT payload_json FROM journal_items
                     WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
                     AND producer_agent_id=? AND kind='message' AND message_role='assistant'
@@ -230,7 +230,7 @@ def orca(path, now):
                 else:
                     phase = orca_state(db, scope, child, completed=manager_phase == "done")
                 mini = snapshot("Orca", sid+child, stamp, phase, output)
-                mini[1].update(parentId=manager[1]["id"], name=f"Mini {number}", task="Orca subagent")
+                mini[1].update(parentId=manager[1]["id"], name="Baby " + manager[1]["harness"], task="Orca subagent")
                 if manager[1].get("hostHarness"):
                     mini[1].update(harness="Codex", hostHarness="Orca", task="Codex subagent in Orca")
                 yield with_screen(mini, orca_screen(db, scope, child))

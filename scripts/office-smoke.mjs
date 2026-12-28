@@ -89,6 +89,14 @@ try {
     await page.goto(base + "?demo");
     await page.waitForTimeout(900);
     await shot("starter-office");
+    await page.click("#agents");
+    const siblings = page.locator(".row").filter({ hasText: "Baby Orca" });
+    assert.equal(await siblings.count(), 2);
+    assert.deepEqual(await siblings.locator(".agent-task").allTextContents(), [
+      "Check the mobile layout",
+      "Review colors",
+    ]);
+    await page.click("#close");
     await addRooms();
     await page.reload();
     await page.waitForSelector("#reception");
@@ -194,7 +202,10 @@ try {
     await page.click("#close");
     await page.waitForTimeout(400);
     await shot("project-walls");
-    assert.equal(await page.locator(".desk-status:visible").count(), 6);
+    assert.equal(await page.locator(".desk-status").count(), 0);
+    assert.equal(await page.locator("#labels .tag").count(), 6);
+    for (const a of team)
+      assert(!(await page.locator("#labels").textContent()).includes(a.task));
     await page.setViewportSize({ width: 375, height: 720 });
     await page.waitForTimeout(400);
     await shot("phone-walls");

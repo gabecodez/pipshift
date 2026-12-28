@@ -59,6 +59,10 @@ def adapter_terminal(screen):
     return preview(command, output, code, supplied=True)
 
 
+def baby_name(harness):
+    return "Baby " + ("Grok Build" if harness == "Grok" else harness)
+
+
 def update_agent(data):
     """Replace a validated snapshot, carrying over the current question ID and opted-in inbox."""
     uid = field(data, "id")
@@ -88,6 +92,9 @@ def update_agent(data):
     for key in ("harness", "meeting", "talkingTo"):
         if data.get(key):
             item[key] = field(data, key)
+    if parent:
+        harness = item.setdefault("harness", agents[parent].get("harness") or agents[parent]["name"])
+        item["name"] = baby_name(harness)
     if data.get("venue") is not None:
         if not item.get("meeting") or data["venue"] not in ("hall", *projects.seating(list({**agents, uid:item}.values()))[1]):
             raise ValueError("venue")
@@ -188,13 +195,13 @@ def handle(method, path, data, rows=None, hidden=()):
 
 
 def seat_local(rows, prior):
-    """Keep manager seats stable in prior, then number minis in discovery order.
+    """Keep manager seats stable and give each child its harness display name.
 
     Explicit registrations win ID collisions and are seated first. Local minis
     are only visible with their local manager. Never rename the cached rows.
     """
     local = {row["id"]: row for row in rows if row["id"] not in agents}
-    counts = Counter(row["name"] for row in local.values())
+    counts = Counter(row["name"] for row in local.values() if not row.get("parentId"))
     managers = {}
     children = defaultdict(list)
     for uid, row in local.items():
@@ -215,8 +222,8 @@ def seat_local(rows, prior):
             item["name"] += " " + uid[-3:].upper()
         result.append(item)
     for uid in prior:
-        for number, child in enumerate(children.get(uid, ()), 1):
-            result.append({**child, "name": f"{child['harness']} · {number}"})
+        for child in children.get(uid, ()):
+            result.append({**child, "name": baby_name(child["harness"])})
     return result
 
 

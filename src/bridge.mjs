@@ -68,6 +68,11 @@ function validAgent(a) {
   return true;
 }
 
+// Keep the underlying IDs distinct even if siblings share a display name.
+export function babyName(harness) {
+  return "Baby " + (harness === "Grok" ? "Grok Build" : harness);
+}
+
 export function parseOffice(json) {
   const invalid = () => new Error("Unexpected bridge response.");
   if (!Array.isArray(json?.agents)) throw invalid();
@@ -82,11 +87,19 @@ export function parseOffice(json) {
   }
   // Manager indices stay stable across project moves. Parents can arrive after their children
   // on the wire, but every mini must point directly to a manager.
-  const parents = new Set(managers.map((a) => a.id));
+  const parents = new Map(managers.map((a) => [a.id, a]));
   if (minis.some((a) => !parents.has(a.parentId))) throw invalid();
+  const children = minis.map((a) => {
+    const parent = parents.get(a.parentId);
+    const harness = [a.harness, parent.harness, parent.name].find(hasText);
+    return { ...a, harness, name: babyName(harness) };
+  });
+  const authors = new Map(children.map((a) => [a.id, a.name]));
   return {
-    roster: managers.concat(minis),
-    notes: boardNotes(json.notes),
+    roster: managers.concat(children),
+    notes: boardNotes(json.notes).map((n) =>
+      authors.has(n.agentId) ? { ...n, author: authors.get(n.agentId) } : n,
+    ),
     ...(json.upgrades ? { upgrades: json.upgrades } : {}),
   };
 }

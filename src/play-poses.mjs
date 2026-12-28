@@ -95,3 +95,36 @@ export function ponder({ body, head, hands, eyes }, time, reduce) {
   hands[1].position.set(0.16 + 0.13 * tilt, 1.58 + 0.09 * tap, 0.77);
   if (!reduce && look < -0.84) eyes[tilt > 0 ? 1 : 0].scale.y *= 0.42;
 }
+
+// Keep a seated request distinct from the two-handed completion wave.
+// Both full-size workers and minis use these poses in their own local space.
+export function deskGesture(worker, pose, time, reduce) {
+  if (pose === "thinking") return ponder(worker, time, reduce);
+  const { head, hands } = worker;
+  const t = reduce ? 0 : time;
+  if (pose === "asking") {
+    const stretch = Math.max(0, Math.sin(t * 2.8));
+    head.rotation.z = 0.16;
+    head.rotation.x = -0.12 - 0.08 * stretch;
+    hands[1].position.set(1.04, 2.54 + 0.28 * stretch, 0.42);
+    hands[0].position.set(-0.28, 1.22, 0.63);
+  } else if (pose === "listening") {
+    // Stay alert between events without mimicking keyboard input.
+    head.rotation.y = 0.28 * Math.sin(1.7 * t);
+    head.rotation.x = 0.08 * Math.sin(3.4 * t);
+    hands[0].position.set(-0.19, 1.16, 0.63);
+    hands[1].position.set(0.19, 1.16, 0.63);
+  } else if (pose === "typing") {
+    const strike = Math.sin(t * 13);
+    head.rotation.x = 0.12 + 0.06 * Math.cos(t * 13);
+    head.rotation.y = 0.1 * Math.sin(t * 3);
+    hands.forEach((hand, index) => {
+      const side = index ? 1 : -1;
+      hand.position.set(
+        side * 0.37 + 0.09 * Math.sin(t * 4),
+        1.3 + side * 0.16 * strike,
+        0.89 - side * 0.08 * strike,
+      );
+    });
+  }
+}

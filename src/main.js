@@ -18,7 +18,7 @@ import {
   outfit,
   fabrics,
 } from "./outfits.mjs";
-import { api, bridgeURL } from "./bridge.mjs";
+import { api, bridgeURL, babyName } from "./bridge.mjs";
 import { demoNote } from "./notes.mjs";
 import { designs, saveDesign } from "./interiors.mjs";
 import {
@@ -127,11 +127,8 @@ function makeLabel(i) {
     if (a && messages.get(a.id)?.direct && writable(a)) chat(a.id);
     else detail(i);
   };
-  const plate = document.createElement("span");
-  plate.className = "desk-status";
-  plate.innerHTML = "<b></b><span></span>";
-  $("#labels").append(plate, tag, bubble);
-  return { tag, bubble, plate };
+  $("#labels").append(tag, bubble);
+  return { tag, bubble };
 }
 const demoLines = [
   ["Header is ready!", "Links are wired up.", "Mobile layout fits!"],
@@ -153,21 +150,13 @@ function sync() {
   const present = new Set(agents.map((a) => a.id));
   for (const id of messages.keys()) if (!present.has(id)) messages.delete(id);
   $("#reception").hidden = !upgrades.reception;
-  const { sections, bays } = layout(agents);
-  labels.forEach(({ tag, bubble, plate }, i) => {
+  labels.forEach(({ tag, bubble }, i) => {
     const a = agents[i]?.parentId == null ? agents[i] : null;
-    plate.hidden = preview || !a;
     tag.hidden = !a;
     if (!a) {
       bubble.hidden = true;
       return;
     }
-    const team = sections[Math.floor(bays[i] / 2)];
-    plate.firstChild.textContent = team.label;
-    plate.lastChild.textContent =
-      a.detected && (a.hostHarness || a.task === a.harness + " session")
-        ? ""
-        : a.task.replace(/\s+/g, " ").trim().slice(0, 80);
     const crew = agents.filter((b) => b.parentId === a.id);
     tag.querySelector("span").textContent =
       a.name + (crew.length ? " +" + crew.length : "");
@@ -300,7 +289,7 @@ function demo() {
     {
       id: 4,
       parentId: 0,
-      name: "Orca · 1",
+      name: babyName("Orca"),
       harness: "Orca",
       task: "Check the mobile layout",
       progress: 61,
@@ -310,7 +299,7 @@ function demo() {
     {
       id: 5,
       parentId: 0,
-      name: "Orca · 2",
+      name: babyName("Orca"),
       harness: "Orca",
       task: "Review colors",
       progress: 35,
@@ -956,7 +945,13 @@ function chat(id) {
       ...options.map(
         (b) =>
           new Option(
-            b.name + (b.parentId != null ? " · mini" : ""),
+            b.name +
+              (b.parentId != null &&
+              options.some(
+                (other) => other.id !== b.id && other.name === b.name,
+              )
+                ? " · " + b.task.slice(0, 40)
+                : ""),
             String(b.id),
           ),
       ),

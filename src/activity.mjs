@@ -4,14 +4,10 @@ export function inProgress(agent) {
 }
 
 export function deskPose(agent, interrupted = false) {
-  if (
-    interrupted ||
-    agent.question ||
-    agent.meeting ||
-    agent.outing ||
-    agent.talkingTo != null
-  )
+  if (interrupted || agent.meeting || agent.outing || agent.talkingTo != null)
     return "neutral";
+  if (agent.question) return "asking";
+  if (agent.state === "active") return "listening";
   if (agent.state === "working") return "typing";
   if (agent.state === "thinking") return "thinking";
   return "neutral";

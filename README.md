@@ -34,7 +34,7 @@ The public demo starts with a simulated team and requires WebGL 2. The demo uses
 
 Open **Agents** to see tasks and status grouped by project. Select a project heading to center its cubicles. Use **Reset view** to see the entire office. The Inbox covers every room.
 
-Walls separate projects. Teams span as many open rows as they need, with a central doorway between projects. Each occupied desk shows its project, activity and a short task preview where space permits. Names appear on hover. Subagents stay with their manager.
+Walls separate projects. Teams span as many open rows as they need, with a central doorway between projects. Project signs hang on the walls. Watch for typing hands, a chin tap while thinking or a raised hand for help. Hover for names. Subagents stay with their manager and use names like **Baby Codex**. Each keeps its own ID.
 
 Use the **paint roller → Office upgrades** to add or remove conference rooms, a gym, a kitchen or reception. All four start off. Conference rooms seat four each and line up with desk rows. The other upgrades are shared across projects. The local bridge saves these choices in its configuration folder under `pipshift/office.json`. The public demo stores a separate selection in your browser.
 

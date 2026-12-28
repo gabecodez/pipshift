@@ -107,9 +107,9 @@ test("tour holds the eight compass bearings between short turns", () => {
 test("manual turns ease in, can reverse mid-turn and respect reduced motion", () => {
   const orbit = new Orbit();
   orbit.index = 4;
-  orbit.advance(0.1, false);
+  orbit.advance(0.025, false);
   assert(orbit.yaw > 0.95 * bearing(3));
-  orbit.advance(0.35, false);
+  orbit.advance(0.095, false);
   assert(Math.abs(orbit.yaw - bearing(3) / 2) < 1e-8);
   orbit.index = 3;
   orbit.advance(0.01, false);
@@ -131,4 +131,23 @@ test("tour starts from the current view, eases into a close-up and slows for lon
   assert.equal(halfway.yaw, bearing(6));
   assert(Math.abs(halfway.center.x - 17.14) < 0.01);
   assert.equal(tour.advance(cast, 3, false).center.x, 34.64);
+});
+
+test("a manual step settles in a quarter second while film zooms without drifting", () => {
+  const orbit = new Orbit();
+  orbit.index = 2;
+  for (let i = 0; i < 15; i++) orbit.advance(1 / 60, false);
+  assert.equal(orbit.yaw, bearing(2));
+  const tour = new OfficeTour({center: new Vector3(), yaw: orbit.yaw, span: 30});
+  const people = [{ id: "reader", position: new Vector3() }];
+  const desk = tour.advance(people, 4, false);
+  const closer = tour.advance(people, 4, false);
+  const detail = tour.advance(people, 6, false);
+  assert(desk.span > closer.span && closer.span > detail.span);
+  assert(detail.span < 6 && detail.span > 5);
+  assert.equal(desk.yaw, detail.yaw);
+  assert.deepEqual(desk.center, detail.center);
+  const wide = tour.advance(people, 13, false);
+  assert(wide.span > detail.span * 1.7);
+  assert.equal(wide.yaw, bearing(1));
 });

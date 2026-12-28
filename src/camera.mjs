@@ -22,7 +22,7 @@ export class Orbit {
     if (this.turn?.target !== target) {
       const arc = shortestTurn(this.yaw, target);
       this.turn = { target, arc, from: this.yaw, time: 0,
-        duration: 0.45 + 0.45 * Math.abs(arc) / step };
+        duration: 0.18 + 0.06 * Math.abs(arc) / step };
     }
     const turn = this.turn;
     turn.time += dt;
@@ -97,6 +97,7 @@ export function cameraControls({turn, pan, stop, blocked}) {
 // moving subject until the next shot, even if the roster order changes.
 export class OfficeTour {
   elapsed = 0;
+  close = false;
   seen = new Set();
   constructor(initial) {
     this.current = initial;
@@ -116,6 +117,7 @@ export class OfficeTour {
       this.start = this.current;
       this.elapsed = 0;
       // Hold one compass bearing per shot. A full tour sees all eight.
+      this.close = !this.close;
       this.angle = bearing(this.nextIndex);
       this.nextIndex = wrap(this.nextIndex - 1);
       // Choose once per shot. A moving subject must not reset the easing.
@@ -127,7 +129,11 @@ export class OfficeTour {
     const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 1.2);
     const yaw = turn === 1 ? this.angle
       : this.start.yaw + shortestTurn(this.start.yaw, this.angle) * turn;
-    const span = MathUtils.lerp(this.start.span, subject.mini ? 7.1 : 10.6, blend);
+    // Orthographic span is the visible short edge in office units. A slow
+    // push after the pan keeps pixels square and the compass bearing fixed.
+    const push = reduce ? 0 : MathUtils.smoothstep(this.elapsed, this.travel, 12.8);
+    const framing = this.close ? 8.2 - 2.8 * push : 11.4 - 1.6 * push;
+    const span = MathUtils.lerp(this.start.span, framing * (subject.mini ? 0.65 : 1), blend);
     const position = subject.position.clone();
     position.y += subject.mini ? 0.79 : 1.39;
     position.x -= 0.36;

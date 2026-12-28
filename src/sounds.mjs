@@ -70,7 +70,14 @@ export function soundOn(on) {
       const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
       buffers.set(
         key,
-        context.decodeAudioData(bytes.buffer).catch(() => null),
+        context.decodeAudioData(bytes.buffer).then(clip => {
+          if (key !== "snore") return clip;
+          // Keep the pause between breaths while allowing the camera to
+          // fade a snore mid-breath, just like typing and conversation.
+          const cycle = context.createBuffer(1, Math.ceil(clip.sampleRate * 5.6), clip.sampleRate);
+          cycle.copyToChannel(clip.getChannelData(0), 0);
+          return cycle;
+        }).catch(() => null),
       );
     }
   }
@@ -87,6 +94,7 @@ export async function effect(
   variant = 0,
 ) {
   if (!audioEnabled() || document.hidden || context.state !== "running") return;
+  if (volume < 0.005) return;
   const now = context.currentTime;
   if (now < (cooldown.get(key) || 0)) return;
   cooldown.set(key, now + interval);
@@ -115,7 +123,6 @@ export async function effect(
   sound.playbackRate.value =
     key === "yay" ||
     key === "hey" ||
-    key === "snore" ||
     key === "drink"
       ? 1
       : key === "step"
@@ -171,13 +178,15 @@ function loop(key, rate) {
       0.02,
     );
     source.connect(gain).connect(master);
-    source.start(0, Math.random() * clip.duration);
+    source.start(0, key === "snore" ? 0 : Math.random() * clip.duration);
   };
 }
+export const snoring = loop("snore", () => 1);
 export const typing = loop("keys", () => 2 ** (-2 / 12));
 export const talking = loop("babble", () => 0.94 + Math.random() * 0.16);
 export const babyTalking = loop("babble", () => 1.49 + Math.random() * 0.15);
 function stopLoops() {
+  snoring(false);
   typing(false);
   talking(false);
   babyTalking(false);

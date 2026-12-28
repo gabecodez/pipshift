@@ -1,5 +1,7 @@
 import { box, group } from "./geometry.mjs";
-import { entranceX, floorEnd, pitch } from "./navigation.mjs";
+import { entranceX, floorEnd, pitch, kitchenX } from "./navigation.mjs";
+
+export const kitchenWest = kitchenX - 0.4;
 
 // Existing north and west walls carry the windows, shelves and artwork.
 // These spans close the remaining edges of the stepped floor plan.
@@ -25,7 +27,7 @@ export function outline(upgrades, extraRows) {
   if (upgrades.kitchen) {
     add("west", -1.7, -9.6, -5.68);
     add("east", 1.7, -9.6, -5.68);
-    add("south", -9.6, -6.42, -1.7);
+    add("south", -9.6, kitchenWest, -1.7);
     add("south", -9.6, 1.7, 21.85);
     add("east", 21.85, -19.2, -9.6);
   }

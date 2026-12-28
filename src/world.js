@@ -1,9 +1,10 @@
-import { enclosure } from "./perimeter.mjs";
+import { Gaze } from "./gaze.mjs";
+import { enclosure, kitchenWest } from "./perimeter.mjs";
 import { Orbit, OfficeTour, wrap, frameOffice, wallAlpha } from "./camera.mjs";
 import { cutaway, wallSide } from "./cutaway.mjs";
 import { partyAge, canDance, dance, toast } from "./social.mjs";
-import { proximity, sip, cupLift, mouseClicks } from "./acoustics.mjs";
-import { effect, typing, talking as babble, babyTalking } from "./sounds.mjs";
+import { alertLevel, proximity, sip, cupLift, mouseClicks } from "./acoustics.mjs";
+import { effect, snoring, typing, talking as babble, babyTalking } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
 import { buildEntrance } from "./entrance.mjs";
@@ -36,6 +37,7 @@ import {
   gymPath,
   loungePath,
   kitchenPath,
+  coolerOffset,
   kitchenX,
   kitchenZ,
   conferencePath,
@@ -137,6 +139,7 @@ function plant(p, x, y, z, s = 1, color = paper) {
 }
 export const orbit = new Orbit();
 const walls = cutaway(scene);
+const gaze = new Gaze();
 const room = group(scene);
 // Separate roots keep baked geometry, hit testing and shadow maps in sync.
 export const upgrades = settings();
@@ -337,13 +340,17 @@ function mug(p, x, y, z, c) {
 const kitchen = group(kitchenRoom, kitchenX, 0, kitchenZ);
 const aqua = 0x55b9aa,
   chrome = 0xa1b9c9;
+// The west wall lines up with the sink counter. The breakfast nook and
+// lounge share the original east edge, so the route to the sofas stays open.
 const hallCenter = -7.725;
+const kitchenWidth = kitchenX + 12 - kitchenWest;
+const kitchenMid = 12 - kitchenWidth / 2;
 for (const [y, h, edge, color] of [
   [-0.56, 0.28, 0, finish.base],
   [-0.34, 0.38, 0.09, finish.edge],
   [-0.14, 0.19, 0.12, finish.lip],
 ]) {
-  box(kitchen, color, 4, y, -3.45, 16 + edge, h, 9.6 + edge);
+  box(kitchen, color, kitchenMid, y, -3.45, kitchenWidth + edge, h, 9.6 + edge);
   box(kitchenRoom, color, 0, y, hallCenter, 3.66 + edge, h, 3.75 + edge);
 }
 for (let i = 0; i < 6; i++)
@@ -371,21 +378,21 @@ for (const side of [-1, 1]) {
   box(kitchenRoom, finish.sill, side * 1.69, 0.99, hallCenter, 0.26, 0.1, 3.91);
   box(kitchenRoom, finish.trim, side * 1.69, 0.46, -9.5, 0.26, 0.92, 0.24);
 }
-for (let col = -5; col < 15; col++)
+for (let col = -1; col < 15; col++)
   for (let row = 0; row < 12; row++)
     box(
       kitchen,
       (col + row) % 2 ? finish.tile : finish.check,
-      col * 0.8 + 0.4,
+      col < 0 ? -0.2 : col * 0.8 + 0.4,
       -0.05,
       row * 0.8 - 7.85,
-      0.795,
+      col < 0 ? 0.395 : 0.795,
       0.1,
       0.795,
     );
-const pantry = wall(kitchenX + 4, kitchenZ - 8.08, 16, 0, kitchenRoom);
-windowPane(pantry, 4.41, 4.4);
-windowPane(wall(-6.26, -14.4, 9.6, Math.PI / 2, kitchenRoom), 0, 4.8);
+const pantry = wall(kitchenX + kitchenMid, kitchenZ - 8.08, kitchenWidth, 0, kitchenRoom);
+windowPane(pantry, 8.41 - kitchenMid, 4.4);
+windowPane(wall(kitchenWest + 0.16, -14.4, 9.6, Math.PI / 2, kitchenRoom), 0, 4.8);
 const counter = group(kitchen, 0, 0, -2.4);
 for (let j = 0; j < 4; j++) {
   const x = 0.54 + j * 1.08;
@@ -436,7 +443,7 @@ box(island, finish.wood, 2.38, 0.57, -1.55, 4.15, 1.14, 1.2);
 box(island, finish.top, 2.38, 1.18, -1.55, 4.32, 0.16, 1.32);
 for (let i = 0; i < 10; i++)
   box(island, finish.counter, 0.48 + i * 0.42, 0.56, -0.94, 0.34, 1.05, 0.05);
-const cooler = group(island, 0.92, 1.27, -1.54);
+const cooler = group(island, coolerOffset, 1.27, -1.54);
 box(cooler, paper, 0, 0.58, 0, 1, 1.16, 0.92);
 box(cooler, blue, 0, 0.56, 0.47, 0.78, 0.61, 0.07);
 cyl(cooler, 0x78c8fb, 0, 1.69, 0, 0.43, 1.08);
@@ -1093,9 +1100,13 @@ function desk(x, z, i, owner = room) {
   ]) {
     const panel = group(p);
     if (w > d || u < 0) panel.userData.wallSide = w > d ? "north" : "west";
-    box(panel, wallColor, u, 0.98, v, w, 1.95, d);
+    // Keep the pedestal and rear rail attached to the desk when the near
+    // partition fades. The short logo panel remains solid at every angle.
+    box(p, wallColor, u, 0.56, v, w, 1.11, d);
+    box(p, finish.frame, u, 1.14, v, w + 0.02, 0.08, d + 0.02);
+    box(panel, wallColor, u, 1.56, v, w, 0.78, d);
     box(panel, finish.frame, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
-    box(panel, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
+    box(p, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
   }
   const memos = group(p);
   memos.userData.wallSide = "north";
@@ -1394,17 +1405,15 @@ export function enter(rows) {
   for (const a of rows) arrivals.set(a.id, true);
 }
 const clickMouse = mouseClicks();
-const ear = new T.Vector3();
+let ear;
 const doorPoint = new T.Vector3(entranceX, 0, entranceZ);
 export function callForHelp(id) {
   const actor = movement.actors.get(id);
-  effect("hey", 0.7, 0, actor ? loudness(actor.position) : 1);
+  effect("hey", 0.7, 0, actor ? alertLevel(loudness(actor.position)) : 1);
 }
 function loudness(position) {
-  ear.copy(position);
-  ear.y += 1.3;
-  ear.project(camera);
-  return proximity(ear.x, ear.y, zoom * camera.zoom * (focus ? 1.6 : 1));
+  const span = Math.min(camera.right - camera.left, camera.top - camera.bottom);
+  return proximity(position.x - ear.x, position.z - ear.z, 10.6 * camera.zoom / span, !!tour);
 }
 
 function place(worker, actor, dt, reduce) {
@@ -1538,6 +1547,8 @@ function exits(t, dt, reduce, returning, closing) {
     d.active = a.visible;
     if (!d.active) continue;
     d.cup.visible = false;
+    for (const eye of d.eyes) eye.scale.y = 1;
+    gaze.add(a, d);
     d.head.rotation.x = 0;
     d.hands[1].position.set(0.37, 1.28, 0.56);
     const stride = a.angle == null ? 0 : Math.sin(t * 14);
@@ -1791,7 +1802,9 @@ function drawMinis(
       m.head.rotation.x = 0;
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) => h.position.set(k ? 0.47 : -0.47, 1.34, 0.49));
-      m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
+      m.eyes.forEach((e) => (e.scale.y = sleeping ? 0.1 : 1));
+      gaze.add(actor, m, sleeping ? "sleep" : dialogue?.id === a.id ? "dialogue"
+        : perch?.typing || perch?.watching ? "screen" : "free");
       if (perch) perchMini(m, perch, s, reduce);
       else if (
         !playing &&
@@ -1963,8 +1976,9 @@ export function turnCamera(dt, reduce, agents) {
     if (view) {
       orbit.yaw = view.yaw;
       resize(1, 0, 0, view.center.clone(), view.span / Math.min(w,h));
-    } else if (!reduce) {
-      orbit.yaw += dt * 0.09;
+    } else {
+      orbit.index = wrap(4 - Math.round(orbit.yaw * 4 / Math.PI));
+      orbit.advance(dt, reduce);
       resize(0);
     }
     return;
@@ -2012,7 +2026,7 @@ export function resize(factor = 1, x = 0, y = 0, anchor = null, shotScale = null
     const rooms = focus
       ? [[west, 7.65, rowZ(focus.start) - 2.5, rowZ(focus.end - 1) + 6]]
       : [[west, 7.65, -5.85, maxZ], [7.65, east, -5.85, 12.3]];
-    if (hasHall) rooms.push([-6.55, 22, -19.4, -9.6]);
+    if (hasHall) rooms.push([kitchenWest - 0.13, 22, -19.4, -9.6]);
     if (!focus && upgrades.extraRooms) rooms.push([7.65, 21.85, 3.58, maxZ]);
     const view = frameOffice(orbit.yaw, rooms, w, h - (w < 650 ? 144 : 128));
     if (shotScale) zoom = view.scale / shotScale;
@@ -2044,6 +2058,7 @@ export function resize(factor = 1, x = 0, y = 0, anchor = null, shotScale = null
   }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
+  ear = viewCenter();
   const r = featuredDesk ? Math.min(0.82, 400 / w) : Math.min(0.93, 715 / w, 610 / h);
   if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r))
     gl.setSize(Math.round(w * r), Math.round(h * r), false);
@@ -2473,6 +2488,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
       waiting = typeCall(actor, agent, pose === "typing" && !walk, dt),
       work = pose === "typing" && !waiting,
       watching = (pose === "typing" && waiting) || (pose === "listening" && !!agent.toolEvent);
+    gaze.add(actor, pets[i], sleeping ? "sleep" : addressing ? "dialogue"
+      : work || watching ? "screen" : "free");
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
     terminals[bays[i]](
@@ -2531,7 +2548,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
-      eyes[j].scale.y = sleeping || s % 4.1 > 3.95 ? 0.08 : 1;
+      eyes[j].scale.y = sleeping ? 0.08 : 1;
       feet[j].position.set(
         k * 0.26,
         0.206 + (walk ? Math.max(0, k * beat) * 0.15 : 0),
@@ -2719,17 +2736,22 @@ export function draw(all, t, dt, labels, reduce, demo) {
   if (completions.cheer !== lastCheer) {
     lastCheer = completions.cheer;
     if (lastCheer) {
-      const volume = target ? loudness(target.position) : 1;
+      const volume = target ? alertLevel(loudness(target.position)) : 1;
       effect("hey", 0.7, 0, volume);
       effect("yay", 2.25, 0.44, volume);
     }
   }
-  if (audio.snoring > 0) effect("snore", 5.6, 0, audio.snoring);
+  snoring(audio.snoring);
   typing(audio.typing);
   if (clickMouse(audio.typing, dt)) effect("mouse", 0.45, 0, audio.typing);
   tails.finish();
   showOutfit();
   showDialogue(all, dt, reduce, audio);
+  if (upgrades.reception && !featuredDesk) {
+    const bot = animateAnnex.secretary;
+    gaze.add(bot, bot, dialogue?.id === null ? "dialogue" : "free");
+  }
+  gaze.update(dt, reduce);
   const audible = dt > 0 && (dialogue || !document.querySelector("dialog[open]"));
   babble(audible ? audio.speaking : 0);
   babyTalking(audible ? audio.baby * 0.82 : 0);

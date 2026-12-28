@@ -269,10 +269,10 @@ export function buildAnnex({
     const celebrating = !reduce && age > 0 && age < 1.74;
     const wave = !celebrating && !reduce && waving(t);
     bot.head.rotation.x = 0;
-    bot.head.rotation.y = 0.26 * Math.sin(time * 1.7);
+    bot.head.rotation.y = 0.075 * Math.sin(time * 1.2);
     bot.head.rotation.z = wave ? 0.12 * Math.sin(time * 7) : 0;
     bot.body.position.y = 0.04 * Math.sin(time * 3);
-    for (const eye of bot.eyes) eye.scale.y = time % 4 > 3.85 ? 0.1 : 1;
+    for (const eye of bot.eyes) eye.scale.y = 1;
     if (celebrating) {
       happyPose(bot, age);
       return;

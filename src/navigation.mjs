@@ -131,6 +131,7 @@ export function gymPath(home) {
 }
 // The center aisle continues through the opening in the back wall.
 // Turn toward the cooler only after clearing the hallway.
+export const coolerOffset = 1.1;
 export const kitchenX = -2.42,
   kitchenZ = -10.95;
 export function kitchenPath(home, snack) {
@@ -141,7 +142,7 @@ export function kitchenPath(home, snack) {
     point(0, aisle(rowOf(home))),
     point(0, z),
   ];
-  if (!snack) path.push(point(kitchenX + 0.92, z));
+  if (!snack) path.push(point(kitchenX + coolerOffset, z));
   return path;
 }
 // Pass in front of the island and stools before turning up to the cabinet.

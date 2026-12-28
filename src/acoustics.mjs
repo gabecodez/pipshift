@@ -1,10 +1,15 @@
-// Orthographic cameras change their view bounds during a pan. In projected
-// coordinates the listener always sits in the center, independent of resolution.
-export function proximity(x, y, magnification) {
-  const d2 = x * x + y * y;
-  const close = Math.min(1.32, 0.88 * Math.sqrt(magnification));
-  return close / (1 + 0.96 * d2 + 0.32 * d2 * d2);
+// Ground-plane distance keeps a desk behind the subject quiet even when
+// both project to the same screen pixel. One close-up spans about 10 units.
+export function proximity(x, z, magnification, cinematic = false) {
+  const focus = Math.min(2.8, magnification ** 2);
+  const level = Math.min(1.12, 0.055 + 0.95 * magnification ** 2);
+  const radius = (cinematic ? 2.75 : 3.6) / Math.max(0.2, focus);
+  const d2 = (x * x + z * z) / (radius * radius);
+  return level / (1 + d2 * (1 + d2));
 }
+
+// Completion and help calls still reach the user from across the office.
+export const alertLevel = volume => 0.62 + 0.38 * volume;
 
 // Three lifts during the four seconds at the cooler. Pause at the lips
 // long enough to finish each sip before the cup comes back down.

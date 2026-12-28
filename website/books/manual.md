@@ -95,13 +95,13 @@ Pipshift groups local desks by reported working directory, Git checkout or works
 
 When Orca identifies a Codex provider, one **Codex · Orca** desk follows the journal across thread changes. Independent Codex sessions keep their own desks.
 
-A robot with a question raises one hand. Between events, active robots rest their hands and glance around. Thinking robots tap their chins when they have a public summary. Tool calls and thinking without a shared summary show typing at the monitor. Use **Settings → Reduce motion** for still poses.
+A robot with a question raises one hand. Agents and reception blink and glance at passers-by. Readers scan the monitor. Thinking robots tap their chins when they have a public summary. Tool calls and thinking without a shared summary show typing at the monitor. Use **Settings → Reduce motion** for still poses.
 
 ## Read the room
 
-Use the left and right buttons or **←** and **→** to turn between eight views. Walls fade as you turn. **↑** and **↓** jump to north and south. Drag or hold **Shift** with the arrows to pan. Zoom with **+**, **−** or the mouse wheel.
+Use the left and right buttons or **←** and **→** to turn between eight views. Walls fade above desks. **↑** and **↓** jump to north and south. Drag or hold **Shift** with the arrows to pan. Zoom with **+**, **−** or the mouse wheel.
 
-The film button pans between working agents. Drag or turn to take control. Press **Esc** or tap Stop to return to the overview. **Reset view** restores the southeast view.
+The film button holds a compass angle at each desk. Nearby sounds stand out. Help calls and cheers carry farther. Drag or turn to take control. Press **Esc** or Stop for the overview. **Reset view** faces southeast.
 
 {{states}}
 

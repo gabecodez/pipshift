@@ -89,3 +89,17 @@ test("opposite exterior walls fade independently with the view", () => {
     assert.equal(wallAlpha(side, bearing(wrap(index * 2 + 4))), 1);
   }
 });
+
+test("tour holds the eight compass bearings between short turns", () => {
+  const tour = new OfficeTour({ center: new Vector3(), yaw: -0.2, span: 35 });
+  const people = [{ id: "reader", position: new Vector3() }];
+  const angles = new Set();
+  for (let i = 0; i < 8; ++i) {
+    const shot = tour.advance(people, 0.5, false);
+    angles.add(shot.yaw);
+    assert.equal(shot.yaw, bearing(wrap(3 - i)));
+    assert.equal(tour.advance(people, 3, false).yaw, shot.yaw);
+    assert.equal(tour.advance(people, 5.5, false).yaw, shot.yaw);
+  }
+  assert.equal(angles.size, 8);
+});

@@ -101,18 +101,16 @@ export class OfficeTour {
       this.id = subject.id;
       this.start = this.current;
       this.elapsed = 0;
-      this.shot++;
+      // Hold one compass bearing per shot. A full tour sees all eight.
+      this.angle = bearing(wrap(3 - this.shot++));
     }
     this.elapsed += dt;
-    const phase = reduce ? 0.5 : Math.min(1, this.elapsed / 9);
-    const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 2.8);
-    // A gentle sideways dolly and push in. Alternating the direction keeps
-    // consecutive shots continuous, including in single-agent offices.
-    const sweep = (this.shot % 2 ? 1 : -1) * Math.cos(phase * Math.PI);
-    const target = 0.72 + sweep * 0.52;
-    const delta = target - this.start.yaw;
-    const yaw = this.start.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * blend;
-    const span = MathUtils.lerp(this.start.span, (subject.mini ? 7.1 : 10.6) + sweep * 0.74, blend);
+    const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 1.45);
+    const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 0.48);
+    const delta = this.angle - this.start.yaw;
+    const yaw = turn === 1 ? this.angle
+      : this.start.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
+    const span = MathUtils.lerp(this.start.span, subject.mini ? 7.1 : 10.6, blend);
     const position = subject.position.clone();
     position.y += subject.mini ? 0.79 : 1.39;
     position.x -= 0.36;

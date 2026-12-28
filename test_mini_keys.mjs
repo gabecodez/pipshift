@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Group, Vector3 } from "three";
-import { climb, onDesk, shareKeys } from "./src/mini-keys.mjs";
+import { climb, onDesk, shareKeys, leanToShare } from "./src/mini-keys.mjs";
 import {
   layout,
   miniHome,
@@ -50,8 +50,12 @@ test("five typing siblings share one keyboard per bay and keep their landing spo
     );
     for (const hand of hands) {
       const tip = hand.getWorldPosition(new Vector3());
-      assert(Math.abs(tip.x - seat[0] - keys.position.x * 0.95) < 0.95);
-      assert(Math.abs(tip.z - seat[1] - keys.position.z) < 0.235);
+      // Measure in the diagonal keyboard's frame, accounting for the desk scale.
+      tip.x = (tip.x - seat[0]) / 0.95;
+      tip.z -= seat[1];
+      keys.worldToLocal(tip);
+      assert(Math.abs(tip.x) < 0.5 && Math.abs(tip.z) < 0.235);
+      assert(tip.x < 0.1 && tip.y > 0.15 && tip.y < 0.29);
     }
     assert(actor.position.equals(home));
     assert(p.position.y > 1.2);
@@ -129,4 +133,37 @@ test("reduced motion never starts a fall and can stop one in progress", () => {
   assert.equal(step(false).slip, 0);
   assert(step(true).typing);
   assert.equal(a.perch.slip, undefined);
+});
+
+test("the manager leans into the far end of the diagonal keyboard", () => {
+  const keys = new Group(), p = new Group(), body = new Group(), head = new Group();
+  const hands = [new Group(), new Group()];
+  p.add(body);
+  body.add(head, ...hands);
+  p.position.set(1.05, 0, 0.62);
+  p.rotation.y = Math.atan2(-2.23, -0.78);
+  body.position.y = 0.17;
+  shareKeys(keys, 1);
+  assert(keys.rotation.y > 0.4 && keys.rotation.y < 0.9);
+  for (const t of [0, 0.1, 0.2, 0.3]) {
+    leanToShare({ p, body, head, hands }, [0, 0], 1, t, false);
+    assert(body.rotation.x > 0.1);
+    for (const hand of hands) {
+      const tip = hand.getWorldPosition(new Vector3());
+      tip.x /= 0.95;
+      keys.worldToLocal(tip);
+      assert(tip.x > 0.15 && tip.x < 0.5 && Math.abs(tip.z) < 0.235);
+      assert(tip.y >= 0.27 && tip.y < 0.42);
+    }
+  }
+});
+
+test("waiting minis keep their perch without typing or starting a new climb", () => {
+  const home = miniHome([0,0], 0);
+  const actor = {home, position: home.clone(), visible:true};
+  const watch = () => climb(actor, home, 0, 0, false, 0.4, false, true);
+  assert.equal(watch(), null);
+  assert(climb(actor, home, 0, 0, true, 0.5, false).typing);
+  const wait = watch();
+  assert(wait.watching && !wait.typing && wait.amount === 1);
 });

@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Group } from "three";
+import { exercise } from "./src/gym.mjs";
+import { speakPose } from "./src/play-poses.mjs";
+import { Group, Vector3 } from "three";
 import { createRobot } from "./src/robot.mjs";
 import { outfit } from "./src/outfits.mjs";
 
@@ -45,4 +47,25 @@ test("rear battery tracks reported context independently of progress and resets 
   }
   bot.dress({ name: "Codex", progress: 0 });
   assert(!bot.battery.visible);
+});
+
+test("turning to speak mid-press keeps both grips attached across gym visitors", () => {
+  const room = new Group();
+  const weights = [new Group(), new Group()];
+  room.add(...weights);
+  for (const x of [2, 8]) {
+    const bot = createRobot(room, x, 3, palettes);
+    bot.p.position.set(x, 0, 3);
+    for (const t of [0, 0.36, 0.7, 8, 10.5]) {
+      exercise(bot, weights, t, false);
+      bot.p.rotation.y = 0.644;
+      speakPose(bot, t, false, false);
+      for (const [i, weight] of weights.entries()) {
+        assert.deepEqual(
+          weight.getWorldPosition(new Vector3()),
+          bot.hands[i].getWorldPosition(new Vector3()),
+        );
+      }
+    }
+  }
 });

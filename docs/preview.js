@@ -74,7 +74,6 @@ const outfits = [
   ["royal", "Sailor suit", "Agent in a navy sailor suit and a gold crown"],
 ];
 const pet = document.querySelector(".pet");
-const statusLine = document.querySelector("#pet-status");
 const steps = document.querySelectorAll(".step");
 let outfitIndex = 0;
 function changeOutfit(delta) {
@@ -93,17 +92,14 @@ steps.forEach((step, index) => {
 });
 let resetPet;
 pet.disabled = false;
-statusLine.textContent = "Tap to pet";
 pet.onclick = () => {
   clearTimeout(resetPet);
   pet.classList.remove("happy");
   // Restart the hearts even if a visitor taps twice in quick succession.
   void pet.offsetWidth;
   pet.classList.add("happy");
-  statusLine.textContent = "Thanks!";
   resetPet = setTimeout(() => {
     pet.classList.remove("happy");
-    statusLine.textContent = "Tap to pet";
   }, 1500);
 };
 

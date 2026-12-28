@@ -29,6 +29,7 @@ export function harnessPicker({
   append,
   setReady,
   retry,
+  gallery,
 }) {
   const providerLabel = append("label", "Orca provider", form);
   const provider = append("select", "", providerLabel);
@@ -62,7 +63,7 @@ export function harnessPicker({
   let mode,
     revision = 0;
   const all = Object.keys(harnesses);
-  function fill({ tools, modes = {}, modelSources = {}, warning }) {
+  function fill({ tools, modes = {}, modelSources = {}, warning, failure }) {
     if (!form.isConnected) return;
     const missing = all.filter((name) => !tools.includes(name));
     const groups = link
@@ -80,11 +81,15 @@ export function harnessPicker({
       const group = append("optgroup", "", select);
       group.label = label;
       group.disabled = names === missing;
-      for (const name of names)
-        group.append(new Option(displayName(name), name));
+      for (const name of names) {
+        const option = new Option(displayName(name), name);
+        option.dataset.color = harnesses[name]?.[0] || "#83c6ce";
+        group.append(option);
+      }
     }
+    let details;
     if (link) {
-      const details = append("details", "", form);
+      details = append("details", "", form);
       append(
         "summary",
         missing.length ? "Missing a harness?" : "Connect another harness",
@@ -103,14 +108,16 @@ export function harnessPicker({
       if (warning) append("p", warning, details);
     }
     markPicker(select);
+    if (gallery) {
+      select.selectedIndex = -1;
+      gallery.fill(failure || (!tools.length ? "No installed harnesses found." : ""), details);
+    }
     if (!tools.length) {
-      error.textContent =
-        "No installed harnesses found. Check the setup instructions below.";
+      error.textContent = failure || "No installed harnesses found. Check the setup instructions below.";
       return;
     }
     select.disabled = false;
-    select.value = retry && tools.includes("OpenCode") ? "OpenCode" : tools[0];
-    select.dispatchEvent(new Event("change"));
+
     select.onchange = async () => {
       const id = ++revision;
       const name = select.value;
@@ -164,16 +171,18 @@ export function harnessPicker({
         if (id === revision) error.textContent = err.message;
       }
     };
-    select.onchange();
-    if (retry && !access.hidden) choose(true);
+    if (!gallery) {
+      select.value = retry && tools.includes("OpenCode") ? "OpenCode" : tools[0];
+      select.dispatchEvent(new Event("change"));
+      if (retry && !access.hidden) choose(true);
+    }
   }
   if (!link) fill({ tools: all });
   else
     api(link, "tools", {})
       .then(fill)
       .catch(() => {
-        error.textContent =
-          "Open the local office with python3 bridge.py serve --launch to enable creation.";
+        fill({tools: [], failure: "Open the local office with python3 bridge.py serve --launch to enable creation."});
       });
   return {
     get app() {

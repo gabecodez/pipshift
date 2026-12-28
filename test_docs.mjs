@@ -80,3 +80,8 @@ test("the single-desk poster and public metadata point to the custom site", () =
   assert.match(home, /<div class="scene">\s*<img\s+src="cubicle\.png"/);
   assert.ok(existsSync("docs/cubicle.png"));
 });
+
+test("the wardrobe keeps the heart interaction a surprise", () => {
+  assert.doesNotMatch(home + read("preview.js"), /tap (the agent )?to pet|pet-status/i);
+  assert.match(read("preview.js"), /pet\.classList\.add\("happy"\)/);
+});

@@ -500,11 +500,9 @@ footer > div {
   font-size: 23px;
 }
 .toy-caption {
+  justify-content: center;
   border-top: 3px solid;
   font-size: 18px;
-}
-#pet-status {
-  color: #8b375c;
 }
 .fitting {
   display: flex;

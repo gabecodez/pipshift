@@ -108,6 +108,12 @@ export function deskGesture(worker, pose, time, reduce) {
     head.rotation.x = -0.12 - 0.08 * stretch;
     hands[1].position.set(1.04, 2.54 + 0.28 * stretch, 0.42);
     hands[0].position.set(-0.28, 1.22, 0.63);
+  } else if (pose === "watching") {
+    head.rotation.x = 0.09;
+    head.rotation.y = 0;
+    head.rotation.z = 0;
+    hands[0].position.set(-0.32, 1.14, 0.69);
+    hands[1].position.set(0.32, 1.14, 0.69);
   } else if (pose === "listening") {
     // Stay alert between events without mimicking keyboard input.
     head.rotation.y = 0.28 * Math.sin(1.7 * t);

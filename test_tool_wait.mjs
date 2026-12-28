@@ -76,3 +76,18 @@ test("an early result turns a walker around without jumping across the office", 
   assert(actor.position.equals(home));
   assert.equal(actor.visit, null);
 });
+
+test("a tool without a safe break window gets one typing burst and a quiet wait", () => {
+  const { actor, agent, plan } = setup();
+  delete agent.toolWaitUntil;
+  assert.equal(typeCall(actor, agent, true, 1.9), false);
+  assert(typeCall(actor, {...agent}, true, 0.2));
+  assert(!plan());
+  assert(typeCall(actor, agent, false, 4));
+  assert.equal(typeCall(actor, {...agent, toolEvent:"next"}, true, 0.1), false);
+  assert.equal(typeCall(actor, {...agent, state:"idle"}, false, 1), false);
+  assert(!actor.toolWait);
+  const shell = {state:"working", terminal:{input:"npm test"}};
+  assert(typeCall(actor, shell, true, 2));
+  assert(!typeCall(actor, { state:"working" }, true, 4), "ordinary coding continues");
+});

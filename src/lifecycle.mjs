@@ -39,6 +39,8 @@ export class Completions {
     return t - turn.started;
   }
   retain(agents, next) {
+    // A closed manager stays only while a child still needs review.
+    next = next.filter(a => !a.waitingForMinis);
     const present = new Set(next.map((a) => a.id));
     const previous = new Map(agents.map((a) => [a.id, a]));
     // An adapter may switch to idle immediately after reporting success.
@@ -48,11 +50,20 @@ export class Completions {
     });
     for (const a of agents) {
       if (present.has(a.id) || !this.pending(a)) continue;
-      const held = { ...a, closed: true };
-      if (held.parentId != null && !present.has(held.parentId))
-        delete held.parentId;
-      result.push(held);
+      result.push({ ...a, closed: true });
       present.add(a.id);
+    }
+    // Acknowledging a closed manager before a sibling must not promote
+    // the remaining babies to full-sized desks or discard their results.
+    for (const child of result) {
+      if (child.parentId == null || present.has(child.parentId)) continue;
+      const parent = previous.get(child.parentId);
+      if (!parent) continue;
+      result.push({
+        ...parent, state: "idle", closed: true, waitingForMinis: true,
+        question: null, talkingTo: null, meeting: null, outing: null,
+      });
+      present.add(parent.id);
     }
     return result.sort(
       (a, b) => Number(a.parentId != null) - Number(b.parentId != null),

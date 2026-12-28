@@ -153,15 +153,16 @@ test("both weights follow the hands and stay still in reduced motion", () => {
     eyes: pair(),
   };
   const weights = pair();
+  const height = (weight) => weight.getWorldPosition(new Vector3()).y;
   robot.body.add(...robot.hands);
   exercise(robot, weights, 0, false);
-  const low = weights[0].position.y;
+  const low = height(weights[0]);
   exercise(robot, weights, 0.7, false);
-  assert.ok(weights.every((w) => w.position.y > low + 1));
+  assert.ok(weights.every((w) => height(w) > low + 1));
   exercise(robot, weights, 0, true);
-  const still = weights[0].position.y;
+  const still = height(weights[0]);
   exercise(robot, weights, 0.7, true);
-  assert.equal(weights[0].position.y, still);
+  assert.equal(height(weights[0]), still);
 });
 
 test("a seated hand raise, resting hands and alternating keystrokes are distinct", () => {

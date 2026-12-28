@@ -103,7 +103,11 @@ export function buildGym({ room, wall, finish, target, scene }) {
     );
   target(gym, "Gym", 0, 0.7, 0, 5.8, 1.5, 8.7);
   const weights = [dumbbell(scene, rose), dumbbell(scene, rose)];
-  for (const w of weights) w.visible = false;
+  for (const weight of weights) {
+    weight.visible = false;
+    // The room's shadow map is baked. Only the rack should cast into it.
+    weight.traverse((part) => (part.castShadow = false));
+  }
   return { weights };
 }
 
@@ -128,14 +132,11 @@ export function exercise(worker, weights, age, reduce) {
     hand.position.set(side * (0.88 + 0.16 * lift), 1.3 + 1.51 * lift, 0.48);
     if (!reduce && lift > 0.9) eyes[j].scale.y = 0.15;
     const weight = weights[j];
+    // Dialogue adds a torso bounce after the press pose. Keep the grip in
+    // hand-local coordinates so every subsequent gesture moves the weight.
+    if (weight.parent !== hand) hand.add(weight);
     weight.visible = true;
-    hand.getWorldPosition(weight.position);
-    weight.rotation.set(
-      0,
-      worker.p.rotation.y,
-      side * (lift - 0.5) * 0.32,
-      "YXZ",
-    );
+    weight.rotation.z = side * (lift - 0.5) * 0.32;
   });
 }
 

@@ -324,10 +324,16 @@ export class OfficeTraffic {
     };
     this.actors.set(id, actor);
   }
-  depart(id, linger = false) {
+  // Detach a session while retaining its current route and traffic claim.
+  // Babies use this directly so their next destination is never exitPath.
+  detach(id) {
     const a = this.actors.get(id);
     this.actors.delete(id);
-    if (!a?.visible) return null;
+    return a?.visible ? a : null;
+  }
+  depart(id, linger = false) {
+    const a = this.detach(id);
+    if (!a) return null;
     a.exiting = true;
     a.linger = linger && !a.staged;
     return a;

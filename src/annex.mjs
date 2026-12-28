@@ -12,15 +12,7 @@ import {
 import { createRobot } from "./robot.mjs";
 import { tableCenter, floorEnd, rowVenue, pitch, rowZ } from "./navigation.mjs";
 import { completions } from "./lifecycle.mjs";
-import {
-  CanvasTexture,
-  MeshBasicMaterial,
-  Mesh,
-  PlaneGeometry,
-  NearestFilter,
-  SRGBColorSpace,
-  MeshStandardMaterial,
-} from "three";
+import { MeshStandardMaterial } from "three";
 
 // A cutaway front and two open doorways keep both cross aisles visible.
 export function buildAnnex({
@@ -35,6 +27,7 @@ export function buildAnnex({
   target,
   wall,
   waving,
+  makeSign,
 }) {
   const glass = new MeshStandardMaterial({
     color: 0x9edffa,
@@ -165,57 +158,30 @@ export function buildAnnex({
         box(divide, finish.post, x + dx, 1.76, 0, 0.14, 3.53, 0.22);
     }
     divide.traverse((o) => (o.userData.personal = true));
-    const canvas = document.createElement("canvas");
-    canvas.width = 288;
-    canvas.height = 60;
-    const texture = new CanvasTexture(canvas);
-    texture.colorSpace = SRGBColorSpace;
-    texture.magFilter = NearestFilter;
-    const material = new MeshBasicMaterial({ map: texture });
-    const sign = new Mesh(new PlaneGeometry(4.9, 1.02), material);
-    sign.userData.personal = true;
-    sign.position.set(0, 0.03, 0.28);
-    screen.add(sign);
-    const badge = sign.clone();
-    sign.position.z = 0.32;
+    const style = { accent, letter: venue.toUpperCase() };
+    const wallSign = makeSign({
+      ...style,
+      x: first ? -4.65 : -4.32,
+      y: first ? 3.38 : 3.23,
+      z: first ? -5.32 : divide.position.z + 0.16,
+      width: 5.64,
+    });
+    const screenSign = makeSign({
+      ...style,
+      x,
+      y: screen.position.y,
+      z: z + screen.position.z + 0.32,
+      width: 4.65,
+    });
     const backdrop = box(screen, ink, 0, 0, 0.255, 4.96, 2.23, 0.04);
     backdrop.userData.personal = true;
-    badge.position.set(-4.43, 3.1, rowZ(row) - 1.41);
-    badge.rotation.y = 0;
-    base.add(badge);
-    let previous;
     function update(section, preview, count) {
       divide.visible = !!(row && section?.start === row);
-      badge.visible =
-        section?.start === row &&
-        (!!section.name || section.start > 0 || count > section.end) &&
-        !preview;
-      backdrop.visible = sign.visible =
-        (upgrades.extraRooms && !preview && !!section) || row >= 2;
-      if (
-        (!sign.visible && !badge.visible) ||
-        previous === (section?.label || "General")
-      )
-        return;
-      previous = section?.label || "General";
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#352d52";
-      ctx.fillRect(0, 0, 288, 60);
-      ctx.fillStyle = "#" + accent.toString(16).padStart(6, "0");
-      ctx.fillRect(4, 4, 52, 52);
-      ctx.fillStyle = "#352d52";
-      ctx.font = "bold 36px monospace";
-      ctx.textAlign = "center";
-      ctx.fillText(venue.toUpperCase(), 30, 43, 48);
-      ctx.fillStyle = "#fff8e9";
-      ctx.font = "bold 29px monospace";
-      ctx.fillText(
-        previous.length > 15 ? previous.slice(0, 14) + "…" : previous,
-        171,
-        40,
-        214,
-      );
-      texture.needsUpdate = true;
+      const start = section?.start === row;
+      const named = start && (section.name || row > 0 || count > section.end);
+      wallSign(!preview && named ? section.label : null);
+      backdrop.visible = upgrades.extraRooms && !preview && !!section;
+      screenSign(backdrop.visible ? section.label : null);
     }
     rooms.push({ venue, lamp, update });
   }

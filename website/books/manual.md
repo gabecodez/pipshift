@@ -79,6 +79,8 @@ Stop your own foreground server with Ctrl+C. To restart, change into the same ch
 
 Open **Agents** to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use **Reset view** to see everyone. Questions and finished tasks from every project still appear in **Inbox**.
 
+On a phone, tap a face in **Agents** to zoom in and follow that worker or mini. Drag, zoom or use **Reset view** to stop following. Use the button beside the face for chat, replies or review.
+
 Walls with open doorways separate projects. A team can fill several rows without a wall between them. Subagents stay with their manager. Hover over one to see its harness name, such as **Baby Codex**. Siblings can share a name. Their tasks and messages stay separate. Project signs hang on the walls. Hover over an agent for its name.
 
 ### Arrange shared spaces
@@ -133,8 +135,8 @@ Install and sign in to a [supported CLI](guide.html#launch-profiles). **Create**
 
 ### A first conversation
 
-1. Select **+ Create**, choose the harness and model, then enter a short request such as “Suggest three names for a release branch.”
-2. Review the options, then select **Start harness**. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.
+1. Select **+ Create** to open a full-screen gallery. Search or pick an avatar. Installed harnesses appear first. Unavailable options stay visible so you can check what is missing. Choose a model if offered, then enter a short request such as “Suggest three names for a release branch.”
+2. Use **All agents** to return to the gallery without losing the task draft. Review the options, then select **Start harness**. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.
 3. Select the new desk. Ask “Which one is easiest to scan in a log?” in **Follow-up prompt**. Inspect the answer in the same conversation.
 4. Save any output you need. Select **Close desk** when finished.
 
@@ -179,15 +181,15 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 ## Manage a team
 
-A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. A mini that slips hops right back up if it is still working. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
+Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
 
-When a mini hands in work, its manager can call it back to present a paper report. The review animation is a visual cue. It sends no messages or approvals.
+After you review any pending results, babies whose sessions ended walk back and hop through a little door on their manager’s chest, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.
 
 {{hierarchy}}
 
 ### Follow a handoff
 
-A marked context compaction keeps the assigned desk. A manager can take a break at the arcade during the handoff and returns as soon as work resumes. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.
+A manager may visit the arcade during context compaction and return when work resumes. Brief gaps in the transcript are normal. If the worker appears at another desk, check whether the integration preserved its ID or linked it to the previous session.
 
 ### Understand a meeting
 
@@ -211,7 +213,9 @@ In a created chat, leave **Let agent choose clothes and desk decor** checked to 
 
 Minis have individual outfits and share the manager’s shelf, partition and mug. Select **Pet** or hold a robot for half a second to see hearts. Petting makes no request to the provider.
 
-> If the look seems stuck, check for **Your saved outfit** in the panel. Switching rooms will not remove a saved appearance.
+### Seasonal decorations
+
+Your local calendar changes the office automatically. Look for portraits on Martin Luther King Jr. Day and Reformation Day, a shamrock on March 17, eggs and a cross on Easter Sunday, and the US flag on July 4. December brings a tree, lights and presents. The Hanukkah menorah advances at 6 pm local time for eight evenings. This approximation keeps your location private.
 
 ## Use the shared spaces
 
@@ -225,7 +229,7 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 ### Take a break
 
-Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. A timed tool wait permits a break after typing if the whole trip fits. An early result calls the worker back.
+Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. After typing a tool call, the worker watches the screen quietly. A timed wait permits a break if the whole trip fits. An early result calls the worker back.
 
 Enable sound to hear footsteps, speech, snores and object effects. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.
 

@@ -43,8 +43,22 @@ try {
     await page.click("form.composer button.primary");
     await page.waitForSelector("dialog[open]", { state: "hidden" });
   }
+  const choose = (name) => page.locator(`.avatar-grid button[value="${name}"]`).click();
   await page.click("#create");
+  await page.waitForSelector(".avatar-grid canvas");
+  assert.equal(requests.length, 0);
+  assert(await page.locator("form.composer").isHidden());
+  assert(await page.locator(".avatar-grid button:disabled").count() > 0);
+  assert(await page.locator("dialog").evaluate(d => d.offsetHeight === innerHeight));
+  await page.fill(".agent-gallery input", "codex");
+  assert.equal(await page.locator(".avatar-grid button:visible").count(), 1);
+  await choose("Codex");
   await model.selectOption("Codex/example");
+  await page.fill("form.composer textarea", "Test draft");
+  await page.click(".all-agents");
+  await choose("Codex");
+  assert.equal(await page.locator("form.composer textarea").inputValue(), "Test draft");
+  assert.equal(await model.inputValue(), "Codex/example");
   await harness.selectOption("Pi");
   assert.equal(await model.inputValue(), "");
   await harness.selectOption("Test");
@@ -56,7 +70,7 @@ try {
   await submit();
   assert.equal(submitted[0].model, "Test/example");
   await page.click("#create");
-  await harness.selectOption("Orca");
+  await choose("Orca");
   await model.selectOption("codex/example");
   await page.selectOption("select[name=provider]", "pi");
   assert.equal(await model.inputValue(), "");
@@ -66,7 +80,7 @@ try {
   assert.equal(submitted[1].model, "pi/example");
   await page.setViewportSize({ width: 350, height: 620 });
   await page.click("#create");
-  await harness.selectOption("Windsurf");
+  await choose("Windsurf");
   assert(await model.isHidden());
   await harness.selectOption("Codex");
   await model.selectOption({ label: "Enter model ID…" });
@@ -75,11 +89,12 @@ try {
   await submit();
   assert.equal(submitted[2].model, "custom/model-v1");
   await page.click("#create");
+  await choose("Codex");
   await model.waitFor();
   await submit();
   assert(!("model" in submitted[3]));
   await page.click("#create");
-  await harness.selectOption("OpenCode");
+  await choose("OpenCode");
   const build = page.getByRole("button", { name: "Build project" });
   assert.equal(await build.getAttribute("aria-pressed"), "false");
   await build.click();

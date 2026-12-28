@@ -7,9 +7,12 @@ import { buildEntrance } from "./entrance.mjs";
 import { settings } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule, workoutSeconds } from "./gym.mjs";
 import { buildLounge, contextTrip, playArcade } from "./lounge.mjs";
+import { approachChair, enterDoor, queueReturns } from "./homecoming.mjs";
+import { seasonal } from "./seasonal.mjs";
+import { projectSigns } from "./project-signs.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
-import { climb, shareKeys, onDesk } from "./mini-keys.mjs";
+import { climb, shareKeys, onDesk, leanToShare } from "./mini-keys.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
@@ -240,11 +243,13 @@ function books(p, x, y, z, n) {
     box(p, paper, x + i * 0.18, y + h * 0.78, z + 0.21, 0.125, 0.05, 0.02);
   }
 }
+const shelves = group(scene, 0, 0, back.position.z);
 for (const y of [1.62, 2.8]) {
-  box(back, finish.wood, 6.07, y, 0.49, 2.55, 0.14, 0.7);
-  books(back, y === 2.8 ? 5.08 : 6.1, y + 0.08, 0.52, 6);
-  if (y === 2.8) plant(back, 6.76, y + 0.07, 0.52, 0.83, paper);
+  box(shelves, finish.wood, 6.07, y, 0.49, 2.55, 0.14, 0.7);
+  books(shelves, y === 2.8 ? 5.08 : 6.1, y + 0.08, 0.52, 6);
+  if (y === 2.8) plant(shelves, 6.76, y + 0.07, 0.52, 0.83, paper);
 }
+batch(shelves);
 // The freestanding noticeboard faces reception and stays available
 // even if the user removes reception or the meeting room.
 const board = group(passage, 10.05, 2.32, 3.68);
@@ -541,6 +546,7 @@ function greet(t) {
 }
 const frontDoor = buildEntrance(scene, finish);
 const animateAnnex = buildAnnex({
+  makeSign: projectSigns(canvas, camera),
   secondRoom,
   upgrades,
   room: conferenceRoom,
@@ -700,6 +706,7 @@ function animateItems(reduce) {
   const turn = phase("Clock", 1450);
   const spin = reduce ? 0 : turn * turn * (3 - 2 * turn);
   const time = new Date();
+  if (!preview && updateSeason(time)) gl.shadowMap.needsUpdate = true;
   minuteHand.rotation.z = -2 * Math.PI * (time.getMinutes() / 60 + spin * 2);
   hourHand.rotation.z =
     -2 * Math.PI * ((time.getHours() + time.getMinutes() / 60) / 12 + spin);
@@ -746,13 +753,16 @@ function animateItems(reduce) {
   heart.scale.setScalar(Math.sin(Math.PI * coffee));
 }
 
+const cornerPlant = group(scene);
 for (const [x, z, s] of [
   [-6.62, -4.55, 1.6],
   [-6.67, rowZ(1) + 1, 1.35],
 ]) {
   shadow(room, x, z, 0.75);
-  plant(room, x, 0, z, s);
+  plant(z > 0 ? cornerPlant : room, x, 0, z, s);
 }
+batch(cornerPlant);
+const updateSeason = seasonal(scene, shelves, cornerPlant, finish);
 const seats = [0, 1].flatMap((row) => columns.map((x) => [x, rowZ(row)]));
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
@@ -1128,7 +1138,7 @@ function desk(x, z, i, owner = room) {
   keyboards[i] = (amount) => {
     shareKeys(keys, amount);
     // The edge slides out as the minis jump up, just wide enough for toes.
-    desktop.position.z = 0.24 * Math.min(1, amount * 1.5);
+    desktop.position.z = 0.46 * Math.min(1, amount * 1.5);
     desktop.scale.z = 2.2 + 2 * desktop.position.z;
   };
   mug(p, 1.01, 1.18, -0.92, cup);
@@ -1225,16 +1235,31 @@ seats.forEach(([x, z], i) => {
 });
 // Render the actual dressed model into the wardrobe swatch before the room.
 let fitting, portrait;
+const portraits = new Map();
+export function queueFace(sample, agent, data, face = true) {
+  const key = JSON.stringify([agent.harness || agent.name, data]);
+  if (sample.dataset.look === key) return;
+  sample.dataset.look = key;
+  portraits.set(sample, { canvas: sample, agent, data, angle: face ? 0.18 : 0.32, face });
+}
 export function tryOn(canvas, agent, data, angle = 0.3) {
   fitting = canvas ? { canvas, agent, data: { ...data }, angle } : null;
 }
 function showOutfit() {
-  if (!fitting) return;
-  const { canvas: sample, agent, data, angle } = fitting;
+  // Share the wardrobe rig and limit thumbnail work per frame in busy offices.
+  let remaining = 3;
+  for (const [sample, job] of portraits) {
+    portraits.delete(sample);
+    if (!sample.isConnected) continue;
+    renderSample(job);
+    if (!--remaining) break;
+  }
+  if (fitting) renderSample(fitting);
   fitting = null;
+}
+function renderSample({ canvas: sample, agent, data, angle, face }) {
   if (!sample.isConnected) return;
-  drawPortrait(agent, data, angle);
-  const side = Math.min(canvas.width, canvas.height);
+  const side = drawPortrait(agent, data, angle, face, sample.width, face === false);
   sample.getContext("2d").clearRect(0, 0, sample.width, sample.height);
   sample
     .getContext("2d")
@@ -1253,7 +1278,7 @@ function showOutfit() {
 }
 
 // The homepage turntable and in-office wardrobe share a camera and rig.
-export function drawPortrait(agent, data, angle) {
+export function drawPortrait(agent, data, angle, face = false, limit = Infinity, card = false) {
   if (!portrait) {
     const studio = new T.Scene(),
       model = robotAtSeat(0);
@@ -1273,9 +1298,13 @@ export function drawPortrait(agent, data, angle) {
   const { studio, model, lens } = portrait;
   model.dress(agent, data);
   model.p.rotation.y = angle;
-  const side = Math.min(canvas.width, canvas.height);
+  lens.zoom = face ? 1.68 : card ? 1.24 : 1;
+  lens.lookAt(0, face ? 1.54 : 1.39, 0);
+  lens.updateProjectionMatrix();
+  const side = Math.min(canvas.width, canvas.height, limit);
   gl.setViewport(0, 0, side, side);
   gl.render(studio, lens);
+  return side;
 }
 
 const pets = seats.map((_, i) => robotAtSeat(i));
@@ -1443,10 +1472,9 @@ function applauseFor(a, t) {
 export function leave(indices) {
   for (const index of indices) {
     arrivals.delete(index.agent.id);
-    const actor = movement.depart(
-      index.agent.id,
-      index.agent.state === "done" && !index.mini,
-    );
+    const actor = index.mini
+      ? movement.detach(index.agent.id)
+      : movement.depart(index.agent.id, index.agent.state === "done");
     if (!actor) continue;
     let d = departures.find((d) => !d.active);
     if (!d) {
@@ -1455,6 +1483,12 @@ export function leave(indices) {
     }
     d.active = true;
     d.sessionId = index.agent.id;
+    d.parentId = index.agent.parentId;
+    d.elapsed = 0;
+    d.approach = null;
+    d.body.rotation.set(0, 0, 0);
+    d.head.rotation.set(0, 0, 0);
+    d.p.rotation.copy((index.mini ? minis.find(m => m.index === index.i) : pets[index.i])?.p.rotation ?? d.p.rotation);
     d.dress(index.agent);
     d.p.visible = true;
     d.actor = actor;
@@ -1462,12 +1496,26 @@ export function leave(indices) {
     d.p.position.copy(actor.position);
   }
 }
-function exits(t, dt, reduce) {
+function retire(d) {
+  movement.traffic.remove(d.actor);
+  d.active = d.p.visible = false;
+}
+function exits(t, dt, reduce, returning, closing) {
   for (const d of departures) {
     if (!d.active) continue;
     const a = d.actor;
+    const waiting = returning.has(d.sessionId);
+    if (d.parentId != null) {
+      const parent = movement.actors.get(d.parentId) ?? closing.get(d.parentId)?.actor;
+      if (reduce || !parent) {
+        retire(d);
+        continue;
+      }
+      if (returning.get(d.parentId) === d)
+        approachChair(d, parent, movement.traffic);
+    } else a.exiting = !waiting;
     const perch = a.perch && climb(a, a.home, null, null, false, dt, reduce);
-    if (!perch) movement.update(a, a.home, null, dt, reduce);
+    if (!perch) movement.update(a, a.home, d.approach, dt, reduce);
     place(d, a, dt, reduce);
     d.active = a.visible;
     if (!d.active) continue;
@@ -1506,6 +1554,7 @@ function exits(t, dt, reduce) {
       if (dt > 0 && sip(a, lift))
         effect("drink", 0.45, 0, loudness(a.position), a.sipIndex);
     }
+    if (waiting && !a.leg) face(d.p, 0.644, dt, reduce);
     seatWorker(d, a);
     if (perch) perchMini(d, perch, t, reduce);
   }
@@ -1665,7 +1714,8 @@ function drawMinis(
         pats.has(a.id) ||
         applauseFor(a, t);
       const wantsKeys = !play && deskPose(a, interrupted) === "typing";
-      const perch = climb(actor, home, bay, slot, wantsKeys, dt, reduce);
+      const waiting = typeCall(actor, a, wantsKeys && !!actor.perch?.typing, dt);
+      const perch = climb(actor, home, bay, slot, wantsKeys && !waiting, dt, reduce, wantsKeys && waiting);
       if (!perch && (actor.visible || !arrivals.has(manager.id)))
         movement.update(actor, home, play?.request, dt, reduce);
       place(m, actor, dt, reduce);
@@ -1702,6 +1752,7 @@ function drawMinis(
           : 0.52 + (playing ? 0.42 * Math.sin(s * 3) : 0);
         face(m.p, dialogue?.id === a.id ? 0.644 : heading, dt, reduce);
       }
+      m.body.rotation.x = 0;
       m.body.rotation.z = 0;
       if (m.rays) m.rays.visible = false;
       if (m.report) m.report.visible = false;
@@ -1819,7 +1870,32 @@ refreshRooms();
 if (!preview) changeDesign(savedDesign());
 gl.shadowMap.autoUpdate = false;
 gl.shadowMap.needsUpdate = true;
-let focus;
+let focus, following;
+export function focusAgent(id) {
+  resize(0);
+  following = id;
+}
+
+// Recenter from the live rig each frame, including minis perched on a desk.
+// Store the offset in the normal pan coordinates so a drag can take over.
+function followWorker(all) {
+  if (following == null) return;
+  const i = all.findIndex(a => a.id === following);
+  if (i < 0) return resize(0);
+  const mini = all[i].parentId != null;
+  const worker = mini ? minis.find(m => m.index === i) : pets[i];
+  if (!worker?.p.visible) return;
+  const center = worker.p.position.clone();
+  center.y += mini ? 0.72 : 1.48;
+  center.project(camera);
+  const unit = Math.max((mini ? 4.6 : 7) / w, (mini ? 5 : 7.5) / h);
+  const factor = (camera.right - camera.left) / (w * unit);
+  dx = (dx - (center.x * w) / 2) * factor;
+  dy = (dy + (center.y * h) / 2) * factor;
+  zoom *= factor;
+  resize();
+}
+
 export function focusProject(group) {
   resize(0);
   focus = group;
@@ -1832,14 +1908,15 @@ let zoom = 1,
   h;
 export function resize(factor = 1, x = 0, y = 0) {
   if (factor === 0) focus = null;
+  if (factor !== 1 || x || y) following = null;
   const shown = focus ? Math.max(0, focus.end - focus.start - 2) : extraRows;
-  zoom =
-    factor === 0 ? 1 : Math.min(2.7 + extraRows, Math.max(0.78, zoom * factor));
   w = innerWidth;
   h = innerHeight;
+  const limit = (w <= 740 ? 9 : 2.7) + extraRows;
+  zoom = factor === 0 ? 1 : Math.min(Math.max(limit, zoom), Math.max(0.78, zoom * factor));
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
-  dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
-  dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
+  dx = factor === 0 ? 0 : clamp(dx + x, w * 0.58 * zoom);
+  dy = factor === 0 ? 0 : clamp(dy + y, h * 0.58 * zoom);
   const west = -7.65;
   const east = upgrades.gym
     ? 23.45
@@ -1929,6 +2006,7 @@ function position(el, p, y, rise = 0) {
 }
 const visits = new Map();
 export function reset() {
+  if (following != null) resize(0);
   helloUntil = goodbyeUntil = -1;
   disputes.events.clear();
   pats.clear();
@@ -1986,7 +2064,7 @@ function showDialogue(all, dt, reduce, audio) {
       model,
       dialogue.age,
       reduce,
-      id !== null && !completions.pending(all[i]),
+      id !== null && visits.get(i)?.key !== "break" && !completions.pending(all[i]),
     );
   }
   const head = model.head.getWorldPosition(new T.Vector3()).project(camera);
@@ -2061,7 +2139,16 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   sharing.clear();
   miniTyping.clear();
-  exits(t, dt, reduce);
+  const closing = new Map();
+  for (const d of departures) {
+    if (d.hatch) d.hatch.frame.visible = false;
+    if (!d.active) continue;
+    if (d.parentId != null && ids.has(d.sessionId)) retire(d);
+    else if (d.parentId == null) closing.set(d.sessionId, d);
+  }
+  for (const worker of pets) if (worker.hatch) worker.hatch.frame.visible = false;
+  const returning = queueReturns(departures);
+  exits(t, dt, reduce, returning, closing);
   const arriving = new Set();
   visits.clear();
   for (const [i, a] of agents.entries()) {
@@ -2082,7 +2169,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   // Actual conversations, requests and celebrations take priority over play.
   const contests = disputes.update(agents, upgrades, t, reduce);
-  const busy = new Set(pats.keys());
+  const busy = new Set([...pats.keys(), ...returning.keys()]);
   if (dialogue) busy.add(dialogue.id);
   for (const [guest, trip] of contests) {
     busy.add(agents[guest].id);
@@ -2112,18 +2199,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!computers.has(bay)) computers.set(bay, index);
   plaques.forEach((apply, i) => apply(seated.get(i)));
   const groups = meetingGroups(agents);
-  animateAnnex(all, t, reduce, sections, preview);
-  greeting.hidden = !upgrades.reception || t >= helloUntil || !!dialogue;
-  if (!greeting.hidden) {
-    position(greeting, animateAnnex.secretary.p.position, 3.32);
-    if (helloUntil - t > 1.15) {
-      audio.speaking = loudness(animateAnnex.secretary.p.position);
-      speakPose(animateAnnex.secretary, t, reduce, false);
-    }
-  }
-  if (dialogue?.id !== null)
-    face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   breaks(agents, groups, t, bays, plans);
+  if (outing && returning.has(outing.uid)) outing = null;
   animateLounge(t, outing?.lounge || started.has("Arcade"), reduce);
   for (const weight of gym.weights) weight.visible = false;
   for (const [i, group] of groups.entries()) {
@@ -2156,7 +2233,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
               JSON.stringify(group.map((j) => [j, agents[j].id]))
             : "";
     let request = null;
-    if (key && !arriving.has(i)) {
+    if (key && !arriving.has(i) && !returning.has(agents[i].id)) {
       request = challenge
         ? challengeVisit(challenge, home)
         : (roundup ?? {
@@ -2180,7 +2257,9 @@ export function draw(all, t, dt, labels, reduce, demo) {
           });
     }
     const outside = !actor.visible;
-    movement.update(actor, home, request, dt, reduce);
+    // Finish the pickup at the original chair if a roster change moves it.
+    const pickup = returning.get(agents[i].id)?.approach;
+    movement.update(actor, pickup ? actor.home : home, request, dt, reduce);
     if (outside && actor.leg === "in" && upgrades.reception && !reduce)
       greet(t);
     place(pets[i], actor, dt, reduce);
@@ -2193,6 +2272,18 @@ export function draw(all, t, dt, labels, reduce, demo) {
       !arriving.has(i);
     if (!actor.visit && !arriving.has(i)) completions.wave(agents[i], t);
   }
+  followWorker(all);
+  animateAnnex(all, t, reduce, sections, preview);
+  greeting.hidden = !upgrades.reception || t >= helloUntil || !!dialogue;
+  if (!greeting.hidden) {
+    position(greeting, animateAnnex.secretary.p.position, 3.32);
+    if (helloUntil - t > 1.15) {
+      audio.speaking = loudness(animateAnnex.secretary.p.position);
+      speakPose(animateAnnex.secretary, t, reduce, false);
+    }
+  }
+  if (dialogue?.id !== null)
+    face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   for (const [i, group] of groups.entries()) {
     // Each group shares its center. Calculate it once after everyone arrives.
     if (group[0] !== i || group.length < 2) continue;
@@ -2259,7 +2350,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (pets[i].report) pets[i].report.visible = false;
     if (pets[i].burst) pets[i].burst.visible = false;
     if (pets[i].toss) pets[i].toss.visible = false;
-    const addressing = dialogue?.id === agent.id;
+    const addressing = dialogue?.id === agent.id || !!returning.get(agent.id)?.approach;
     const other = talking.get(i);
     const dancing =
       party != null &&
@@ -2294,12 +2385,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
             showMessage(labels[i].message, t, false)),
       ),
       think = pose === "thinking",
-      work = pose === "typing";
-    typeCall(actor, agent, work && !walk, dt);
+      waiting = typeCall(actor, agent, pose === "typing" && !walk, dt),
+      work = pose === "typing" && !waiting,
+      watching = (pose === "typing" && waiting) || (pose === "listening" && !!agent.toolEvent);
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
     terminals[bays[i]](
-      work || miniTyping.has(bays[i]),
+      work || watching || miniTyping.has(bays[i]),
       reduce ? 3 : t,
       screens.get(bays[i]),
       demo,
@@ -2341,7 +2433,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
       face(
         p,
-        work ? angle : 0.52 + (think ? 0.13 * Math.sin(s * 1.6) : 0),
+        work || watching ? angle : 0.52 + (think ? 0.13 * Math.sin(s * 1.6) : 0),
         dt,
         reduce,
       );
@@ -2401,8 +2493,11 @@ export function draw(all, t, dt, labels, reduce, demo) {
         (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
-    if (!calling) deskGesture(pets[i], pose, s, reduce);
+    body.rotation.x = 0;
+    if (!calling) deskGesture(pets[i], watching ? "watching" : pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
+    if (work && sharing.has(bays[i]))
+      leanToShare(pets[i], seats[bays[i]], sharing.get(bays[i]), s, reduce);
     if (calling && play.reading >= 0) {
       if (play.reading > 2.25) {
         speakPose(pets[i], s, reduce, false);
@@ -2449,7 +2544,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!dialogue && !walk && (line || turn)) {
       audio.speaking = Math.max(audio.speaking, loudness(p.position));
       if (!protester && wave == null && !clap && !dancing)
-        speakPose(pets[i], s, reduce, !agent.question && !stop);
+        speakPose(pets[i], s, reduce, !agent.question && !stop && !work && !watching);
     } else if (other !== undefined && !protester) mouth.scale.y = 1;
     bubble.hidden = !visible;
     position(labels[i].tag, p.position, away ? -0.18 : 0.04);
@@ -2464,6 +2559,11 @@ export function draw(all, t, dt, labels, reduce, demo) {
     );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
+  for (const [id, d] of returning) {
+    if (!d.active || !d.approach || d.actor.leg || d.actor.visit !== d.approach) continue;
+    const manager = pets[agents.findIndex(a => a.id === id)] ?? closing.get(id);
+    if (!manager || enterDoor(d, manager, dt)) retire(d);
+  }
   for (let i = agents.length; i < all.length; i++) {
     const { bubble, message } = labels[i];
     const mini = minis.find((m) => m.index === i);

@@ -4,18 +4,26 @@ import { workoutSeconds } from "./gym.mjs";
 // Use an absolute deadline so repeated polls and background tabs cannot
 // extend a wait. Only time actually spent typing counts toward departure.
 export function typeCall(actor, agent, typing, dt) {
-  if (agent.compacting || agent.state !== "working" || !agent.toolWaitUntil || !agent.toolEvent) {
-    delete actor.wait;
-    return;
+  // Detected tool phases may have no ETA. They still get a typing burst,
+  // but only an explicit deadline can authorize a trip away from the desk.
+  const terminal = agent.terminal;
+  const id = agent.toolEvent ||
+    (terminal?.input && terminal.exitCode == null ? terminal.input : null) ||
+    ((agent.detected || agent.managed) && "tool-phase");
+  if (agent.compacting || agent.state !== "working" || !id) {
+    delete actor.toolWait;
+    return false;
   }
-  if (actor.wait?.id !== agent.toolEvent)
-    actor.wait = { id: agent.toolEvent, typed: 0, taken: false, until: agent.toolWaitUntil };
-  actor.wait.until = Math.min(actor.wait.until, agent.toolWaitUntil);
-  if (typing) actor.wait.typed += dt;
+  const until = agent.toolWaitUntil || Infinity;
+  if (actor.toolWait?.id !== id)
+    actor.toolWait = { id, typed: 0, taken: false, until };
+  actor.toolWait.until = Math.min(actor.toolWait.until, until);
+  if (typing && actor.toolWait.typed < 2) actor.toolWait.typed += dt;
+  return actor.toolWait.typed >= 2;
 }
 
 export function planBreak(actor, agent, upgrades, traffic, now = Date.now()) {
-  const wait = actor?.wait;
+  const wait = actor?.toolWait;
   if (!wait || agent.compacting || wait.taken || wait.typed < 2 || agent.state !== "working" ||
       wait.id !== agent.toolEvent || !agent.toolWaitUntil || actor.leg ||
       actor.visit || !actor.visible || !actor.position.equals(actor.home)) return;

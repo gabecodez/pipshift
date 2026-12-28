@@ -37,10 +37,15 @@ test("a finished mini can be reviewed even after its manager leaves", () => {
   const mini = { ...a, id: "mini", parentId: 0 };
   const manager = { ...a, state: "working" };
   inbox.update([manager, mini]);
-  const [held] = inbox.retain([manager, mini], []);
+  const [host, held] = inbox.retain([manager, mini], []);
+  assert.equal(host.id, manager.id);
+  assert(host.closed && host.waitingForMinis);
   assert.equal(held.id, mini.id);
-  assert.equal(held.parentId, undefined);
+  assert.equal(held.parentId, manager.id);
   assert(inbox.pending(held));
+  assert.deepEqual(inbox.retain([host, held], [host]), [host, held]);
+  inbox.acknowledge(held);
+  assert.deepEqual(inbox.retain([host, held], [host]), []);
   inbox.update([{ ...held, question: "Continue?" }]);
   assert(!inbox.pending(held));
 });
@@ -78,4 +83,18 @@ test("process discovery and terminal output avoid spurious activity", () => {
   assert.equal(rosterChanges([screen], [ask]).updates[0].question, true);
   const repeat = { ...ask, progress: 80 };
   assert.equal(rosterChanges([ask], [repeat]).updates[0].question, false);
+});
+
+test("reviewing the manager first keeps the remaining mini with its original parent", () => {
+  const inbox = new Completions();
+  const child = { ...a, id: 1, parentId: 0 };
+  inbox.update([a, child]);
+  const closed = inbox.retain([a, child], []);
+  inbox.acknowledge(a);
+  const [host, mini] = inbox.retain(closed, [closed[1]]);
+  assert.equal(host.id, 0);
+  assert(host.waitingForMinis);
+  assert.equal(mini.parentId, 0);
+  inbox.acknowledge(mini);
+  assert.deepEqual(inbox.retain([host, mini], [host]), []);
 });

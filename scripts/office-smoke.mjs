@@ -304,6 +304,16 @@ try {
     await page.setViewportSize({ width: 375, height: 720 });
     await page.waitForTimeout(400);
     await shot("phone-walls");
+    await page.click("#agents");
+    const faces = page.locator(".agent-finder .row canvas");
+    assert.equal(await faces.count(), team.length);
+    await faces.last().click();
+    await page.waitForFunction(() => {
+      const tag = document.querySelectorAll("#labels .tag")[5];
+      return Math.abs(parseFloat(tag.style.left) - innerWidth / 2) < 2;
+    });
+    await shot("phone-follow");
+    await page.click("#fit");
     await page.setViewportSize({ width: 1330, height: 840 });
     await addRooms();
     team[0].state = "idle";

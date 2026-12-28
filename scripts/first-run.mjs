@@ -173,7 +173,7 @@ try {
       .evaluateAll((rows) => rows.map((o) => o.value)),
     Object.keys(catalog),
   );
-  await picker.selectOption("Codex");
+  await page.locator('.avatar-grid button[value="Codex"]').click();
   assert(
     await picker.evaluate((el) => el.style.backgroundImage.includes("svg")),
   );
@@ -195,7 +195,7 @@ try {
   await check();
   await click("Enter office");
   await page.click("#agents");
-  await page.locator(".row").filter({ hasText: "Reader" }).click();
+  await click("Chat · Reader");
   await page.getByText(/Read-only session/).waitFor();
   await click("Terminal");
   await command("ask Hello");
@@ -210,7 +210,7 @@ try {
   await check();
   await close();
   await page.click("#agents");
-  await page.locator(".row").filter({ hasText: "Local desk" }).click();
+  await click("Chat · Local desk");
   await click("Files");
   await click("result.md");
   await page.getByText("<script>plain text</script>").waitFor();
@@ -235,7 +235,7 @@ try {
   ]);
   await close();
   await page.click("#create");
-  await picker.selectOption("Windsurf");
+  await page.locator('.avatar-grid button[value="Windsurf"]').click();
   await button("Open in Windsurf ↗").waitFor();
   await check();
   await picker.selectOption("Orca");
@@ -252,7 +252,7 @@ try {
     { harness: "Orca", provider: "codex", prompt: "" },
   ]);
   await page.click("#create");
-  await picker.selectOption("Grok");
+  await page.locator('.avatar-grid button[value="Grok"]').click();
   await page
     .locator(".composer small")
     .filter({ hasText: "ACP chat" })

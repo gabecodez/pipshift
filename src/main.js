@@ -8,6 +8,7 @@ import { projectDirectory, projectPicker } from "./directory.mjs";
 import { version } from "../package.json";
 import { installUpdates } from "./updates.mjs";
 import { reception, expireBookings, briefing } from "./reception.mjs";
+import { agentGallery } from "./agent-gallery.mjs";
 import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
@@ -31,6 +32,8 @@ import {
   reset,
   resize,
   focusProject,
+  focusAgent,
+  queueFace,
   openOffice,
   gymVisitor,
   address,
@@ -578,7 +581,6 @@ if (preview) {
       previewLook !== outfit
     ) {
       previewLook = outfit;
-      elapsed = 0;
       if (paused) paintFrame(0);
     }
     document.body.classList.toggle("still", paused);
@@ -765,6 +767,7 @@ function panel(title, html = "") {
     "design-picker",
     "bulletin",
     "setup-tour",
+    "choose-agent",
     "inspector",
   );
   refresh = null;
@@ -798,6 +801,7 @@ modal.onclose = () => {
     "design-picker",
     "bulletin",
     "setup-tour",
+    "choose-agent",
     "inspector",
   );
   refresh = null;
@@ -1341,7 +1345,7 @@ function studioForm(a, retry) {
   const form = append("form", "");
   form.className = "composer";
   const link = live;
-  let select, project, rooms;
+  let select, project, rooms, gallery;
   if (!a) {
     const label = append("label", "Harness", form);
     select = append("select", "", label);
@@ -1422,6 +1426,7 @@ function studioForm(a, retry) {
         : "Send prompt";
     if (close) close.disabled = submit.disabled;
     if (select && ready) select.disabled = pending;
+    if (gallery) gallery.back.disabled = pending;
   }
   if (!a) {
     input.required = false;
@@ -1457,8 +1462,14 @@ function studioForm(a, retry) {
   toggle(a);
   let picker;
   if (!a) {
+    if (!retry) {
+      gallery = agentGallery(form, select, append, (canvas, name) =>
+        queueFace(canvas, { name }, outfit(), false),
+      );
+    }
     picker = harnessPicker({
       retry,
+      gallery,
       select,
       form,
       input,
@@ -1472,7 +1483,7 @@ function studioForm(a, retry) {
         toggle();
       },
     });
-    input.focus();
+    if (!gallery) input.focus();
   }
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -1559,6 +1570,8 @@ function list(help) {
     "p",
     help ? "All caught up!" : "Waiting for an agent to check in.",
   );
+  const finder = !help && (PIPSHIFT_MOBILE || matchMedia("(pointer: coarse), (max-width: 740px)").matches);
+  if (finder) append("p", "Tap a face to follow an agent.");
   const body = append("div", "");
   const arrange = projectDirectory(body, (team) => {
     focusProject(team);
@@ -1578,16 +1591,36 @@ function list(help) {
     for (const a of visible) {
       let row = rows.get(a.id);
       if (!row) {
-        row = append("button", "", body);
-        row.className = "row";
-        row.innerHTML =
-          "<i></i><span><b></b><small></small></span><small></small>";
-        row.onclick = () =>
-          (help ? detail : inspectAgent)(
-            agents.findIndex((item) => item.id === a.id),
-          );
-        row.querySelector("i").after(harnessIcon(a.harness || a.name));
+        const open = () => {
+          const index = agents.findIndex(item => item.id === a.id);
+          if (index >= 0) (help ? detail : inspectAgent)(index);
+        };
+        row = append(finder ? "div" : "button", "", body);
+        const entry = finder ? append("button", "", row) : row;
+        entry.className = "row";
+        entry.innerHTML = "<i></i><span><b></b><small></small></span>";
+        if (finder) {
+          row.className = "agent-finder";
+          const face = document.createElement("canvas");
+          face.width = face.height = 64;
+          entry.prepend(face);
+          entry.onclick = () => {
+            focusAgent(a.id);
+            modal.close();
+          };
+          action(row, "", open, "open-agent");
+        } else {
+          entry.onclick = open;
+          entry.querySelector("i").after(harnessIcon(a.harness || a.name));
+          append("small", "", entry);
+        }
         rows.set(a.id, row);
+      }
+      if (finder) {
+        queueFace(row.querySelector("canvas"), a, look(a));
+        const open = row.querySelector(".open-agent");
+        open.textContent = completions.pending(a) ? "Review" : a.question ? "Reply" : "Chat";
+        open.setAttribute("aria-label", open.textContent + " · " + a.name);
       }
       row.querySelector("i").dataset.state = a.state;
       row.querySelector("b").textContent =
@@ -1604,7 +1637,7 @@ function list(help) {
       const task = row.querySelector("span small");
       task.className = "agent-task";
       task.textContent = help ? "" : a.task;
-      row.querySelector(":scope > small").textContent = completions.pending(a)
+      if (!finder) row.querySelector(":scope > small").textContent = completions.pending(a)
         ? "Review ›"
         : help
           ? "Reply ›"
@@ -2186,7 +2219,8 @@ function receive(next, walkIn = false) {
   const { departures, arrivals, updates } = rosterChanges(agents, next);
   for (const { agent } of departures) {
     drafts.delete(agent.id);
-    log(agent.name + " left the office.");
+    const parent = agents.find(a => a.id === agent.parentId);
+    log(parent ? agent.name + " returned to " + parent.name + "." : agent.name + " left the office.");
   }
   if (departures.length) leave(departures);
   if (walkIn) enter(arrivals);

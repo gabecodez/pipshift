@@ -75,6 +75,7 @@
 <a class="level-2" href="#personalize-the-office">Personalize the office</a>
 <a class="level-3" href="#give-a-robot-its-own-look">Give a robot its own look</a>
 <a class="level-3" href="#let-the-agent-decide">Let the agent decide</a>
+<a class="level-3" href="#seasonal-decorations">Seasonal decorations</a>
 <a class="level-2" href="#use-the-shared-spaces">Use the shared spaces</a>
 <a class="level-3" href="#leave-a-note-from-a-chat">Leave a note from a chat</a>
 <a class="level-3" href="#take-a-break">Take a break</a>
@@ -206,6 +207,7 @@ python3 bridge.py serve --launch
 </blockquote>
 <h2 id="find-a-project">Find a project</h2>
 <p>Open <strong>Agents</strong> to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use <strong>Reset view</strong> to see everyone. Questions and finished tasks from every project still appear in <strong>Inbox</strong>.</p>
+<p>On a phone, tap a face in <strong>Agents</strong> to zoom in and follow that worker or mini. Drag, zoom or use <strong>Reset view</strong> to stop following. Use the button beside the face for chat, replies or review.</p>
 <p>Walls with open doorways separate projects. A team can fill several rows without a wall between them. Subagents stay with their manager. Hover over one to see its harness name, such as <strong>Baby Codex</strong>. Siblings can share a name. Their tasks and messages stay separate. Project signs hang on the walls. Hover over an agent for its name.</p>
 <h3 id="arrange-shared-spaces">Arrange shared spaces</h3>
 <p>New offices include <strong>Conference room</strong>, <strong>Kitchen</strong>, <strong>Reception</strong> and <strong>Gym</strong>. Use the paint roller to remove any of these or choose <strong>Rooms per row</strong> for extra meeting space. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.</p>
@@ -240,8 +242,8 @@ python3 bridge.py serve --launch
 <p>Install and sign in to a <a href="guide.html#launch-profiles">supported CLI</a>. <strong>Create</strong> checks again each time you open it. A desktop app may inherit a different PATH from a terminal. Use <strong>Missing a harness?</strong> for setup details and custom ACP profiles.</p>
 <h3 id="a-first-conversation">A first conversation</h3>
 <ol>
-<li>Select <strong>+ Create</strong>, choose the harness and model, then enter a short request such as “Suggest three names for a release branch.”</li>
-<li>Review the options, then select <strong>Start harness</strong>. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.</li>
+<li>Select <strong>+ Create</strong> to open a full-screen gallery. Search or pick an avatar. Installed harnesses appear first. Unavailable options stay visible so you can check what is missing. Choose a model if offered, then enter a short request such as “Suggest three names for a release branch.”</li>
+<li>Use <strong>All agents</strong> to return to the gallery without losing the task draft. Review the options, then select <strong>Start harness</strong>. A blank prompt requests a greeting. Both paths contact your configured provider and can incur fees.</li>
 <li>Select the new desk. Ask “Which one is easiest to scan in a log?” in <strong>Follow-up prompt</strong>. Inspect the answer in the same conversation.</li>
 <li>Save any output you need. Select <strong>Close desk</strong> when finished.</li>
 </ol>
@@ -290,12 +292,12 @@ python3 bridge.py serve --launch
 <p>Changing recipients, hiding the tab or closing the panel stops the voice loop. Each live voice turn may cost money. If you only want a transcript, choose <strong>Dictate</strong>.</p>
 </blockquote>
 <h2 id="manage-a-team">Manage a team</h2>
-<p>A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. A mini that slips hops right back up if it is still working. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use <strong>Agents</strong> to select a particular mini when several overlap in the camera view.</p>
-<p>When a mini hands in work, its manager can call it back to present a paper report. The review animation is a visual cue. It sends no messages or approvals.</p>
+<p>Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use <strong>Agents</strong> to find a specific baby. A paper report signals a review and sends no messages or approvals.</p>
+<p>After you review any pending results, babies whose sessions ended walk back and hop through a little door on their manager’s chest, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.</p>
 <div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Baby Pi</span><span>Baby Pi</span></div></div></div>
 
 <h3 id="follow-a-handoff">Follow a handoff</h3>
-<p>A marked context compaction keeps the assigned desk. A manager can take a break at the arcade during the handoff and returns as soon as work resumes. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.</p>
+<p>A manager may visit the arcade during context compaction and return when work resumes. Brief gaps in the transcript are normal. If the worker appears at another desk, check whether the integration preserved its ID or linked it to the previous session.</p>
 <h3 id="understand-a-meeting">Understand a meeting</h3>
 <p>Open <strong>Agents → Meet in the hall</strong> in any layout. With reception enabled, click the secretary or bell and choose <strong>Meetings</strong>. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
 <blockquote>
@@ -310,9 +312,8 @@ python3 bridge.py serve --launch
 <h3 id="let-the-agent-decide">Let the agent decide</h3>
 <p>In a created chat, leave <strong>Let agent choose clothes and desk decor</strong> checked to include appearance options in each prompt. The agent can skip a choice. This adds prompt text within the same turn. A saved outfit takes precedence until you choose <strong>Let agent choose again</strong>. The robot can still decorate its desk.</p>
 <p>Minis have individual outfits and share the manager’s shelf, partition and mug. Select <strong>Pet</strong> or hold a robot for half a second to see hearts. Petting makes no request to the provider.</p>
-<blockquote>
-<p>If the look seems stuck, check for <strong>Your saved outfit</strong> in the panel. Switching rooms will not remove a saved appearance.</p>
-</blockquote>
+<h3 id="seasonal-decorations">Seasonal decorations</h3>
+<p>Your local calendar changes the office automatically. Look for portraits on Martin Luther King Jr. Day and Reformation Day, a shamrock on March 17, eggs and a cross on Easter Sunday, and the US flag on July 4. December brings a tree, lights and presents. The Hanukkah menorah advances at 6 pm local time for eight evenings. This approximation keeps your location private.</p>
 <h2 id="use-the-shared-spaces">Use the shared spaces</h2>
 <p>The yellow note button beside the paint roller opens the bulletin board. You can also select the board behind reception. A red dot marks new posts. The six newest pins appear on the wall, and the board lists up to 30 notes with author and local time.</p>
 <h3 id="leave-a-note-from-a-chat">Leave a note from a chat</h3>
@@ -322,7 +323,7 @@ python3 bridge.py serve --launch
 <li>Send the prompt. Read the full answer in chat and check the board for a note of up to 600 characters. A managed chat’s note stays in the local office.</li>
 </ol>
 <h3 id="take-a-break">Take a break</h3>
-<p>Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. A timed tool wait permits a break after typing if the whole trip fits. An early result calls the worker back.</p>
+<p>Reception waves when the door opens. Idle workers can dance or clap. New mini reports can trigger a visual review with the manager. This grants no approval. After typing a tool call, the worker watches the screen quietly. A timed wait permits a break if the whole trip fits. An early result calls the worker back.</p>
 <p>Enable sound to hear footsteps, speech, snores and object effects. Closer agents sound louder. Minis have a higher voice. Speech synthesis depends on your device.</p>
 <p>Follow the center aisle to the kitchen. Try the fridge, coffee machine or sink. Past the fruit bowl, click the arcade in the break room to invite an idle agent. The kitchen upgrade controls both rooms. For keyboard access use <strong>Settings → Explore office items</strong>.</p>
 <p>Click the gym mat behind reception to invite an idle agent for two sets of five presses. An adapter can also request workouts, snacks or drinks. A busy station may decline.</p>

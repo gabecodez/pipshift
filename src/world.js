@@ -1,5 +1,5 @@
 import { partyAge, canDance, dance, toast } from "./social.mjs";
-import { proximity, sip } from "./acoustics.mjs";
+import { proximity, sip, cupLift } from "./acoustics.mjs";
 import { effect, typing, talking as babble } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
@@ -1429,7 +1429,8 @@ function exits(t, dt, reduce) {
     if (a.rest > 0) {
       face(d.p, a.home.x < 0 ? 1.1 : -1.1, dt, reduce);
       const lift = toast(d, t);
-      if (dt > 0 && sip(a, lift)) effect("drink", 1.1, 0, loudness(a.position));
+      if (dt > 0 && sip(a, lift))
+        effect("drink", 0.45, 0, loudness(a.position), a.sipIndex);
     }
     seatWorker(d, a);
   }
@@ -2195,14 +2196,19 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (stop && !training) {
       // Reach, turn back toward the room and lift the snack or cup to the mouth.
       const prop = outing.snack ? pets[i].cookie : pets[i].cup;
-      const lift = reduce ? 0 : Math.max(0, Math.sin((atStation - 1) * 4));
+      const drinking = cupLift(atStation);
+      const lift = reduce
+        ? 0
+        : outing.snack
+          ? Math.max(0, Math.sin((atStation - 1) * 4))
+          : drinking;
       hands[1].position.set(
         0.29 - 0.22 * lift,
         1.49 + 0.3 * lift,
         holding ? 0.63 : 0.92,
       );
-      if (dt > 0 && holding && !outing.snack && sip(outing, reduce ? 1 : lift))
-        effect("drink", 1.1, 0, loudness(p.position));
+      if (dt > 0 && holding && !outing.snack && sip(outing, drinking))
+        effect("drink", 0.45, 0, loudness(p.position), outing.sipIndex);
       prop.position.copy(hands[1].position);
       prop.position.y += 0.16;
       prop.position.z += 0.12;

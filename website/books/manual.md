@@ -211,9 +211,9 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 ### Take a break
 
-Reception waves when someone enters or leaves. A departing manager can pause for a drink after a completed task. Brief desk parties add dancing and confetti. These animations leave the real job running.
+The glass door fades in at the front wall and reception waves as agents pass. A departing manager can pause for a drink after a completed task. Brief desk parties add dancing and confetti. These animations leave the real job running.
 
-The speaker button enables typing, footsteps, babble, roundup calls and replies, snacks, sips, snores, door sounds and celebrations. Zoom toward a worker to hear them more clearly. Panning away quiets distant desks. This is separate from microphone access and spoken replies.
+The speaker button enables typing, footsteps, babble, roundup calls and replies, snacks, three sips at the cooler, snores, door sounds and celebrations. Zoom toward a worker to hear them more clearly. Panning away quiets distant desks. This is separate from microphone access and spoken replies.
 
 Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 

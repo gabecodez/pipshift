@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { proximity, sip } from "./src/acoustics.mjs";
+import { proximity, sip, cupLift } from "./src/acoustics.mjs";
 
 test("centered sources grow louder with zoom, distant sounds fade in either direction", () => {
   const normal = proximity(0, 0, 1);
@@ -19,4 +19,18 @@ test("a sip plays once per lift at the cooler and while lingering", () => {
     ),
     [false, false, true, false, false, false, false, true],
   );
+});
+
+test("a four-second visit plays three different sips, even with a held frame", () => {
+  for (const step of [0.033, 0.1]) {
+    const holder = {},
+      cues = [];
+    for (let t = 0; t < 4; t += step) {
+      const lift = cupLift(t);
+      if (sip(holder, lift)) cues.push(holder.sipIndex);
+      assert.equal(sip(holder, lift), false);
+    }
+    assert.deepEqual(cues, [0, 1, 2]);
+    assert.equal(cupLift(4), 0);
+  }
 });

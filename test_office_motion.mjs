@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Vector3, Group } from "three";
-import { DoorSensor } from "./src/entrance.mjs";
-import { OfficeTraffic } from "./src/navigation.mjs";
+import { Vector3, Group, MeshStandardMaterial } from "three";
+import { DoorSensor, buildEntrance } from "./src/entrance.mjs";
+import { OfficeTraffic, floorEnd, exitPath } from "./src/navigation.mjs";
 import { Disputes, protest } from "./src/disputes.mjs";
 import { partyAge, canDance } from "./src/social.mjs";
 import { settings } from "./src/upgrades.mjs";
@@ -67,7 +67,7 @@ test("office parties recur and give way to questions, meetings and reduced motio
   ])
     assert(!canDance({ ...a, ...change }));
 });
-test("a room conflict is a single four-second animation, preserving the booking", () => {
+test("a room conflict is a single ten-second animation, preserving the booking", () => {
   const disputes = new Disputes();
   const roster = [
     { id: 1, project: "A", state: "active", meeting: "review", venue: "a" },
@@ -125,4 +125,33 @@ test("paper arcs to the other speaker, bursts into stars and changes hands", () 
   assert.ok(robot.toss.visible && ball.visible);
   pose(1.9, true, true);
   assert.ok(!robot.toss.visible);
+});
+
+test("the sliding door sits on the front edge and fades independently of the mat", () => {
+  const scene = new Group(),
+    trim = new MeshStandardMaterial();
+  const door = buildEntrance(scene, {
+    trim,
+    sill: trim,
+    cap: trim,
+    frame: trim,
+  });
+  const frame = scene.children[0],
+    post = frame.children[0];
+  assert.equal(frame.position.z, floorEnd);
+  assert.equal(exitPath(home).at(-1).z, frame.position.z);
+  assert(post.material.transparent && post.material.opacity < 0.1);
+  door.request();
+  assert(door.advance(0.05));
+  for (let i = 0; i < 5; i++) assert(!door.advance(0.05));
+  assert.equal(post.material.opacity, 1);
+  assert.equal(door.request(), true);
+  trim.color.set(0xde7788);
+  for (let i = 0; i < 35; i++) door.advance(0.05);
+  assert(post.material.opacity < 0.1);
+  assert(post.material.color.equals(trim.color));
+  assert.equal(trim.opacity, 1);
+  door.request();
+  assert(!door.advance(0.1, true));
+  assert(post.material.opacity < 0.1);
 });

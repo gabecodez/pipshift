@@ -61,7 +61,13 @@ export function soundOn(on) {
   if (on) context.resume().catch(() => {});
   else stopLoops();
 }
-export async function effect(key, interval = 0, delay = 0, volume = 1) {
+export async function effect(
+  key,
+  interval = 0,
+  delay = 0,
+  volume = 1,
+  variant = 0,
+) {
   if (!audioEnabled() || document.hidden || context.state !== "running") return;
   const now = context.currentTime;
   if (now < (cooldown.get(key) || 0)) return;
@@ -98,7 +104,11 @@ export async function effect(key, interval = 0, delay = 0, volume = 1) {
         ? 0.88 + Math.random() * 0.28
         : (key === "bite" ? 1.36 : 1.04) + Math.random() * 0.12;
   gain.gain.value = levels[key] * volume;
-  sound.start(context.currentTime + delay);
+  if (key === "drink") {
+    // Three individually faded takes share a buffer.
+    const length = clip.duration / 3;
+    sound.start(context.currentTime + delay, variant * length, length);
+  } else sound.start(context.currentTime + delay);
 }
 
 // One gentle loop of each kind serves the whole room. Discard late

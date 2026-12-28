@@ -242,18 +242,19 @@ export function buildAnnex({
       0.09,
       0.62,
     ).rotation.y = j * 0.11;
+  const matZ = floorEnd - 1.24;
   for (const [c, w, d, y] of [
     [finish.trim, 3.8, 1.58, 0.01],
     [finish.sill, 3.57, 1.37, 0.03],
   ])
-    box(passage, c, 10.05, y, 11.42, w, 0.02, d);
+    box(passage, c, 10.05, y, matZ, w, 0.02, d);
   for (const k of [-1, 1])
     box(
       passage,
       paper,
       10.05 + k * 0.27,
       0.06,
-      11.42,
+      matZ,
       0.8,
       0.03,
       0.16,

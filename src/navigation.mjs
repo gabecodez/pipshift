@@ -47,10 +47,10 @@ export function roundupPath(home) {
 }
 
 export const entranceX = 10.05;
-export const entranceZ = floorEnd - 0.56;
+export const entranceZ = floorEnd;
 export function exitPath(home) {
   // Even an overflow row connects to the same front door via the center aisle.
-  return [...cross(home, 1, entranceX), point(entranceX, floorEnd)];
+  return [...cross(home, 1, entranceX), point(entranceX, entranceZ)];
 }
 export function disputePath(home, venue) {
   const row = venueRow(venue);

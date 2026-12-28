@@ -6,11 +6,21 @@ export function proximity(x, y, magnification) {
   return close / (1 + 0.96 * d2 + 0.32 * d2 * d2);
 }
 
+// Three lifts during the four seconds at the cooler. Pause at the lips
+// long enough to finish each sip before the cup comes back down.
+export function cupLift(age) {
+  const phase = (age - 0.62) % 1.12;
+  if (age < 0.62 || age >= 3.98) return 0;
+  const rise = Math.max(0, Math.min(1, phase / 0.24, (0.95 - phase) / 0.26));
+  return rise * rise * (3 - 2 * rise);
+}
+
 // Trigger at the upward crossing, once per lift. Holding a pose while the
 // demo is paused must not produce a string of repeated gulps.
 export function sip(holder, lift) {
   const raised = lift > 0.68;
   const start = raised && !holder.drinking;
+  if (start) holder.sipIndex = ((holder.sipIndex ?? -1) + 1) % 3;
   holder.drinking = raised;
   return start;
 }

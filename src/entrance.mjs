@@ -50,7 +50,23 @@ export function buildEntrance(scene, finish) {
   box(frame, finish.cap, 0, 3.75, 0, 4.78, 0.14, 0.54);
   box(frame, ink, 0, 3.53, 0.24, 0.96, 0.23, 0.1);
   box(frame, lamp, 0, 3.53, 0.31, 0.66, 0.11, 0.05);
-  frame.traverse((part) => (part.castShadow = false));
+  // Room finishes are shared with the walls and welcome mat. Fade only
+  // the door's copies, while following any changes to the office palette.
+  const finishes = new Map();
+  let visibility = 0;
+  frame.traverse((part) => {
+    part.castShadow = false;
+    if (!part.isMesh) return;
+    const source = part.material;
+    if (!finishes.has(source)) {
+      const copy = source.clone();
+      copy.transparent = true;
+      copy.depthWrite = false;
+      copy.opacity = source.opacity * 0.09;
+      finishes.set(source, copy);
+    }
+    part.material = finishes.get(source);
+  });
   return {
     request: () => sensor.request(),
     advance(dt, reduce) {
@@ -62,6 +78,15 @@ export function buildEntrance(scene, finish) {
         panel.scale.x = 1 - 0.71 * amount;
       }
       lamp.color.set(amount > 0.01 ? 0x5affba : 0xffac7c);
+      // Stay visible through the closing stroke, then fade the frame away.
+      visibility = reduce
+        ? 0
+        : Math.max(0, Math.min(1, visibility + (amount > 0 ? 4.5 : -1.8) * dt));
+      const fade = visibility * visibility * (3 - 2 * visibility);
+      for (const [source, copy] of finishes) {
+        copy.color.copy(source.color);
+        copy.opacity = source.opacity * (0.09 + 0.91 * fade);
+      }
       return closed && amount > 0;
     },
   };

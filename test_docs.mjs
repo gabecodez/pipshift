@@ -67,6 +67,9 @@ test("each guide includes all chapters, figure slots are resolved and downloads 
 
 test("the showcases have neutral labels and a compact installer", () => {
   assert.doesNotMatch(home.split('<section id="meet"')[1], /\bPi\b|✦/);
-  assert.match(home, /<details>\s*<summary>Terminal install<\/summary>/);
+  assert.doesNotMatch(home, /Terminal install/);
+  assert.match(home, /<summary><code>git clone [^<]+serve --launch<\/code><\/summary>/);
+  assert.match(read("launch.css"), /\.install details:not\(\[open\]\) code\s*{[^}]+text-overflow: ellipsis/);
+  assert.doesNotMatch(read("platform.mjs"), /install summary/);
   assert.doesNotMatch(read("preview.js"), /\bPi\b/);
 });

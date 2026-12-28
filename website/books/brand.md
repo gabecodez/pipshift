@@ -109,7 +109,7 @@ Use a verb and an object. **Try the demo** opens the office. **Download** starts
 
 ### Compact disclosure
 
-A single row can hold a disclosure label and an independent **Copy** button. Selecting the label reveals the command. Copying does not require the disclosure to be open. If clipboard access fails, expand the row and select the text for manual copying.
+Show the start of the command on one line with an ellipsis. Select the command to expand it. Keep **Copy** visible and copy the full command even when collapsed. If clipboard access fails, expand the row and select the text for manual copying.
 
 > For meaningful icon-only actions, provide an accessible name. When an image repeats the adjacent label, give it empty alternative text.
 

@@ -949,6 +949,7 @@ button:focus-visible {
 }
 
 .install {
+  contain: inline-size;
   position: relative;
   width: min(95%, 410px);
   margin-top: 10px;
@@ -959,20 +960,25 @@ button:focus-visible {
   font: 16px var(--pix);
 }
 .install summary {
-  padding: 11px 88px 11px 13px;
+  display: block;
+  list-style: none;
+  padding: 11px 92px 11px 13px;
   cursor: pointer;
 }
-.install summary::marker { color: var(--mint); }
+.install summary::-webkit-details-marker { display: none; }
+.install details:not([open]) code {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .install summary:focus-visible { outline: 3px dashed #7152be; outline-offset: 4px; }
 .install a { display: inline-block; margin: 8px 12px 14px; }
 .install a:hover { color: var(--mint); }
 .install code {
   display: block;
-  padding: 0 12px;
   color: #aaf6d5;
   font: 13px/1.5 monospace;
   overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 .install button[data-copy] {
   position: absolute;
@@ -1028,7 +1034,7 @@ footer .byline { justify-content: center; border-top: 2px solid; }
   footer > div:first-child { grid-template-columns: 1fr 1fr; row-gap: 25px; }
 }
 @media (max-width: 420px), (min-width: 791px) and (max-width: 1000px) {
-  .install code { padding-inline: 10px; }
+  .install summary { padding-left: 10px; }
   .install code { font-size: 12px; }
 }
 

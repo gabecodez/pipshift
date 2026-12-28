@@ -1,3 +1,8 @@
 *.svg text eol=lf
 *.wav binary
 docs/club.js text eol=lf linguist-generated=true
+
+# Cache keys and the generated demo must match on every build host.
+docs/style.css text eol=lf
+docs/office.html text eol=lf
+docs/office/index.html text eol=lf linguist-generated=true

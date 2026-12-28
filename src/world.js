@@ -1,3 +1,5 @@
+import { Orbit, frameOffice, wallAlpha } from "./camera.mjs";
+import { cutaway, wallSide } from "./cutaway.mjs";
 import { partyAge, canDance, dance, toast } from "./social.mjs";
 import { proximity, sip, cupLift } from "./acoustics.mjs";
 import { effect, typing, talking as babble, babyTalking } from "./sounds.mjs";
@@ -131,6 +133,8 @@ function plant(p, x, y, z, s = 1, color = paper) {
     ).rotation.z = -0.25 - i * 0.075;
   }
 }
+export const orbit = new Orbit();
+const walls = cutaway(scene);
 const room = group(scene);
 // Separate roots keep baked geometry, hit testing and shadow maps in sync.
 export const upgrades = settings();
@@ -149,6 +153,7 @@ export function currentDesign() {
 }
 export function changeDesign(id) {
   interior.select(id);
+  walls.invalidate();
   layoutBoard();
   gl.shadowMap.needsUpdate = true;
 }
@@ -179,6 +184,7 @@ interior.floor(room, centerZ, depth, 2);
 function wall(x, z, w, turn, owner = room) {
   const p = group(owner, x, 0, z);
   p.rotation.y = turn;
+  p.userData.wallSide = turn ? "west" : "north";
   box(p, finish.wall, 0, 2.2, 0, w, 4.4, 0.28);
   box(p, finish.panel, 0, 0.66, 0.15, w, 1.32, 0.1);
   for (let i = -w / 2; i < w / 2; i += 0.49)
@@ -201,6 +207,7 @@ function wall(x, z, w, turn, owner = room) {
 }
 const back = group(room, 0, 0, -5.68),
   left = wall(-7.49, (floorEnd + 3.45) / 2, floorEnd - 3.45, Math.PI / 2);
+back.userData.wallSide = "north";
 const hallPlug = group(scene);
 wall(-4.675, -5.68, 5.95, 0);
 wall(6.075, -5.68, 3.15, 0);
@@ -249,6 +256,7 @@ for (const y of [1.62, 2.8]) {
   books(shelves, y === 2.8 ? 5.08 : 6.1, y + 0.08, 0.52, 6);
   if (y === 2.8) plant(shelves, 6.76, y + 0.07, 0.52, 0.83, paper);
 }
+shelves.userData.wallSide = "north";
 batch(shelves);
 // The freestanding noticeboard faces reception and stays available
 // even if the user removes reception or the meeting room.
@@ -500,6 +508,7 @@ function target(parent, name, x, y, z, w, h, d, owner) {
   fixtures.push({
     name,
     owner: owner || parent,
+    side: wallSide(parent),
     bounds: bounds.applyMatrix4(parent.matrixWorld),
   });
 }
@@ -706,7 +715,10 @@ function animateItems(reduce) {
   const turn = phase("Clock", 1450);
   const spin = reduce ? 0 : turn * turn * (3 - 2 * turn);
   const time = new Date();
-  if (!preview && updateSeason(time)) gl.shadowMap.needsUpdate = true;
+  if (!preview && updateSeason(time)) {
+    gl.shadowMap.needsUpdate = true;
+    walls.invalidate();
+  }
   minuteHand.rotation.z = -2 * Math.PI * (time.getMinutes() / 60 + spin * 2);
   hourHand.rotation.z =
     -2 * Math.PI * ((time.getHours() + time.getMinutes() / 60) / 12 + spin);
@@ -875,8 +887,7 @@ function cubeLogo(parent, i) {
     polygonOffset: true,
     polygonOffsetFactor: -1,
   });
-  // The fixed camera projects a local horizontal unit as (.60, .42)
-  // and vertical as (0, .85). Pre-compensate most of the skew while
+  // Pre-compensate for the default diagonal camera angle while
   // keeping the print inside the trim and on the partition plane.
   const print = new T.PlaneGeometry(1.44, 1.02);
   const vertices = print.attributes.position;
@@ -1072,13 +1083,17 @@ function desk(x, z, i, owner = room) {
     [-2.26, -0.03, 0.17, 2.98],
     [2.26, -0.65, 0.17, 1.63],
   ]) {
-    box(p, wallColor, u, 0.98, v, w, 1.95, d);
-    box(p, finish.frame, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
-    box(p, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
+    const panel = group(p);
+    if (w > d || u < 0) panel.userData.wallSide = w > d ? "north" : "west";
+    box(panel, wallColor, u, 0.98, v, w, 1.95, d);
+    box(panel, finish.frame, u, 1.97, v, w + 0.05, 0.09, d + 0.05);
+    box(panel, 0x916f84, u, 0.1, v, w + 0.03, 0.16, d + 0.03);
   }
+  const memos = group(p);
+  memos.userData.wallSide = "north";
   for (let j = 0; j < 3; j++)
     box(
-      p,
+      memos,
       [gold, paper, rose][j],
       -0.35 + j * 0.47,
       1.61,
@@ -1351,6 +1366,7 @@ function fitOffice(count) {
     if (annex.length % 2 === 0) plant(row, -6.64, 0, z + 1, 1.13);
   }
   annex.forEach((row, i) => (row.visible = i < required));
+  walls.invalidate();
   extraRows = required;
   refreshRooms();
   resize();
@@ -1554,7 +1570,7 @@ function exits(t, dt, reduce, returning, closing) {
       if (dt > 0 && sip(a, lift))
         effect("drink", 0.45, 0, loudness(a.position), a.sipIndex);
     }
-    if (waiting && !a.leg) face(d.p, 0.644, dt, reduce);
+    if (waiting && !a.leg) face(d.p, orbit.yaw, dt, reduce);
     seatWorker(d, a);
     if (perch) perchMini(d, perch, t, reduce);
   }
@@ -1750,7 +1766,7 @@ function drawMinis(
               direction.z - m.p.position.z,
             )
           : 0.52 + (playing ? 0.42 * Math.sin(s * 3) : 0);
-        face(m.p, dialogue?.id === a.id ? 0.644 : heading, dt, reduce);
+        face(m.p, dialogue?.id === a.id ? orbit.yaw : heading, dt, reduce);
       }
       m.body.rotation.x = 0;
       m.body.rotation.z = 0;
@@ -1906,10 +1922,20 @@ let zoom = 1,
   dy = 0,
   w,
   h;
-export function resize(factor = 1, x = 0, y = 0) {
+// Orbit around the point at desk height under the cursor-independent
+// screen center. The overview instead fits the whole footprint every frame.
+export function turnCamera(dt, reduce) {
+  if (!orbit.advance(dt, reduce)) return;
+  if (following != null || (zoom === 1 && !dx && !dy)) return resize();
+  const center = new T.Vector3().unproject(camera);
+  const direction = camera.getWorldDirection(new T.Vector3());
+  center.addScaledVector(direction, (1.4 - center.y) / direction.y);
+  resize(1, 0, 0, center);
+}
+
+export function resize(factor = 1, x = 0, y = 0, anchor = null) {
   if (factor === 0) focus = null;
   if (factor !== 1 || x || y) following = null;
-  const shown = focus ? Math.max(0, focus.end - focus.start - 2) : extraRows;
   w = innerWidth;
   h = innerHeight;
   const limit = (w <= 740 ? 9 : 2.7) + extraRows;
@@ -1927,23 +1953,38 @@ export function resize(factor = 1, x = 0, y = 0) {
         : 12.45;
   const shrink = 35.95 - (east - west);
   const hasHall = kitchenRoom.visible && !focus;
-  const height = hasHall ? 26.7 : 24.6 - shrink * 0.31;
-  const scale = preview
-    ? Math.max((41.4 - shrink * 0.8) / w, height / h)
-    : Math.max(
-        ((focus ? 21 : 41.4 - shrink * 0.8) + shown * pitch * 0.6) / w,
-        ((focus ? 14 : height) + shown * pitch * 0.42) /
-          (h - (w < 650 ? 144 : 128)),
-      ) / zoom;
-  const mid =
-      centerZ + ((focus ? focus.start + focus.end - 2 : extraRows) * pitch) / 2,
-    dist = 1.45 + extraRows * 0.4;
+  const mid = centerZ + ((focus ? focus.start + focus.end - 2 : extraRows) * pitch) / 2;
+  const dist = 1.45 + extraRows * 0.4;
   camera.far = 100 * dist;
-  const centerX = focus ? 0 : (east + west) / 2;
-  camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
-  camera.lookAt(centerX, 0, mid);
-  const u = -dx * scale,
-    v = (hasHall ? 3.05 : preview ? 2.1 : 1.85) + dy * scale;
+  let scale, u, v;
+  if (preview) {
+    const height = hasHall ? 26.7 : 24.6 - shrink * 0.31;
+    scale = Math.max((41.4 - shrink * 0.8) / w, height / h);
+    const centerX = (east + west) / 2;
+    camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
+    camera.lookAt(centerX, 0, mid);
+    u = 0;
+    v = hasHall ? 3.05 : 2.1;
+  } else {
+    const maxZ = floorEnd + extraRows * pitch;
+    const rooms = focus
+      ? [[west, 7.65, rowZ(focus.start) - 2.5, rowZ(focus.end - 1) + 6]]
+      : [[west, 7.65, -5.85, maxZ], [7.65, east, -5.85, 12.3]];
+    if (hasHall) rooms.push([-3.3, 15.9, -16.85, -5.68]);
+    if (!focus && upgrades.extraRooms) rooms.push([7.65, 21.85, 3.58, maxZ]);
+    const view = frameOffice(orbit.yaw, rooms, w, h - (w < 650 ? 144 : 128));
+    scale = view.scale / zoom;
+    camera.position.set(20 * Math.sin(orbit.yaw) * dist, 12.3 * dist, 20 * Math.cos(orbit.yaw) * dist);
+    camera.lookAt(0, 0, 0);
+    if (anchor) {
+      camera.updateMatrixWorld();
+      anchor.applyMatrix4(camera.matrixWorldInverse);
+      dx = (view.u - anchor.x) / scale;
+      dy = (anchor.y - view.v) / scale;
+    }
+    u = view.u - dx * scale;
+    v = view.v + dy * scale;
+  }
   Object.assign(camera, {
     left: u - (w * scale) / 2,
     right: u + (w * scale) / 2,
@@ -1981,8 +2022,8 @@ export function hit(x, y) {
   let closest = Infinity,
     item = -1;
   const point = new T.Vector3();
-  for (const { name, bounds, owner } of fixtures) {
-    if (!available({ owner })) continue;
+  for (const { name, bounds, owner, side } of fixtures) {
+    if (!available({ owner }) || (side && wallAlpha(side, orbit.yaw) < 0.5)) continue;
     if (!ray.ray.intersectBox(bounds, point)) continue;
     const distance = point.distanceToSquared(ray.ray.origin);
     if (distance < closest) {
@@ -2044,7 +2085,7 @@ function showDialogue(all, dt, reduce, audio) {
         : pets[i];
   if (!model?.p.visible) return;
   dialogue.age += dt;
-  if (id === null) face(model.p, 0.644, dt, reduce);
+  if (id === null) face(model.p, orbit.yaw, dt, reduce);
   model.head.rotation.x = -0.24;
   model.head.rotation.y = 0;
   model.head.rotation.z = reduce ? 0 : 0.065 * Math.sin(dialogue.age * 4);
@@ -2396,7 +2437,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       screens.get(bays[i]),
       demo,
     );
-    if (addressing && !walk) face(p, 0.644, dt, reduce);
+    if (addressing && !walk) face(p, orbit.yaw, dt, reduce);
     else if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
       face(
@@ -2646,5 +2687,6 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const audible = dt > 0 && (dialogue || !document.querySelector("dialog[open]"));
   babble(audible ? audio.speaking : 0);
   babyTalking(audible ? audio.baby * 0.82 : 0);
+  if (!preview) walls.update(orbit.yaw);
   gl.render(stage, camera);
 }

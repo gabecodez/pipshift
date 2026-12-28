@@ -1946,3 +1946,23 @@ dialog.choose-agent[open] {
   .avatar-grid canvas { width:82px; height:82px; }
   .choose-agent h2 {margin-right:34px;}
 }
+
+/* Compass and pan controls live above the existing office toolbar. */
+#camera[aria-expanded=true], #camera-pad [aria-pressed=true] {background:#9ce0cc}
+#camera-pad {
+  position:absolute; right:-2px; bottom:calc(100% + 12px);
+  background:var(--paper); border:var(--edge); box-shadow:var(--raise);
+  padding:9px; font-size:16px; max-height:70vh; overflow:auto;
+}
+#camera-pad button {width:100%; height:39px; font:inherit; touch-action:manipulation}
+#camera-pad button::before {display:none}
+#camera-pad button:hover {background:#ddd3ff}
+.camera-modes {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:8px}
+.camera-modes button {border:2px solid var(--ink)}
+.directions {display:grid;grid-template-columns:repeat(3,44px);gap:4px}
+.directions button {background:#ede7ff}
+.directions::before {content:"";grid-area:2 / 2;place-self:center;width:10px;height:10px;background:#f58f85;box-shadow:0 0 0 3px var(--ink);transform:rotate(45deg)}
+#camera-pad small {display:block;max-width:140px;text-align:center;margin:7px auto 0;font-size:13px}
+@media (pointer:coarse) {#camera-pad small{display:none}}
+@media (max-width:360px) {aside>button,#fit {width:33px}}
+@media (min-width:1191px) and (max-width:1280px) {aside{right:10px}}

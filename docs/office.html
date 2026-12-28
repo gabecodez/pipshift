@@ -59,9 +59,18 @@
         aria-label="Office design &amp; upgrades"
         aria-haspopup="dialog"
       ></button>
+      <button id="camera" aria-controls="camera-pad" aria-expanded="false" title="Camera · Arrow keys" aria-label="Camera controls"></button>
       <button id="minus" title="Zoom out" aria-label="Zoom out">−</button
       ><button id="plus" title="Zoom in" aria-label="Zoom in">+</button
       ><button id="fit" title="Reset view" aria-label="Reset view"></button>
+      <div id="camera-pad" role="group" aria-label="Camera controls" hidden>
+        <div class="camera-modes">
+          <button data-mode="view" aria-pressed="true">View</button>
+          <button data-mode="pan" aria-pressed="false">Pan</button>
+        </div>
+        <div class="directions"></div>
+        <small>← → Turn · Shift + arrows to pan</small>
+      </div>
     </aside>
     <dialog>
       <button id="close" aria-label="Close">×</button>

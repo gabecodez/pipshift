@@ -99,7 +99,9 @@ A robot with a question raises one hand. Between events, active robots rest thei
 
 ## Read the room
 
-Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. **Reset view** fits the office again. Hover to see a name, or use **Agents** to find a person by harness on a crowded or touch-only screen.
+Open the compass beside **−**. Choose **View** and tap any of eight compass points to look from that side. Walls fade as they come between you and the office. **←** and **→** turn one step. **↑** and **↓** jump to north and south.
+
+Choose **Pan**, drag the floor or hold **Shift** with the arrows. Combine two arrows to pan diagonally. Zoom with **+**, **−** or the mouse wheel. **Reset view** restores the southeast view.
 
 {{states}}
 

@@ -1,3 +1,4 @@
+import { wallSide } from "./cutaway.mjs";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -75,7 +76,7 @@ export function batch(root) {
   const batches = new Map();
   root.traverse((o) => {
     if (!o.isMesh || o.material.transparent || o.userData.personal) return;
-    const key = o.geometry.uuid + o.material.uuid;
+    const key = o.geometry.uuid + o.material.uuid + (wallSide(o) || "");
     if (!batches.has(key)) batches.set(key, []);
     batches.get(key).push(o);
   });
@@ -86,6 +87,7 @@ export function batch(root) {
       objects[0].material,
       objects.length,
     );
+    b.userData.wallSide = wallSide(objects[0]);
     objects.forEach((o, i) => {
       b.setMatrixAt(i, o.matrixWorld.clone().premultiply(inverse));
       o.removeFromParent();

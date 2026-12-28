@@ -228,11 +228,13 @@ function christmas(p) {
     box(parcel, gold, 0, 0, 0, 0.11, 0.53, 0.6);
     box(parcel, gold, 0, 0, 0, 0.7, 0.53, 0.1);
   }
+  const garland = group(p);
+  garland.userData.wallSide = "west";
   const bulbs = [0xf74761, gold, 0x37c28c, 0x8bc7ff].map(lit);
   for (let i = 0; i < 28; i++) {
     const y = 4.45 - 0.27 * Math.sin(((i % 9) * Math.PI) / 9);
-    box(p, 0x225b4b, -7.07, y, -4.9 + i * 0.61, 0.14, 0.14, 0.65);
-    orb(p, bulbs[i % 4], -7.01, y - 0.17, -4.9 + i * 0.61, 0.1, 0.16);
+    box(garland, 0x225b4b, -7.07, y, -4.9 + i * 0.61, 0.14, 0.14, 0.65);
+    orb(garland, bulbs[i % 4], -7.01, y - 0.17, -4.9 + i * 0.61, 0.1, 0.16);
   }
 }
 
@@ -272,6 +274,7 @@ export function seasonal(scene, shelves, plant, finish) {
       if (["shamrock", "hanukkah", "easter"].includes(wall))
         box(display, finish.wood, 0, -1.09, 0.35, 2.72, 0.15, 0.82);
       const update = art[wall](display);
+      display.userData.wallSide = "north";
       batch(display);
       cache.set(wall, { display, update });
     }

@@ -1,3 +1,4 @@
+import { cameraControls } from "./camera.mjs";
 import { attachText, healthView, workView } from "./inspection.mjs";
 import { amenities, savedUpgrades, saveUpgrades } from "./upgrades.mjs";
 import "./cursor.mjs";
@@ -31,6 +32,8 @@ import {
   hit,
   reset,
   resize,
+  orbit,
+  turnCamera,
   focusProject,
   focusAgent,
   queueFace,
@@ -79,6 +82,7 @@ const icons = {
   arcade: "M3 5H21V14H19V17H15V20H9V17H5V14H3ZM8 9V13M16 9V13M6 11H10",
   seaside:
     "M2 16H22V18H19V21H5V18H2ZM12 2V13H4V11H6V8H8V5H10V2ZM16 7V13H21V11H19V9H17",
+  camera: "M4 4h16v16H4z M8 16l2-6 6-2-2 6z",
   fit: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
 };
 function icon(id) {
@@ -97,6 +101,7 @@ function icon(id) {
       agents: "#9ce0cc",
       inbox: "#ff9cae",
       activity: "#c4affb",
+      camera: "#9be6d2",
     }[id] || "none") +
     '" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>'
   );
@@ -606,6 +611,10 @@ function frame(ms) {
     elapsed += dt;
     if (!live && !spinning) tick();
   }
+  if (!preview) {
+    moveCamera(dt);
+    turnCamera(dt, reduce);
+  }
   paintFrame(paused ? 0 : dt);
   if (preview && !previewReady) {
     previewReady = true;
@@ -720,7 +729,13 @@ canvas.onwheel = (e) => {
 };
 $("#plus").onclick = () => resize(1.2);
 $("#minus").onclick = () => resize(0.83333);
-$("#fit").onclick = () => resize(0);
+const moveCamera = cameraControls($("#camera"), $("#camera-pad"), orbit,
+  (x, y) => resize(1, x, y),
+  () => preview || firstTour || modal.open || !$("#activity-drawer").hidden);
+$("#fit").onclick = () => {
+  orbit.index = 3;
+  resize(0);
+};
 function beep() {
   effect("bell", 0.75);
 }
@@ -2178,7 +2193,7 @@ window.addEventListener("pipshift-check-updates", () => {
 $("#settings").onclick = () => {
   panel(
     "Settings",
-    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
+    '<label><input id="motion" type="checkbox">Reduce motion</label><br><label><input id="audio" type="checkbox">Sound effects</label><br><label id="pauseRow"><input id="pause" type="checkbox">Pause demo</label><p>Use ← and → to turn the camera, ↑ for north and ↓ for south. Hold Shift with the arrows or drag to pan. Scroll or use + and − to zoom. Select a coworker to message them or change their outfit. Press and hold a robot to pet it.</p><p>🟢 Working　🟣 Thinking<br>🟡 Active · no specific action reported<br>🔴 Needs help　🔵 Done</p><a href="https://github.com/gabecodez/pipshift" target="_blank" rel="noopener">Source &amp; setup on GitHub ↗</a>',
   );
   const design = action(
     section,

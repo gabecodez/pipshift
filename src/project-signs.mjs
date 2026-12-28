@@ -24,7 +24,7 @@ export function projectSigns(canvas, camera) {
       right = new Vector3();
     let lastX, lastY, lastWidth;
     return (label) => {
-      if (!label) {
+      if (!label || camera.matrixWorld.elements[10] < 0.22) {
         if (!plate.hidden) plate.hidden = true;
         return;
       }

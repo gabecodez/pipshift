@@ -114,6 +114,7 @@ export function buildAnnex({
     const screen = group(p, 0, first ? 2.72 : 1.87, -2.25);
     box(screen, finish.frame, 0, 0, 0, 5.16, 2.43, 0.18);
     box(screen, ink, 0, 0, 0.11, 4.96, 2.23, 0.1);
+    screen.userData.wallSide = "north";
     const glyph = first
       ? ["010", "101", "111", "101", "101"]
       : ["110", "101", "110", "101", "110"];
@@ -157,6 +158,7 @@ export function buildAnnex({
       for (const dx of [-2.94, 0, 2.94])
         box(divide, finish.post, x + dx, 1.76, 0, 0.14, 3.53, 0.22);
     }
+    divide.userData.wallSide = "north";
     divide.traverse((o) => (o.userData.personal = true));
     const style = { accent, letter: venue.toUpperCase() };
     const wallSign = makeSign({

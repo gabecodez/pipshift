@@ -32,12 +32,14 @@ export function buildLounge(room, finish, wall, target, movable) {
     soft(sofa, 0x58b4b1, sign*1.91, 0.99, 0, 0.5, 1.03, 1.85);
     soft(sofa, sign > 0 ? gold : rose, sign*1.21, 1.41, -0.07, 0.85, 0.85, 0.43).rotation.z=0.19*sign;
   }
-  box(sofa, finish.frame, 0, 3.13, -1.4, 3.5, 1.72, 0.18);
-  box(sofa, 0xffb18a, 0, 3.13, -1.28, 3.24, 1.48, 0.05);
-  orb(sofa, 0xffee98, -0.55, 3.28, -1.21, 0.47, 0.47, 0.07);
+  const picture = group(sofa);
+  picture.userData.wallSide = "north";
+  box(picture, finish.frame, 0, 3.13, -1.4, 3.5, 1.72, 0.18);
+  box(picture, 0xffb18a, 0, 3.13, -1.28, 3.24, 1.48, 0.05);
+  orb(picture, 0xffee98, -0.55, 3.28, -1.21, 0.47, 0.47, 0.07);
   for (let i=0;i<12;i++) {
     const h = 0.45+0.29*Math.sin(i*0.8);
-    box(sofa, 0x906baf, i*0.27-1.485, 2.39+h/2, -1.15, 0.27, h, 0.08);
+    box(picture, 0x906baf, i*0.27-1.485, 2.39+h/2, -1.15, 0.27, h, 0.08);
   }
   const cab = group(room, arcadeX, 0, arcadeZ - 2.32);
   box(cab, 0x645295, 0, 1.7, 0, 2.24, 3.4, 1.64);

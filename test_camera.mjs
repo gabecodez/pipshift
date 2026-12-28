@@ -1,0 +1,63 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Group } from "three";
+import { Orbit, wrap, frameOffice, bearing, panVector, wallAlpha } from "./src/camera.mjs";
+import { cutaway } from "./src/cutaway.mjs";
+import { batch, box } from "./src/geometry.mjs";
+
+test("all eight views fit a long office and kitchen on phone and desktop", () => {
+  const rooms = [[-8, 8, -6, 62], [-3, 16, -17, -6], [8, 23, -6, 12]];
+  for (const [w, h] of [[320, 480], [1440, 740]]) {
+    for (let i = 0; i < 8; i++) {
+      const a = bearing(i), c = Math.cos(a), s = Math.sin(a);
+      const {u, v, scale} = frameOffice(a, rooms, w, h);
+      for (const [x0, x1, z0, z1] of rooms) {
+        for (const x of [x0, x1]) for (const z of [z0, z1]) {
+          for (const y of [-0.58, 4.6]) {
+            assert(Math.abs(c*x - s*z - u) < scale*w/2);
+            const height = (20*y - 12.3*(s*x + c*z)) / Math.hypot(20, 12.3);
+            assert(Math.abs(height - v) < scale*h/2);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("camera turns by the short arc and reduced motion snaps", () => {
+  const orbit = new Orbit();
+  orbit.index = wrap(-1);
+  orbit.advance(0, true);
+  const before = orbit.yaw;
+  orbit.index = wrap(orbit.index + 1);
+  assert.equal(orbit.index, 0);
+  orbit.advance(0.03, false);
+  assert(orbit.yaw < before && orbit.yaw > before - Math.PI / 4);
+  for(let n=0;n<24;n++) orbit.advance(0.05, false);
+  assert.equal(orbit.yaw, bearing(0));
+  assert(!orbit.advance(0.05, false));
+  const [x, y] = panVector(new Set(["ArrowLeft", "ArrowUp"]));
+  assert(x === y && Math.abs(Math.hypot(x,y)-1)<1e-8);
+});
+
+test("cutaways survive batching without fading shared floor paint or a second wall", () => {
+  const scene = new Group();
+  for (const side of ["north", "west", null]) {
+    const owner = new Group();
+    owner.userData.wallSide = side;
+    scene.add(owner);
+    for (const x of [0, 1]) box(owner, 0x777777, x, 0, 0, 1, 1, 1);
+  }
+  batch(scene);
+  const [north, west, floor] = scene.children.filter(m => m.isMesh);
+  const cuts = cutaway(scene);
+  cuts.update(bearing(1));
+  assert(!north.material.visible && west.material.visible && floor.material.visible);
+  cuts.update(bearing(7));
+  assert(!north.material.visible && !west.material.visible && floor.material.visible);
+  cuts.update(0.23);
+  assert(wallAlpha("west",0.23) > 0 && west.material.opacity < 1);
+  cuts.update(bearing(3));
+  assert.equal(north.material, floor.material);
+  assert.equal(west.material, floor.material);
+});

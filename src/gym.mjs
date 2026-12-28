@@ -56,8 +56,10 @@ export function buildGym({ room, wall, finish, target, scene }) {
       weight.scale.setScalar(level ? 0.9 : 1);
     }
   }
-  box(gym, finish.frame, -0.45, 2.96, -4.18, 4.85, 1.99, 0.16);
-  box(gym, ink, -0.45, 2.96, -4.07, 4.63, 1.8, 0.09);
+  const picture = group(gym);
+  picture.userData.wallSide = "north";
+  box(picture, finish.frame, -0.45, 2.96, -4.18, 4.85, 1.99, 0.16);
+  box(picture, ink, -0.45, 2.96, -4.07, 4.63, 1.8, 0.09);
   for (const [i, line] of [
     "0110110",
     "1111111",
@@ -69,7 +71,7 @@ export function buildGym({ room, wall, finish, target, scene }) {
     for (const [j, bit] of [...line].entries())
       if (bit === "1")
         box(
-          gym,
+          picture,
           i === 1 && j === 1 ? paper : rose,
           -0.45 + (j - 3) * 0.22,
           3.52 - i * 0.22,
@@ -81,7 +83,7 @@ export function buildGym({ room, wall, finish, target, scene }) {
   for (const side of [-1, 1])
     for (let i = 0; i < 3; i++)
       box(
-        gym,
+        picture,
         gold,
         -0.45 + side * (1.2 + 0.35 * i),
         2.96,

@@ -1,3 +1,5 @@
+import complete from "./fx/complete.wav";
+import applause from "./fx/applause.wav";
 import step from "./fx/step.wav";
 import babble from "./fx/babble.wav";
 import bite from "./fx/bite.wav";
@@ -8,11 +10,23 @@ import snore from "./fx/snore.wav";
 
 // Audio is embedded at build time. Credits and edits are in fx/README.md.
 // Pool by activity so a roomful of typists never starts dozens of loops.
-const clips = { bite, keys, door, bell, snore, step, babble };
+const clips = {
+  complete,
+  applause,
+  bite,
+  keys,
+  door,
+  bell,
+  snore,
+  step,
+  babble,
+};
 const levels = {
+  complete: 0.25,
+  applause: 0.52,
   step: 0.115,
-  babble: 0.064,
-  keys: 0.075,
+  babble: 0.028,
+  keys: 0.053,
   bite: 0.16,
   snore: 0.1,
   door: 0.1,
@@ -39,11 +53,11 @@ export function soundOn(on) {
   }
   if (!context) return;
   master.gain.value = on ? 1 : 0;
-  if (on) context.resume();
-  else typing(false);
+  if (on) context.resume().catch(() => {});
+  else stopLoops();
 }
 export async function effect(key, interval = 0, delay = 0) {
-  if (!audioEnabled() || document.hidden) return;
+  if (!audioEnabled() || document.hidden || context.state !== "running") return;
   const now = context.currentTime;
   if (now < (cooldown.get(key) || 0)) return;
   cooldown.set(key, now + interval);
@@ -53,8 +67,8 @@ export async function effect(key, interval = 0, delay = 0) {
     gain = context.createGain();
   sound.buffer = clip;
   sound.playbackRate.value =
-    key === "babble"
-      ? 0.9 + Math.random() * 0.5
+    key === "applause" || key === "complete"
+      ? 1
       : key === "step"
         ? 0.88 + Math.random() * 0.28
         : (key === "snore" ? 1.18 : key === "bite" ? 1.36 : 1.04) +
@@ -64,34 +78,51 @@ export async function effect(key, interval = 0, delay = 0) {
   sound.start(context.currentTime + delay);
 }
 
-// The recording has a crossfaded seam. One loop serves the whole office,
-// even when several agents alternate between typing and thinking.
-let keyboard = null;
-export async function typing(active) {
-  if (!active || !audioEnabled() || document.hidden) {
-    const current = keyboard;
-    keyboard = null;
-    if (current?.source) {
-      const now = context.currentTime;
-      current.gain.gain.setTargetAtTime(0, now, 0.025);
-      current.source.stop(now + 0.14);
+// One gentle loop of each kind serves the whole room. Discard late
+// decode results when the speaker finishes or the office gets muted.
+function loop(key, rate) {
+  let current = null;
+  return async function play(active) {
+    if (!active || !audioEnabled() || document.hidden) {
+      const session = current;
+      current = null;
+      if (session?.source) {
+        const now = context.currentTime;
+        session.gain.gain.setTargetAtTime(0, now, 0.018);
+        session.source.stop(now + 0.1);
+      }
+      return;
     }
-    return;
-  }
-  if (keyboard) return;
-  const session = (keyboard = {});
-  const clip = await buffers.get("keys");
-  if (!clip || session !== keyboard) return;
-  const source = (session.source = context.createBufferSource());
-  const gain = (session.gain = context.createGain());
-  source.buffer = clip;
-  source.loop = true;
-  gain.gain.value = 0;
-  gain.gain.setTargetAtTime(levels.keys, context.currentTime, 0.03);
-  source.connect(gain).connect(master);
-  source.start(0, Math.random() * clip.duration);
+    if (current || context.state !== "running") return;
+    const session = (current = {});
+    const clip = await buffers.get(key);
+    if (!clip || session !== current) return;
+    const source = (session.source = context.createBufferSource());
+    const gain = (session.gain = context.createGain());
+    source.buffer = clip;
+    source.loop = true;
+    source.playbackRate.value = rate();
+    gain.gain.value = 0;
+    gain.gain.setTargetAtTime(levels[key], context.currentTime, 0.02);
+    source.connect(gain).connect(master);
+    source.start(0, Math.random() * clip.duration);
+  };
+}
+export const typing = loop("keys", () => 2 ** (-2 / 12));
+export const talking = loop("babble", () => 0.94 + Math.random() * 0.16);
+function stopLoops() {
+  typing(false);
+  talking(false);
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) typing(false);
+  if (document.hidden) stopLoops();
 });
-window.addEventListener("pagehide", () => typing(false));
+window.addEventListener("pagehide", stopLoops);
+
+// A mobile web view can defer the context until the first local interaction.
+function resumeAudio() {
+  if (audioEnabled() && context.state !== "running")
+    context.resume().catch(() => {});
+}
+for (const event of ["pointerup", "keydown", "touchend"])
+  window.addEventListener(event, resumeAudio, { capture: true, passive: true });

@@ -12,4 +12,4 @@ These five recordings from Freesound are dedicated to the public domain under [C
 
 The keyboard uses an eight-second continuous passage. The final 160 ms crossfade into the beginning at equal power for gapless playback. The office starts a single loop when typing begins and fades it out on the last keypress.
 
-Two additional original effects are distributed under the project’s MIT license. The soft footfall in `step.wav` combines a damped pulse with filtered noise. Three short, pitch-bending vowels in `babble.wav` give conversations a wordless voice. No speech or microphone input is captured for either effect.
+Four additional original effects are distributed under the project’s MIT license. The soft footfall in `step.wav` combines a damped pulse with filtered noise. A loop of 32 short, pitch-bending vowels in `babble.wav` give conversations a wordless voice. The completion cue in `complete.wav` uses two glassy mallet strikes. The claps in `applause.wav` combine five staggered sets of damped pulses and filtered noise. No microphone input is captured for these effects.

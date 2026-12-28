@@ -6,7 +6,7 @@ const read = (file) => readFileSync("docs/" + file, "utf8");
 const home = read("index.html");
 
 test("all public site links and deep links resolve under the project subpath", () => {
-  for (const page of ["index.html", "guide.html", "brand.html", "integrations.html", "manual.html", "privacy.html", "terms.html"]) {
+  for (const page of ["index.html", "guide.html", "brand.html", "integrations.html", "manual.html", "architecture.html", "privacy.html", "terms.html"]) {
     const html = read(page);
     assert.match(html, /Made by @gabecodez/);
     for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -53,7 +53,7 @@ test("the install command follows the download button outside the navbar", () =>
 });
 
 test("each guide includes all chapters, figure slots are resolved and downloads are present", () => {
-  for (const book of ["manual", "integrations", "brand"]) {
+  for (const book of ["manual", "integrations", "brand", "architecture"]) {
     const html = read(book + ".html");
     const source = readFileSync("website/books/" + book + ".md", "utf8");
     assert.deepEqual([...html.matchAll(/<h2 id="[^"]+">([^<]+)<\/h2>/g)].map(m => m[1]),

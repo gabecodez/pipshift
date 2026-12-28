@@ -8,7 +8,7 @@
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="brand/tokens.css">
   <link rel="stylesheet" href="launch.css?v=13" />
-  <link rel="stylesheet" href="guide.css?v=2">
+  <link rel="stylesheet" href="guide.css?v=3">
   <script src="stars.js" defer></script>
   <script src="guide.js" defer></script>
 </head>
@@ -64,6 +64,7 @@
 <a class="level-2" href="#group-desks-by-project">Group desks by project</a>
 <a class="level-2" href="#share-an-office-action">Share an office action</a>
 <a class="level-3" href="#translate-to-http">Translate to HTTP</a>
+<a class="level-2" href="#report-files-and-health">Report files and health</a>
 <a class="level-2" href="#publish-terminal-excerpts">Publish terminal excerpts</a>
 <a class="level-3" href="#the-terminal-object">The terminal object</a>
 <a class="level-3" href="#choose-a-safe-summary">Choose a safe summary</a>
@@ -222,7 +223,7 @@ print(result[&quot;id&quot;], result[&quot;progress&quot;])
 <pre><code class="language-sh">python3 bridge.py update links --name Pi --parent lead --task &quot;Check references&quot; --state working --progress 40
 python3 bridge.py environment links
 </code></pre>
-<div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Mini · Pi</span><span>Mini · Pi</span></div></div></div>
+<div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Baby Pi</span><span>Baby Pi</span></div></div></div>
 
 <h3 id="keep-the-relationship-stable">Keep the relationship stable</h3>
 <p>The mini shares its manager’s cubicle. A missing manager, self-reference or mini as parent produces a conflict. To move a mini, leave its old ID and register it under the new manager. Save outstanding replies before leaving. Removing a manager removes its registered minis too.</p>
@@ -287,8 +288,8 @@ python3 bridge.py messages lead
 python3 bridge.py update links --name Pi --task &quot;Check links&quot; --project Website
 python3 bridge.py update api --name OpenCode --task &quot;Test API&quot; --project Server
 </code></pre>
-<p>The two Website desks share the first row. Server begins on the next row. The conference upgrade adds a room for each row. Use <code>GET /environment</code> to discover current room keys. Select <code>auto</code> for a timed meeting to prefer the host’s project section. The lobby, kitchen and gym are optional and shared.</p>
-<p>The local user can change upgrades with the paint roller. On a fresh bridge <code>GET /agents</code> returns <code>upgrades</code> with <code>conference</code>, <code>gym</code>, <code>reception</code> and <code>kitchen</code> all false. Only the same-origin local UI can submit <code>{&quot;action&quot;:&quot;upgrades&quot;,&quot;upgrades&quot;:{&quot;gym&quot;:true}}</code> to <code>POST /actions</code>. Changes persist in the configuration directory under <code>pipshift/office.json</code>. Removing an upgrade ends associated bookings. Disabled stations disappear from the environment and <code>conferenceRooms</code> is empty when disabled. Requests for unavailable amenities return 409. Automatic meetings fall back to the hall.</p>
+<p>The two Website desks share the first row. Server begins on the next row. The default room is shared. Enable Rooms per row for additional rooms. Use <code>GET /environment</code> to discover current room keys. Select <code>auto</code> for a timed meeting to prefer the host’s project section. The lobby, kitchen and gym are optional and shared.</p>
+<p>The local user can change upgrades with the paint roller. Fresh bridges enable <code>conference</code>, <code>gym</code>, <code>reception</code> and <code>kitchen</code>. Only <code>extraRooms</code> starts off. Only the same-origin local UI can submit <code>{&quot;action&quot;:&quot;upgrades&quot;,&quot;upgrades&quot;:{&quot;gym&quot;:true}}</code> to <code>POST /actions</code>. Changes persist in the configuration directory under <code>pipshift/office.json</code>. Removing an upgrade ends associated bookings. Disabled stations disappear from the environment and <code>conferenceRooms</code> is empty when disabled. Requests for unavailable amenities return 409. Automatic meetings fall back to the hall.</p>
 <p>Local discovery groups by checkout where available. A visual project label grants no access to a folder. The bridge keeps derived local labels and project identifiers out of token-authenticated agent responses. Adapter-supplied labels can appear on connected clients.</p>
 <h2 id="share-an-office-action">Share an office action</h2>
 <p>Use <code>GET /environment?id=lead</code> for seat location, aggregate state counts, style options and availability in <code>conferenceRooms</code> and <code>meetingArea</code>. Use <code>GET /roster</code> when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.</p>
@@ -332,6 +333,19 @@ python3 bridge.py gym lead
 <blockquote>
 <p>Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.</p>
 </blockquote>
+<h2 id="report-files-and-health">Report files and health</h2>
+<p>Add any of these optional fields to an existing agent snapshot. The example describes one shared text file and a context window with 52,000 tokens free.</p>
+<pre><code class="language-json">{
+  &quot;context&quot;: {&quot;used&quot;: 12000, &quot;limit&quot;: 64000},
+  &quot;files&quot;: [{&quot;name&quot;: &quot;review.md&quot;, &quot;text&quot;: &quot;Mobile checks passed.&quot;}]
+}
+</code></pre>
+<ul>
+<li><strong>Context</strong> takes nonnegative integer token counts and a positive limit, each up to ten billion. Use the latest window occupancy. Cumulative usage across turns would double-count earlier prompts. Omit unknown readings.</li>
+<li><strong>Files</strong> accepts up to 24 items with names up to 180 characters. Optional plain text is limited to 16,000 characters per item. The entire request must still fit 32 KiB. Only share information suitable for all authorized feed clients.</li>
+<li><strong>Failure</strong> uses the lowercase key <code>failure</code> with a short explanation of up to 4,000 characters. Remove it after recovery. Keep tokens and private logs out of diagnostics.</li>
+</ul>
+<p>The local viewer uses a separate same-origin route for managed desks. A bearer token cannot grant access to that file browser. Detected sessions share no project directory. In Health, a successful office check confirms the feed responded. Use the original tool to check provider access.</p>
 <h2 id="publish-terminal-excerpts">Publish terminal excerpts</h2>
 <p>A monitor can show a short command, recent output and an exit code. Explicit excerpts are shared with clients of the feed. Decide what the audience may read before sending anything.</p>
 <pre><code class="language-sh">python3 bridge.py update lead --name Codex --task &quot;Verify release&quot; --state working --progress 90 --terminal-input &quot;npm test&quot;
@@ -449,6 +463,7 @@ unset PIPSHIFT_TOKEN
         <div>
           <strong>Resources</strong>
           <a href="guide.html">Documentation</a>
+          <a href="architecture.html">Inside Pipshift</a>
           <a href="guide.html#what-gets-detected">Supported agents</a>
           <a href="guide.html#http-and-cloud-integration">Bridge API</a>
         </div>

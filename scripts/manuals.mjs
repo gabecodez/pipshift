@@ -32,6 +32,7 @@ try {
       document.title = "Pipshift / " + book.title;
       document.body.style.setProperty("--accent", "var(--ps-" + book.color + ")");
       const art = {
+        architecture: '<img src="office.png" alt="Pipshift as rendered by Three.js">',
         manual: '<img src="office.png" alt="The Pipshift demo office">',
         integrations: '<img src="pi-studio.png" alt="Pi"><pre>$ python3 bridge.py roster\n\n  lead   / Codex     working\n  links  / Pi        thinking</pre>',
         brand: ["kitty","winter","studio","royal"].map((name,n) =>

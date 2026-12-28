@@ -128,3 +128,26 @@ export function deskGesture(worker, pose, time, reduce) {
     });
   }
 }
+
+// The mouth shapes follow fast syllables. Slower accents drive the shoulders
+// and hands, with enough clearance for the visor and desk.
+export function speakPose(worker, time, reduce, handsFree = true) {
+  if (reduce) return;
+  const { head, body, mouth, hands } = worker;
+  const accent = Math.sin(time * 8);
+  const syllable = Math.abs(Math.sin(time * 31));
+  mouth.scale.y = 0.55 + 3.25 * syllable;
+  head.rotation.x += 0.18 * accent - 0.08;
+  head.rotation.z = 0.18 * Math.sin(time * 5.2);
+  body.position.y += 0.13 * Math.abs(accent);
+  if (!handsFree) return;
+  for (const [index, hand] of hands.entries()) {
+    const side = index ? 1 : -1;
+    const lift = Math.max(0, side * accent);
+    hand.position.set(
+      side * (0.62 + 0.29 * lift),
+      1.28 + 0.57 * lift,
+      0.72 + 0.17 * lift,
+    );
+  }
+}

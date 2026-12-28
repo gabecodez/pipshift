@@ -8,6 +8,8 @@ export const books = [
    line: "Build an adapter, publish snapshots, handle replies and test a remote feed."},
   {id: "brand", title: "Brand & design", color: "rose", look: "royal",
    line: "Use the mark, colors, type, controls and motion that give Pipshift its character."},
+  {id: "architecture", title: "Inside Pipshift", color: "gold", look: "winter",
+   line: "Trace one agent from a session event to a moving avatar. A guide for students and new contributors."},
 ];
 
 const token = JSON.parse(await read("docs/brand/tokens.json"));
@@ -71,7 +73,7 @@ const rows = (items) => items.map(([title, text]) => `<div><strong>${title}</str
 const figures = {
   office: '<img class="office-art" src="office.png" alt="An isometric office with desks, a kitchen and robots fielding questions.">',
   states: rows([["Active","Awake at desk"],["Thinking","Hand at chin"],["Working","Facing screen"],["Help","Question"],["Idle","Blue Zs"],["Done","Waving"]]),
-  hierarchy: '<div class="tree"><span>Manager · Codex</span><div><span>Mini · Pi</span><span>Mini · Pi</span></div></div>',
+  hierarchy: '<div class="tree"><span>Manager · Codex</span><div><span>Baby Pi</span><span>Baby Pi</span></div></div>',
   flow: rows([["01 / Harness","Session events"],["02 / Bridge","Office snapshot"],["03 / Client","Interactive room"]]),
   looks: ["kitty","winter","studio","royal"].map((key, i) => `<div><img src="pi-${key}.png" alt=""><span>${["Overalls","Hoodie","Cardigan","Sailor"][i]}</span></div>`).join(""),
   rooms: ["studio","tea","arcade","seaside"].map((key, i) => `<div><img src="room-${key}.png" alt=""><span>${["Studio","Tea room","Arcade","Seaside"][i]}</span></div>`).join(""),

@@ -1,5 +1,5 @@
 import { partyAge, canDance, dance, toast } from "./social.mjs";
-import { effect, typing } from "./sounds.mjs";
+import { effect, typing, talking as babble } from "./sounds.mjs";
 import { harnessIcon } from "./harness-icons.mjs";
 import { Disputes, challengeVisit, protest } from "./disputes.mjs";
 import { buildEntrance } from "./entrance.mjs";
@@ -8,7 +8,7 @@ import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
-import { beckon, toddle, deskGesture } from "./play-poses.mjs";
+import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
@@ -500,7 +500,7 @@ let goodbyeUntil = -1,
   hello = 0;
 function greet(t) {
   if (t < helloUntil) return;
-  effect("babble", 1);
+
   greeting.textContent = ["Welcome!", "Hi there!", "Morning!"][hello++ % 3];
   helloUntil = t + 1.85;
 }
@@ -1776,11 +1776,12 @@ function face(model, target, dt, reduce) {
     Math.atan2(Math.sin(d), Math.cos(d)) *
     (reduce ? 1 : 1 - Math.exp(-10 * dt));
 }
+let lastCheer = null;
 let dialogue = null;
 export function address(id, modal) {
   dialogue = modal ? { id, modal, age: 0 } : null;
 }
-function showDialogue(all, dt, reduce) {
+function showDialogue(all, dt, reduce, audio) {
   if (!dialogue) return;
   const { id, modal } = dialogue;
   const i = all.findIndex((a) => a.id === id);
@@ -1796,8 +1797,23 @@ function showDialogue(all, dt, reduce) {
   model.head.rotation.x = -0.24;
   model.head.rotation.y = 0;
   model.head.rotation.z = reduce ? 0 : 0.065 * Math.sin(dialogue.age * 4);
-  model.mouth.scale.y =
-    reduce || dialogue.age > 1.6 ? 1 : 1.35 + 0.8 * Math.sin(dialogue.age * 19);
+  model.mouth.scale.y = 1;
+  const line = modal.querySelector(".line");
+  const text = line?.hidden ? all[i]?.question : line?.textContent;
+  if (text && dialogue.text !== text) {
+    dialogue.text = text;
+    dialogue.age = 0;
+    dialogue.duration = Math.min(4.5, Math.max(0.55, text.length * 0.047));
+  }
+  if (text && dialogue.age < dialogue.duration) {
+    audio.speaking = true;
+    speakPose(
+      model,
+      dialogue.age,
+      reduce,
+      id !== null && !completions.pending(all[i]),
+    );
+  }
   const head = model.head.getWorldPosition(new T.Vector3()).project(camera);
   const x = ((head.x + 1) * w) / 2,
     y = ((1 - head.y) * h) / 2;
@@ -1899,7 +1915,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (applauseFor(a, t)) busy.add(a.id);
   }
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
-  const audio = { typing: false };
+  const audio = { typing: false, speaking: false };
   const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
@@ -1917,8 +1933,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const groups = meetingGroups(agents);
   animateAnnex(all, t, reduce, sections, preview);
   greeting.hidden = !upgrades.reception || t >= helloUntil || !!dialogue;
-  if (!greeting.hidden)
+  if (!greeting.hidden) {
     position(greeting, animateAnnex.secretary.p.position, 3.32);
+    if (helloUntil - t > 1.15) {
+      audio.speaking = true;
+      speakPose(animateAnnex.secretary, t, reduce, false);
+    }
+  }
   if (dialogue?.id !== null)
     face(animateAnnex.secretary.p, greeting.hidden ? 0.3 : 0, dt, reduce);
   breaks(agents, groups, t, bays, plans);
@@ -2198,7 +2219,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     snore(pets[i], sleeping, s, reduce);
     if (dt > 0) {
       if (work) audio.typing = true;
-      if (other !== undefined && !walk && !sleeping) effect("babble", 1.36);
+
       if (sleeping) effect("snore", 5.6);
       if (holding && outing.snack && (atStation + 0.9) % 1.5 < 0.22)
         effect("bite", 1.23);
@@ -2212,15 +2233,20 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!visible && !bubble.hidden && bubble.matches(":hover")) {
       tag.classList.remove("reveal");
     }
-    if (visible) {
-      if (
-        dt > 0 &&
-        message.type !== "thinking" &&
-        t - message.steps[0].at < 0.3
-      )
-        effect("babble", 0.84);
-      typeBubble(bubble, message, t, reduce);
-    }
+    if (visible) typeBubble(bubble, message, t, reduce);
+    const line =
+      visible &&
+      message.type !== "thinking" &&
+      t <= message.steps.at(-1).at + 0.1;
+    const group = groups[i];
+    const turn =
+      other !== undefined &&
+      (protester || group[Math.floor(t / 1.65) % group.length] === i);
+    if (!dialogue && !walk && (line || turn)) {
+      audio.speaking = true;
+      if (!protester && wave == null && !clap && !dancing)
+        speakPose(pets[i], s, reduce, !agent.question && !stop);
+    } else if (other !== undefined && !protester) mouth.scale.y = 1;
     bubble.hidden = !visible;
     position(labels[i].tag, p.position, away ? -0.18 : 0.04);
     const tail =
@@ -2297,9 +2323,23 @@ export function draw(all, t, dt, labels, reduce, demo) {
       color,
     );
   }
+  // The same completion arrives with each poll. A fresh cheer is created
+  // once, when the manager or mini actually starts waving.
+  if (completions.cheer !== lastCheer) {
+    lastCheer = completions.cheer;
+    if (lastCheer) {
+      effect("complete", 0.45);
+      effect("applause", 2.33, 0.21);
+    }
+  }
   typing(audio.typing);
   tails.finish();
   showOutfit();
-  showDialogue(all, dt, reduce);
+  showDialogue(all, dt, reduce, audio);
+  babble(
+    dt > 0 &&
+      audio.speaking &&
+      (!!dialogue || !document.querySelector("dialog[open]")),
+  );
   gl.render(scene, camera);
 }

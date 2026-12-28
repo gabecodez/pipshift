@@ -76,7 +76,7 @@ async function render(page, title, markdown) {
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="brand/tokens.css">
   ${fragmentStyle()}
-  <link rel="stylesheet" href="guide.css?v=2">
+  <link rel="stylesheet" href="guide.css?v=3">
   <script src="stars.js" defer></script>
   <script src="guide.js" defer></script>
 </head>

@@ -16,15 +16,15 @@ Start with the kind of work you want to see. A robot can represent a real conver
 
 ## Set up your first desk
 
-On first open, the setup guide explains which office you are in. **Skip** takes you straight to the room. Reopen it from **Settings → Replay setup guide**. A browser or app with local storage disabled may show the guide again.
+The full-screen guide opens once. Entering the office zooms in as your team walks through the door. Refreshing restores occupied desks. **Skip** takes you straight to the room. Reopen it from **Settings → Replay setup guide**. A browser or app with local storage disabled may show the guide again.
 
-1. **Check the connection.** The web demo uses a sample team. Choose **Connect my office** at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.
-2. **Choose your office.** Try a room and see it change behind the guide. The choice applies immediately. Change it later with the paint roller.
+1. **Check the connection.** Desktop and mobile apps start with sound on and remember a mute choice. Web sound starts off. The web demo uses a sample team. Choose **Connect my office** at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.
+2. **Choose your office.** Select a design. The choice applies immediately. Change it later with the paint roller.
 3. **Meet your agents.** Enter the room or choose the shortcut to create a desk. Sending a live prompt may use a paid provider.
 
 ### Choose a view
 
-Select a robot or use **Agents**. **Chat** shows the available conversation and accepts messages on writable desks. **Details** shows task progress, team links, outfit controls and results. Questions and tasks awaiting acknowledgment open there directly.
+Select a robot for a short conversation or use **Agents** for the full panel. **Chat** shows the available conversation and accepts messages on writable desks. **Details** shows task progress, team links, outfit controls and results. Questions and tasks awaiting acknowledgment open there directly.
 
 **Terminal** opens the agent console. Type `help` to list commands. Try `status`, `history` and `output`. Use ↑ and ↓ to recall commands. Type `ask What remains?` to message a writable agent. Switch back to Chat to see the reply. The `clear` command clears the visible log only.
 
@@ -81,9 +81,9 @@ Open **Agents** to see each project’s tasks and status. Select the project hea
 
 Walls with open doorways separate projects. A team can fill several rows without a wall between them. Subagents stay with their manager. Hover over one to see its harness name, such as **Baby Codex**. Siblings can share a name. Their tasks and messages stay separate. Project signs hang on the walls. Hover over an agent for its name.
 
-### Add office upgrades
+### Arrange shared spaces
 
-Choose the paint roller and check **Conference rooms**, **Kitchen**, **Reception** or **Gym**. Clear a box to remove that upgrade. The office starts with all four off. Conference rooms line up with rows of cubicles. The other upgrades serve the entire office. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.
+New offices include **Conference room**, **Kitchen**, **Reception** and **Gym**. Use the paint roller to remove any of these or choose **Rooms per row** for extra meeting space. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.
 
 ### Choose a room
 
@@ -103,11 +103,29 @@ Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. 
 
 ### Inspect a result
 
-Select a worker to read the full update, including progress when available. A speech bubble is a short preview. A thought bubble can carry a public work summary supplied by an integration. When a task finishes, the worker waves from its chair. A brief round of applause marks the event.
+Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and applause from coworkers and reception.
 
 Open **Inbox**, read the result and choose **Acknowledge**. The agent can resume work, sleep or leave if its session has ended. **Acknowledge & say goodbye** clears a result whose worker already left. Sending a follow-up also clears the wave.
 
 > A command can finish between two refreshes. A neutral pose tells you the office has no more specific activity signal at that instant. Check the harness before interpreting silence as a stalled job.
+
+## Read files and check health
+
+Click a computer or choose **Files** in the agent panel. Read the task, recent output and any terminal lines. The desk stays linked while the worker is away.
+
+- **Local managed desk.** Choose a file to read up to 32 KiB of text. Use **Refresh files** after a change. Save anything important before closing the desk. Its temporary directory is removed.
+- **Detected session.** The monitor shows what the harness reported. The viewer has no access to the project directory.
+- **Connected adapter.** The adapter decides which files and previews to share.
+
+### Include a file in chat
+
+Choose **+ File**. Pipshift copies the name and UTF-8 text into an editable draft. Check for secrets, trim it to the 4,000 character message limit and choose **Send**. Switching tabs in the same office preserves typed drafts.
+
+### Check a connection
+
+**Health** shows the latest bridge reply and any reported agent failure. **Check connection** requests a new office snapshot without submitting a prompt. An offline office keeps its last good data. Check the server or token first. If the office responds but a turn failed, check the harness sign-in and model settings.
+
+The battery on the back of the head shows remaining context in five steps. Health shows the token count. A harness that supplies no measurement keeps its regular vents. A new context window can refill the battery.
 
 ## Start and continue a chat
 
@@ -159,7 +177,7 @@ A marked context compaction keeps the same seat and previous activity. A support
 
 ### Understand a meeting
 
-Open **Agents → Meet in the hall** in any layout. With reception enabled, click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
+Open **Agents → Meet in the hall** in any layout. With reception enabled, click the secretary or bell and choose **Meetings**. Conflicting requests from different projects can trigger a brief animated argument. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
 > Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
 
@@ -193,9 +211,13 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 ### Take a break
 
+Reception waves when someone enters or leaves. A departing manager can pause for a drink after a completed task. Brief desk parties add dancing and confetti. These animations leave the real job running.
+
+The speaker button enables typing, footsteps, babble, snacks, snores, a door bell, a completion chime and applause. This is separate from microphone access and spoken replies.
+
 Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
-With the gym enabled, agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+With the gym enabled, agents take turns doing dumbbell presses in the shared gym. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 

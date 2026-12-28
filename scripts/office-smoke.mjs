@@ -81,13 +81,64 @@ try {
     await page.waitForSelector("#reception");
   };
   const only = process.env.OFFICE_TEST;
+  if (only === "ack") {
+    team[0].state = "done";
+    team[0].output = "A long report with test results. ".repeat(100);
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "userAgent", {
+        value: navigator.userAgent + " PipshiftDesktop/1",
+      }),
+    );
+    await page.goto(base);
+    await page.waitForSelector(".tag", { state: "attached" });
+    assert.equal(await page.getAttribute("#sound", "title"), "Mute sounds");
+    await page.click("#settings");
+    await page.uncheck("#audio");
+    await page.reload();
+    await page.waitForSelector(".tag", { state: "attached" });
+    assert.equal(await page.getAttribute("#sound", "title"), "Enable sounds");
+    await page
+      .locator(".tag")
+      .first()
+      .evaluate((el) => el.click());
+    const ack = page.getByRole("button", { name: "Acknowledge" });
+    await page.waitForSelector("dialog.placed");
+    await page.waitForTimeout(400);
+    const fits = async () =>
+      assert(
+        await ack.evaluate((el) => {
+          const r = el.getBoundingClientRect(),
+            frame = el.closest("section").getBoundingClientRect();
+          return (
+            r.left >= Math.max(4, frame.left + 3) &&
+            r.right <= Math.min(innerWidth - 4, frame.right - 3) &&
+            r.top >= Math.max(0, frame.top) &&
+            r.bottom <= Math.min(innerHeight - 7, frame.bottom - 5) &&
+            el.scrollHeight <= el.clientHeight + 1 &&
+            el.scrollWidth <= el.clientWidth + 1
+          );
+        }),
+      );
+    await shot("acknowledge");
+    await fits();
+    await click("Details");
+    await shot("ack-detail");
+    await fits();
+    await ack.click();
+    assert(!(await page.isVisible("dialog")));
+  }
   if (!only || only === "monitor") {
     await page.addInitScript(() => {
       window.loops = [];
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        if (this.loop) {
-          const event = { duration: this.buffer.duration, ended: false };
+        if (this.loop && this.buffer.duration === 8) {
+          const event = {
+            duration: this.buffer.duration,
+            rate: this.playbackRate.value,
+            ended: false,
+          };
           this.onended = () => (event.ended = true);
           window.loops.push(event);
         }
@@ -95,6 +146,7 @@ try {
       };
     });
     await page.goto(base + "?demo");
+    assert.equal(await page.getAttribute("#sound", "title"), "Enable sounds");
     await page.click("#sound");
     await page.waitForFunction(() => window.loops.length > 0);
     await page.waitForTimeout(1800);
@@ -110,7 +162,7 @@ try {
     await page.click("#plus");
     await shot("wall-logos");
     assert.deepEqual(await page.evaluate(() => window.loops), [
-      { duration: 8, ended: false },
+      { duration: 8, rate: Math.fround(2 ** (-2 / 12)), ended: false },
     ]);
     await page.click("#sound");
     await page.waitForFunction(() => window.loops[0].ended);

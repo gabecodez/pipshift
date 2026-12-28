@@ -673,12 +673,31 @@ $("#fit").onclick = () => resize(0);
 function beep() {
   effect("bell", 0.75);
 }
-$("#sound").onclick = () => {
-  const enabled = !audioEnabled();
+const nativeAudio =
+  !preview &&
+  (PIPSHIFT_MOBILE ||
+    / Pipshift(Desktop|Local)\/1\b/.test(navigator.userAgent));
+const soundPreference = "pipshift.native.sound.v1";
+function setSound(enabled) {
   soundOn(enabled);
   $("#sound").innerHTML = icon(enabled ? "on" : "sound");
   $("#sound").title = enabled ? "Mute sounds" : "Enable sounds";
   $("#sound").setAttribute("aria-label", $("#sound").title);
+}
+if (nativeAudio) {
+  let enabled = true;
+  try {
+    enabled = localStorage.getItem(soundPreference) !== "off";
+  } catch {}
+  if (enabled) setSound(true);
+}
+$("#sound").onclick = () => {
+  setSound(!audioEnabled());
+  if (nativeAudio) {
+    try {
+      localStorage.setItem(soundPreference, audioEnabled() ? "on" : "off");
+    } catch {}
+  }
   beep();
 };
 let timer, refresh;
@@ -1779,10 +1798,21 @@ function detail(i) {
       block.textContent = value || "";
     }
   };
-  append("p", "").className = "summary";
-  append("p", "").className = "output";
+  const summary = append("p", "");
+  summary.className = "summary";
+  const output = append("p", "");
+  output.className = "output";
+  tools.before(summary, output);
   section.append(ack);
   if (managed) toggle = studioForm(a);
+  // Scroll the result independently. Keep acknowledgment out of the text
+  // scroller, including when a live desk finishes with Details open.
+  const content = append("div", "");
+  content.className = "detail-content";
+  const tabs = section.querySelector(".inspector-tabs");
+  while (tabs.nextElementSibling !== content)
+    content.append(tabs.nextElementSibling);
+  section.append(ack);
   update();
   refresh = update;
   if (a.answer) append("p", "Your reply · " + a.answer);

@@ -8,7 +8,7 @@
   <link rel="icon" href="logo.svg">
   <link rel="stylesheet" href="brand/tokens.css">
   <link rel="stylesheet" href="launch.css?v=13" />
-  <link rel="stylesheet" href="guide.css?v=2">
+  <link rel="stylesheet" href="guide.css?v=3">
   <script src="stars.js" defer></script>
   <script src="guide.js" defer></script>
 </head>
@@ -54,11 +54,14 @@
 <a class="level-3" href="#choose-one-startup-mode">Choose one startup mode</a>
 <a class="level-3" href="#return-tomorrow">Return tomorrow</a>
 <a class="level-2" href="#find-a-project">Find a project</a>
-<a class="level-3" href="#add-office-upgrades">Add office upgrades</a>
+<a class="level-3" href="#arrange-shared-spaces">Arrange shared spaces</a>
 <a class="level-3" href="#choose-a-room">Choose a room</a>
 <a class="level-3" href="#read-activity">Read activity</a>
 <a class="level-2" href="#read-the-room">Read the room</a>
 <a class="level-3" href="#inspect-a-result">Inspect a result</a>
+<a class="level-2" href="#read-files-and-check-health">Read files and check health</a>
+<a class="level-3" href="#include-a-file-in-chat">Include a file in chat</a>
+<a class="level-3" href="#check-a-connection">Check a connection</a>
 <a class="level-2" href="#start-and-continue-a-chat">Start and continue a chat</a>
 <a class="level-3" href="#a-first-conversation">A first conversation</a>
 <a class="level-3" href="#what-the-local-chat-can-do">What the local chat can do</a>
@@ -122,14 +125,14 @@
 <p>Try this first. Select a pink bubble, answer the question and open <strong>Activity</strong>. You can practice the entire interaction in the demo before connecting a real project.</p>
 </blockquote>
 <h2 id="set-up-your-first-desk">Set up your first desk</h2>
-<p>On first open, the setup guide explains which office you are in. <strong>Skip</strong> takes you straight to the room. Reopen it from <strong>Settings → Replay setup guide</strong>. A browser or app with local storage disabled may show the guide again.</p>
+<p>The full-screen guide opens once. Entering the office zooms in as your team walks through the door. Refreshing restores occupied desks. <strong>Skip</strong> takes you straight to the room. Reopen it from <strong>Settings → Replay setup guide</strong>. A browser or app with local storage disabled may show the guide again.</p>
 <ol>
-<li><strong>Check the connection.</strong> The web demo uses a sample team. Choose <strong>Connect my office</strong> at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.</li>
-<li><strong>Choose your office.</strong> Try a room and see it change behind the guide. The choice applies immediately. Change it later with the paint roller.</li>
+<li><strong>Check the connection.</strong> Desktop and mobile apps start with sound on and remember a mute choice. Web sound starts off. The web demo uses a sample team. Choose <strong>Connect my office</strong> at the end to enter a trusted bridge URL and token. The local office checks which chat tools are installed. Authenticate them separately. Detection alone cannot confirm account access.</li>
+<li><strong>Choose your office.</strong> Select a design. The choice applies immediately. Change it later with the paint roller.</li>
 <li><strong>Meet your agents.</strong> Enter the room or choose the shortcut to create a desk. Sending a live prompt may use a paid provider.</li>
 </ol>
 <h3 id="choose-a-view">Choose a view</h3>
-<p>Select a robot or use <strong>Agents</strong>. <strong>Chat</strong> shows the available conversation and accepts messages on writable desks. <strong>Details</strong> shows task progress, team links, outfit controls and results. Questions and tasks awaiting acknowledgment open there directly.</p>
+<p>Select a robot for a short conversation or use <strong>Agents</strong> for the full panel. <strong>Chat</strong> shows the available conversation and accepts messages on writable desks. <strong>Details</strong> shows task progress, team links, outfit controls and results. Questions and tasks awaiting acknowledgment open there directly.</p>
 <p><strong>Terminal</strong> opens the agent console. Type <code>help</code> to list commands. Try <code>status</code>, <code>history</code> and <code>output</code>. Use ↑ and ↓ to recall commands. Type <code>ask What remains?</code> to message a writable agent. Switch back to Chat to see the reply. The <code>clear</code> command clears the visible log only.</p>
 <blockquote>
 <p><strong>Open system terminal</strong> is available for locally created desks with launch enabled. It opens a separate shell with your permissions. Save files elsewhere before closing a temporary desk. The console never submits commands to a detected process.</p>
@@ -203,8 +206,8 @@ python3 bridge.py serve --launch
 <h2 id="find-a-project">Find a project</h2>
 <p>Open <strong>Agents</strong> to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use <strong>Reset view</strong> to see everyone. Questions and finished tasks from every project still appear in <strong>Inbox</strong>.</p>
 <p>Walls with open doorways separate projects. A team can fill several rows without a wall between them. Subagents stay with their manager. Hover over one to see its harness name, such as <strong>Baby Codex</strong>. Siblings can share a name. Their tasks and messages stay separate. Project signs hang on the walls. Hover over an agent for its name.</p>
-<h3 id="add-office-upgrades">Add office upgrades</h3>
-<p>Choose the paint roller and check <strong>Conference rooms</strong>, <strong>Kitchen</strong>, <strong>Reception</strong> or <strong>Gym</strong>. Clear a box to remove that upgrade. The office starts with all four off. Conference rooms line up with rows of cubicles. The other upgrades serve the entire office. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.</p>
+<h3 id="arrange-shared-spaces">Arrange shared spaces</h3>
+<p>New offices include <strong>Conference room</strong>, <strong>Kitchen</strong>, <strong>Reception</strong> and <strong>Gym</strong>. Use the paint roller to remove any of these or choose <strong>Rooms per row</strong> for extra meeting space. The local bridge remembers the choices after restart. The public demo remembers them in browser storage.</p>
 <h3 id="choose-a-room">Choose a room</h3>
 <p>Pipshift groups local desks by reported working directory, Git checkout or workspace. Desks without this information share General. When creating a desk, enter a <strong>Project room</strong> or choose an existing one. To move a manager and its subagents, open <strong>Details → Project</strong>. <strong>Automatic</strong> restores the original grouping. Seating changes leave the harness and its working directory alone. Manual assignments last for the bridge session.</p>
 <h3 id="read-activity">Read activity</h3>
@@ -215,11 +218,23 @@ python3 bridge.py serve --launch
 <div class="plate states"><div><strong>Active</strong><span>Awake at desk</span></div><div><strong>Thinking</strong><span>Hand at chin</span></div><div><strong>Working</strong><span>Facing screen</span></div><div><strong>Help</strong><span>Question</span></div><div><strong>Idle</strong><span>Blue Zs</span></div><div><strong>Done</strong><span>Waving</span></div></div>
 
 <h3 id="inspect-a-result">Inspect a result</h3>
-<p>Select a worker to read the full update, including progress when available. A speech bubble is a short preview. A thought bubble can carry a public work summary supplied by an integration. When a task finishes, the worker waves from its chair. A brief round of applause marks the event.</p>
+<p>Hover over or tap a cloud to read a shared summary when available. Click a worker for a conversation or its monitor for the latest work. Completed tasks earn a wave from the chair and applause from coworkers and reception.</p>
 <p>Open <strong>Inbox</strong>, read the result and choose <strong>Acknowledge</strong>. The agent can resume work, sleep or leave if its session has ended. <strong>Acknowledge &amp; say goodbye</strong> clears a result whose worker already left. Sending a follow-up also clears the wave.</p>
 <blockquote>
 <p>A command can finish between two refreshes. A neutral pose tells you the office has no more specific activity signal at that instant. Check the harness before interpreting silence as a stalled job.</p>
 </blockquote>
+<h2 id="read-files-and-check-health">Read files and check health</h2>
+<p>Click a computer or choose <strong>Files</strong> in the agent panel. Read the task, recent output and any terminal lines. The desk stays linked while the worker is away.</p>
+<ul>
+<li><strong>Local managed desk.</strong> Choose a file to read up to 32 KiB of text. Use <strong>Refresh files</strong> after a change. Save anything important before closing the desk. Its temporary directory is removed.</li>
+<li><strong>Detected session.</strong> The monitor shows what the harness reported. The viewer has no access to the project directory.</li>
+<li><strong>Connected adapter.</strong> The adapter decides which files and previews to share.</li>
+</ul>
+<h3 id="include-a-file-in-chat">Include a file in chat</h3>
+<p>Choose <strong>+ File</strong>. Pipshift copies the name and UTF-8 text into an editable draft. Check for secrets, trim it to the 4,000 character message limit and choose <strong>Send</strong>. Switching tabs in the same office preserves typed drafts.</p>
+<h3 id="check-a-connection">Check a connection</h3>
+<p><strong>Health</strong> shows the latest bridge reply and any reported agent failure. <strong>Check connection</strong> requests a new office snapshot without submitting a prompt. An offline office keeps its last good data. Check the server or token first. If the office responds but a turn failed, check the harness sign-in and model settings.</p>
+<p>The battery on the back of the head shows remaining context in five steps. Health shows the token count. A harness that supplies no measurement keeps its regular vents. A new context window can refill the battery.</p>
 <h2 id="start-and-continue-a-chat">Start and continue a chat</h2>
 <p>Install and sign in to a <a href="guide.html#launch-profiles">supported CLI</a>. <strong>Create</strong> checks again each time you open it. A desktop app may inherit a different PATH from a terminal. Use <strong>Missing a harness?</strong> for setup details and custom ACP profiles.</p>
 <h3 id="a-first-conversation">A first conversation</h3>
@@ -269,12 +284,12 @@ python3 bridge.py serve --launch
 </blockquote>
 <h2 id="manage-a-team">Manage a team</h2>
 <p>A manager gets one cubicle. Its subagents appear as miniatures sharing the same desk. More managers add rows of two. The back wall stays in place as the floor expands. Use <strong>Agents</strong> to select a particular mini when several overlap in the camera view.</p>
-<div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Mini · Pi</span><span>Mini · Pi</span></div></div></div>
+<div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Baby Pi</span><span>Baby Pi</span></div></div></div>
 
 <h3 id="follow-a-handoff">Follow a handoff</h3>
 <p>A marked context compaction keeps the same seat and previous activity. A supported transcript can disappear briefly during replacement. A completed task can still wave. If a new worker appears at another desk, check whether the integration preserved the original ID or an explicit predecessor link.</p>
 <h3 id="understand-a-meeting">Understand a meeting</h3>
-<p>Open <strong>Agents → Meet in the hall</strong> in any layout. With reception enabled, click the lobby secretary or bell for a live briefing. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
+<p>Open <strong>Agents → Meet in the hall</strong> in any layout. With reception enabled, click the secretary or bell and choose <strong>Meetings</strong>. Conflicting requests from different projects can trigger a brief animated argument. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
 <blockquote>
 <p>Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.</p>
 </blockquote>
@@ -299,8 +314,10 @@ python3 bridge.py serve --launch
 <li>Send the prompt. Read the full answer in chat and check the board for a note of up to 600 characters. A managed chat’s note stays in the local office.</li>
 </ol>
 <h3 id="take-a-break">Take a break</h3>
+<p>Reception waves when someone enters or leaves. A departing manager can pause for a drink after a completed task. Brief desk parties add dancing and confetti. These animations leave the real job running.</p>
+<p>The speaker button enables typing, footsteps, babble, snacks, snores, a door bell, a completion chime and applause. This is separate from microphone access and spoken replies.</p>
 <p>Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open <strong>Settings → Explore office items</strong>.</p>
-<p>With the gym enabled, agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.</p>
+<p>With the gym enabled, agents take turns doing dumbbell presses in the shared gym. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.</p>
 <blockquote>
 <p>Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.</p>
 </blockquote>
@@ -420,6 +437,7 @@ python3 bridge.py serve --launch
         <div>
           <strong>Resources</strong>
           <a href="guide.html">Documentation</a>
+          <a href="architecture.html">Inside Pipshift</a>
           <a href="guide.html#what-gets-detected">Supported agents</a>
           <a href="guide.html#http-and-cloud-integration">Bridge API</a>
         </div>

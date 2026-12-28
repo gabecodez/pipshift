@@ -28,11 +28,13 @@ Headless CLI follow-ups can include recent conversation history. Agents can use 
 
 Dictation and voice mode require microphone access. [Some browsers send audio to an online recognition service](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition). Pipshift does not record audio files. Dictation puts text in a draft. Voice mode sends completed utterances automatically and may read responses aloud. Use **End voice** to stop or revoke microphone permission in your browser or device settings.
 
+The Files view can show plain text shared by an adapter. For a locally created desk the local office can list and preview text files in its temporary folder. Detected project directories stay outside that viewer. The + File control copies the text of a file you choose into your message draft. Review it before sending. The draft stays in this tab until sent, cleared, the agent leaves or the office is reset. Local session records can supply numeric context usage to the office.
+
 The agent console keeps its command list in the open panel. The `ask` command sends a chat message. On a locally created desk, **Open system terminal** launches a separate terminal with your normal user permissions. That shell can keep its own history.
 
 ## Storage and removal
 
-Update preferences, reminders, skipped versions, setup completion, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
+Update preferences, reminders, skipped versions, setup completion, app sound settings, room and outfit preferences use local storage, including identifiers for customized agents. Clear the site's data or the app's local data to remove saved preferences. Reloading the web office clears its temporary connection and activity history.
 
 The bundled bridge holds office updates, answers, chat state and bulletin notes in memory. Stop the bridge to clear that state. This leaves the original session files and any history stored by your tools or providers intact. A third-party bridge can have different retention rules.
 

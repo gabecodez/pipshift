@@ -187,9 +187,9 @@ python3 bridge.py update links --name Pi --task "Check links" --project Website
 python3 bridge.py update api --name OpenCode --task "Test API" --project Server
 ```
 
-The two Website desks share the first row. Server begins on the next row. The conference upgrade adds a room for each row. Use `GET /environment` to discover current room keys. Select `auto` for a timed meeting to prefer the host’s project section. The lobby, kitchen and gym are optional and shared.
+The two Website desks share the first row. Server begins on the next row. The default room is shared. Enable Rooms per row for additional rooms. Use `GET /environment` to discover current room keys. Select `auto` for a timed meeting to prefer the host’s project section. The lobby, kitchen and gym are optional and shared.
 
-The local user can change upgrades with the paint roller. On a fresh bridge `GET /agents` returns `upgrades` with `conference`, `gym`, `reception` and `kitchen` all false. Only the same-origin local UI can submit `{"action":"upgrades","upgrades":{"gym":true}}` to `POST /actions`. Changes persist in the configuration directory under `pipshift/office.json`. Removing an upgrade ends associated bookings. Disabled stations disappear from the environment and `conferenceRooms` is empty when disabled. Requests for unavailable amenities return 409. Automatic meetings fall back to the hall.
+The local user can change upgrades with the paint roller. Fresh bridges enable `conference`, `gym`, `reception` and `kitchen`. Only `extraRooms` starts off. Only the same-origin local UI can submit `{"action":"upgrades","upgrades":{"gym":true}}` to `POST /actions`. Changes persist in the configuration directory under `pipshift/office.json`. Removing an upgrade ends associated bookings. Disabled stations disappear from the environment and `conferenceRooms` is empty when disabled. Requests for unavailable amenities return 409. Automatic meetings fall back to the hall.
 
 Local discovery groups by checkout where available. A visual project label grants no access to a folder. The bridge keeps derived local labels and project identifiers out of token-authenticated agent responses. Adapter-supplied labels can appear on connected clients.
 
@@ -224,6 +224,23 @@ Send `POST /actions` with `id`, `action` and the action’s fields. This example
 | `gym`, `water`, `snack` or `return` | One requested break at a time. Recall early with `return`. |
 
 > Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.
+
+## Report files and health
+
+Add any of these optional fields to an existing agent snapshot. The example describes one shared text file and a context window with 52,000 tokens free.
+
+```json
+{
+  "context": {"used": 12000, "limit": 64000},
+  "files": [{"name": "review.md", "text": "Mobile checks passed."}]
+}
+```
+
+- **Context** takes nonnegative integer token counts and a positive limit, each up to ten billion. Use the latest window occupancy. Cumulative usage across turns would double-count earlier prompts. Omit unknown readings.
+- **Files** accepts up to 24 items with names up to 180 characters. Optional plain text is limited to 16,000 characters per item. The entire request must still fit 32 KiB. Only share information suitable for all authorized feed clients.
+- **Failure** uses the lowercase key `failure` with a short explanation of up to 4,000 characters. Remove it after recovery. Keep tokens and private logs out of diagnostics.
+
+The local viewer uses a separate same-origin route for managed desks. A bearer token cannot grant access to that file browser. Detected sessions share no project directory. In Health, a successful office check confirms the feed responded. Use the original tool to check provider access.
 
 ## Publish terminal excerpts
 

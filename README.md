@@ -8,11 +8,15 @@
 
 ![Pipshift demo with harnesses and their subagents](preview.png)
 
-[Office manual](https://gabecodez.github.io/pipshift/manual.html) · [Integration handbook](https://gabecodez.github.io/pipshift/integrations.html) · [Brand and design guide](https://gabecodez.github.io/pipshift/brand.html) · [PDF downloads and brand kit](https://gabecodez.github.io/pipshift/guide.html#library)
+[Inside Pipshift](https://gabecodez.github.io/pipshift/architecture.html) · [Office manual](https://gabecodez.github.io/pipshift/manual.html) · [Integration handbook](https://gabecodez.github.io/pipshift/integrations.html) · [Brand and design guide](https://gabecodez.github.io/pipshift/brand.html) · [PDF downloads and brand kit](https://gabecodez.github.io/pipshift/guide.html#library)
 
 ## Explore the office
 
-The first-run guide explains the connection, previews room designs and offers a desk to try. Replay it from **Settings → Replay setup guide**. Select an agent to open **Chat**, **Terminal** or **Details**. Pending questions and finished tasks open in Details.
+The first-run guide fills the screen. The desktop and mobile apps start with sound on and remember when you mute it. The web office starts muted. Pick a design and enter the office. The camera zooms in while agents arrive. Reloading restores occupied desks. Replay the guide from **Settings → Replay setup guide**.
+
+Select an avatar for a short conversation. Click a computer for its current task, output, terminal excerpt and files. **Agents** opens the full panel with **Chat**, **Files**, **Terminal**, **Health** and **Details**. Use **+ File** in chat to copy a UTF-8 text file into a draft. Review it before sending. The message limit is 4,000 characters including the filename.
+
+**Health** shows the last successful office check, round-trip time and agent errors. Check connection refreshes the roster. The back of the avatar’s head shows remaining context when reported by Orca, Codex, a compatible ACP session or an adapter. The office leaves the vents visible when usage is unknown. A context reset can refill the battery independently of task progress.
 
 The agent console accepts `help`, `status`, `output`, `history`, `clear` and `ask <message>`. Use ↑ and ↓ to recall commands. A local managed desk also offers **Open system terminal**. This launches a separate shell in its temporary folder with your user permissions. Keep work you want to save outside that folder. The local-only `POST /terminal` action requires launch mode and accepts just the managed desk ID. Browser text never becomes shell input.
 
@@ -22,13 +26,13 @@ The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop ren
 
 [Preview the rooms](https://gabecodez.github.io/pipshift/#rooms) on the homepage. In the office, select the **paint roller** next to the zoom controls or open **Settings → Office design**. Try the original **Studio**, a lantern-lit **Tea room**, a neon **Arcade**, or **Seaside** with striped awnings. The room changes immediately, including the kitchen and any extra rows. Desk positions, agent outfits and tasks stay in place. Your browser remembers the design separately for the local app and the public demo.
 
-The office grows in rows of two cubicles as more managers arrive. Subagents appear as miniatures beside their manager. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Select a bubble at any time to see the full message, or enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
+The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, waddle down the aisle or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
-When a task completes, the robot hops onto its chair to wave. Nearby teammates clap briefly and go back to work. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
+When a task completes, the robot hops onto its chair to wave. Nearby teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
 
-The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
+The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects. Brief dance parties bring out pixel confetti. [Sound credits](src/fx/README.md) list the recordings and original effects.
 
 ### Project rooms
 
@@ -36,7 +40,7 @@ Open **Agents** to see tasks and status grouped by project. Select a project hea
 
 Walls separate projects. Teams span as many open rows as they need, with a central doorway between projects. Project signs hang on the walls. Watch for typing hands, a chin tap while thinking or a raised hand for help. Hover for names. Subagents stay with their manager and use names like **Baby Codex**. Each keeps its own ID.
 
-Use the **paint roller → Office upgrades** to add or remove conference rooms, a gym, a kitchen or reception. All four start off. Conference rooms seat four each and line up with desk rows. The other upgrades are shared across projects. The local bridge saves these choices in its configuration folder under `pipshift/office.json`. The public demo stores a separate selection in your browser.
+Use the **paint roller → Office upgrades** to add or remove conference rooms, a gym, a kitchen or reception. New offices include all four, with a single shared conference room for four people. Enable **Rooms per row** to add more. Existing settings are preserved. The other upgrades are shared across projects. The local bridge saves these choices in its configuration folder under `pipshift/office.json`. The public demo stores a separate selection in your browser.
 
 Orca-hosted Codex sessions appear as **Codex · Orca** when the journal provides the provider identity. Pipshift uses the Orca session for activity and matches Codex thread IDs across handoffs. An independent Codex session can still have its own desk.
 
@@ -44,13 +48,13 @@ The local bridge uses a reported working directory, the nearest Git worktree or 
 
 ### Lobby and meetings
 
-Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster, flags questions and completed tasks, and lists the meeting spaces. Open the Inbox from there to respond. An offline office shows the last known status.
+Use **Agents → Meet in the hall** in any layout. With reception enabled, click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster and flags questions and completed tasks. Choose **Meetings** to see available spaces. Open the Inbox from there to respond. An offline office shows the last known status.
 
-Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. These are visual meetings. Messages still travel through the harnesses.
+Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. Competing requests from separate projects can trigger a short animated disagreement. The original booking stands. These are visual meetings. Messages still travel through the harnesses.
 
 ### Thinking and workout breaks
 
-Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The optional gym sits left of the first aisle. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
+Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. The default gym sits beside the lobby. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
 
 ### Bulletin board and kitchen
 
@@ -216,6 +220,12 @@ Reopen **Create**. An existing harness name replaces its profile for new desks. 
 * **Activity** — detected sessions with no recent events sleep after 90 seconds and leave after five minutes. Discovery reports completed turns for up to one minute. The open office holds unacknowledged results after that window. Process-only entries disappear when the executable exits. These are heuristics. Long silent runs can time out. Explicitly registered agents stay until they send a leave event. There is no fixed seat cap. Large teams require more GPU resources and zooming.
 
 Speech bubbles use visible assistant text in a supported record, up to 4,000 characters per snapshot. An adapter may supply a public work summary. Pipshift excludes private reasoning and prompt records from discovery. Assistant output can still contain sensitive information. Read-only detection cannot send answers back to a harness. Use the adapter API for questions, progress percentages and conversations. Run `python3 bridge.py serve --manual` to disable discovery.
+
+### Files and context
+
+A local managed desk accepts same-origin `POST /files` with `{"id":"desk-id"}` to list up to 80 supported text files. Include a listed relative `name` to preview up to 32 KiB. The viewer skips hidden files and links. It cannot browse detected projects. Closing a managed desk removes its temporary folder.
+
+Adapters may publish `"context":{"used":12000,"limit":64000}`, `"files":[{"name":"plan.md","text":"Draft"}]` and a short `failure` string on a snapshot. Shared text is visible to clients of the feed. See the [integration handbook](https://gabecodez.github.io/pipshift/integrations.html) for the limits.
 
 ### Context compaction and handoffs
 

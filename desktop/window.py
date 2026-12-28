@@ -1,7 +1,7 @@
 """Native window around the shared office. No Python objects are exposed to JavaScript."""
 from PySide6.QtCore import QEvent, QTimer, QUrl, Qt
 from PySide6.QtGui import QDesktopServices, QIcon, QKeySequence
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEnginePermission, QWebEngineProfile
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEnginePermission, QWebEngineProfile, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
@@ -41,6 +41,7 @@ class Window(QMainWindow):
         self.setMinimumSize(560, 420)
         self.view = QWebEngineView(self)
         self.page = Page(profile, self.view)
+        self.page.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
         self.view.setPage(self.page)
         self.setCentralWidget(self.view)
         self.page.newWindowRequested.connect(self.open_link)
@@ -163,6 +164,8 @@ def run(smoke=False):
     profile = QWebEngineProfile() if smoke else QWebEngineProfile("Pipshift")
     if getattr(sys, "frozen", False):
         profile.setHttpUserAgent(profile.httpUserAgent() + " PipshiftDesktop/1")
+    else:
+        profile.setHttpUserAgent(profile.httpUserAgent() + " PipshiftLocal/1")
     profile.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.AskEveryTime)
     profile.downloadRequested.connect(lambda download: download.cancel())
     try:

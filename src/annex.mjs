@@ -220,7 +220,7 @@ export function buildAnnex({
   }
   conference(0);
   conference(1, secondRoom);
-  // Reception sits between the tea nook and the entry mat, clear of the aisle.
+  // Reception sits between the bulletin board and the entry mat, clear of the aisle.
   const desk = group(lobby, 10.05, 0, 8.24);
   soft(desk, finish.wood, 0, 0.72, 0, 4.04, 1.44, 1.03);
   box(desk, finish.cabinet, 0, 0.77, 0.52, 3.78, 1.12, 0.06);

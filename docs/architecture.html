@@ -228,7 +228,7 @@
        |                                  |
        +---------- clear aisle -----------+
 </code></pre>
-<p>A path is an ordered list of points. The worker moves along one axis at a time. A diagonal shortcut would risk crossing a cubicle wall.</p>
+<p>A path is an ordered list of points. A snack run follows the center aisle through the back hallway to the counter. The worker moves along one axis at a time. A diagonal shortcut would risk crossing a cubicle wall.</p>
 <p><code>Traffic</code> compares the proposed route with other reserved routes. If two paths come too close, one worker waits. The moving worker releases each passed segment so a teammate can cross behind it. <code>src/chair.mjs</code> handles the small hop and turn near a seat.</p>
 <h3 id="a-booking-is-a-different-problem">A booking is a different problem</h3>
 <p>Traffic answers “Can I walk there?” A booking answers “Who gets to use the room?” The bridge keeps the reservation in <code>office.py</code>. A competing project can trigger a paper-ball fight in <code>src/disputes.mjs</code> without taking over the booking.</p>

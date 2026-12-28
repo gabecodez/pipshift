@@ -8,6 +8,7 @@ import { settings } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule, workoutSeconds } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
+import { climb, shareKeys, onDesk } from "./mini-keys.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
@@ -27,6 +28,8 @@ import {
   chairZ,
   gymPath,
   kitchenPath,
+  kitchenX,
+  kitchenZ,
   conferencePath,
   hallPath,
   visitPath,
@@ -189,8 +192,15 @@ function wall(x, z, w, turn, owner = room) {
     box(p, finish.post, s * (w / 2 - 0.1), 2.2, 0, 0.24, 4.4, 0.43);
   return p;
 }
-const back = wall(0, -5.68, 15.3, 0),
+const back = group(room, 0, 0, -5.68),
   left = wall(-7.49, (floorEnd + 3.45) / 2, floorEnd - 3.45, Math.PI / 2);
+const hallPlug = group(scene);
+wall(-4.675, -5.68, 5.95, 0);
+wall(6.075, -5.68, 3.15, 0);
+wall(1.4, -5.68, 6.2, 0, hallPlug);
+// Cut the near wall down to a sill so the camera can see the drink station.
+box(kitchenRoom, finish.panel, 3.1, 0.63, -5.68, 2.8, 1.26, 0.28);
+box(kitchenRoom, finish.sill, 3.1, 1.34, -5.68, 2.8, 0.16, 0.48);
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
   box(a, finish.wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
@@ -230,19 +240,18 @@ function books(p, x, y, z, n) {
   }
 }
 for (const y of [1.62, 2.8]) {
-  box(back, finish.wood, 5.37, y, 0.49, 3.27, 0.14, 0.7);
-  books(back, y === 2.8 ? 4.1 : 5.55, y + 0.08, 0.52, 6);
-  if (y === 2.8)
-    plant(
-      back,
-      y === 2.8 ? 6.3 : 4.62,
-      y + 0.07,
-      0.52,
-      0.83,
-      y === 2.8 ? paper : gold,
-    );
+  box(back, finish.wood, 6.07, y, 0.49, 2.55, 0.14, 0.7);
+  books(back, y === 2.8 ? 5.08 : 6.1, y + 0.08, 0.52, 6);
+  if (y === 2.8) plant(back, 6.76, y + 0.07, 0.52, 0.83, paper);
 }
-const board = group(back, 1.82, 2.69, 0.22);
+// The freestanding noticeboard faces reception and stays available
+// even if the user removes reception or the meeting room.
+const board = group(passage, 10.05, 2.32, 3.68);
+for (const side of [-1, 1]) {
+  box(board, finish.wood, side * 1.26, -1.22, -0.1, 0.17, 2.44, 0.2);
+  box(board, finish.trim, side * 1.26, -2.23, -0.1, 0.39, 0.18, 0.75);
+}
+box(board, finish.top, 0, -0.98, 0.13, 3.18, 0.14, 0.47);
 box(board, finish.wood, 0, 0, 0, 2.95, 1.88, 0.16);
 box(board, 0xe7a46c, 0, 0, 0.09, 2.76, 1.68, 0.05);
 const pins = [];
@@ -266,7 +275,7 @@ for (let i = 0; i < 6; i++) {
 }
 const wallArt = group(board);
 interior.artwork(wallArt);
-const clock = group(back, -1, 3.06, 0.23);
+const clock = group(back, 10.05, 3.06, 0.23);
 for (let i = 0; i < 2; i++)
   cyl(
     clock,
@@ -307,30 +316,62 @@ function mug(p, x, y, z, c) {
     1,
   );
 }
-// The kitchen is an extension of the floor. Its service counter faces the
-// central aisle, leaving the route to both pickup points clear of furniture.
-const kitchen = group(kitchenRoom, 7.65, 0, 0);
+// The kitchen sits beyond a short passage through the old board wall.
+// Low returns on the camera side leave the walkers and appliances visible.
+const kitchen = group(kitchenRoom, kitchenX, 0, kitchenZ);
 const aqua = 0x55b9aa,
   chrome = 0xa1b9c9;
-for (const [y, width, depth, color] of [
-  [-0.56, 4.8, 11.65, finish.base],
-  [-0.34, 4.93, 11.88, finish.edge],
-  [-0.14, 4.98, 11.94, finish.lip],
-])
-  box(kitchen, color, width / 2, y, 0, width, 0.26, depth);
-for (let col = 0; col < 6; col++)
-  for (let row = 0; row < 14; row++)
+const hallCenter = -7.725;
+for (const [y, h, edge, color] of [
+  [-0.56, 0.28, 0, finish.base],
+  [-0.34, 0.38, 0.09, finish.edge],
+  [-0.14, 0.19, 0.12, finish.lip],
+]) {
+  box(kitchen, color, 4.4, y, -2.25, 10.4 + edge, h, 7.2 + edge);
+  box(kitchenRoom, color, 0, y, hallCenter, 3.66 + edge, h, 3.75 + edge);
+}
+for (let i = 0; i < 6; i++)
+  box(
+    kitchenRoom,
+    i % 2 ? finish.tile : finish.frame,
+    0,
+    -0.05,
+    -6.1625 - i * 0.625,
+    3.64,
+    0.1,
+    0.615,
+  );
+for (const side of [-1, 1]) {
+  box(
+    kitchenRoom,
+    finish.panel,
+    side * 1.69,
+    0.47,
+    hallCenter,
+    0.21,
+    0.94,
+    3.87,
+  );
+  box(kitchenRoom, finish.sill, side * 1.69, 0.99, hallCenter, 0.26, 0.1, 3.91);
+  box(kitchenRoom, finish.trim, side * 1.69, 0.46, -9.5, 0.26, 0.92, 0.24);
+}
+for (let col = -1; col < 12; col++)
+  for (let row = 0; row < 9; row++)
     box(
       kitchen,
       (col + row) % 2 ? finish.tile : finish.check,
       col * 0.8 + 0.4,
       -0.05,
-      (row - 6.5) * 0.835,
+      row * 0.8 - 5.45,
       0.795,
       0.1,
-      0.83,
+      0.795,
     );
-const pantry = wall(10.05, -5.68, 4.8, 0, kitchenRoom);
+const pantry = wall(kitchenX + 4.4, kitchenZ - 5.68, 10.4, 0, kitchenRoom);
+windowPane(pantry, 2.84, 3.42);
+wall(kitchenX - 0.68, kitchenZ - 2.25, 7.2, Math.PI / 2, kitchenRoom);
+box(kitchen, finish.panel, 9.5, 0.46, -2.25, 0.19, 0.92, 7.2);
+box(kitchen, finish.sill, 9.5, 0.96, -2.25, 0.24, 0.1, 7.2);
 for (let j = 0; j < 4; j++) {
   const x = 0.54 + j * 1.08;
   box(kitchen, aqua, x, 0.64, -4.63, 1.05, 1.25, 1.36);
@@ -345,9 +386,9 @@ cyl(kitchen, chrome, 1.74, 1.82, -5, 0.06, 0.8);
 box(kitchen, chrome, 1.74, 2.21, -4.81, 0.13, 0.13, 0.47);
 for (let i = 0; i < 3; i++)
   cyl(kitchen, paper, 2.73, 1.45 + i * 0.08, -4.54, 0.37, 0.065);
-box(pantry, finish.wood, -0.97, 2.8, 0.5, 2.45, 0.14, 0.72);
+box(pantry, finish.wood, -2.97, 2.8, 0.5, 2.45, 0.14, 0.72);
 for (let i = 0; i < 3; i++)
-  mug(pantry, -1.86 + i * 0.72, 2.88, 0.51, [rose, paper, blue][i]);
+  mug(pantry, -3.86 + i * 0.72, 2.88, 0.51, [rose, paper, blue][i]);
 // Strawberry fridge, freezer seam, handles and little magnetic notes.
 const fridge = group(kitchen, 3.73, 0, -4.45);
 // Recessed shelves sit behind the hinged lower door.
@@ -405,12 +446,12 @@ box(kitchen, rose, 3.8, 2.14, -1.46, 1.09, 0.46, 0.9);
 box(kitchen, paper, 3.8, 1.34, -1.22, 1, 0.12, 0.71);
 mug(kitchen, 3.8, 1.42, -1.04, paper);
 const steam = Array.from({ length: 3 }, () =>
-  orb(scene, 0xfff6db, 0, 0, 0, 0.075, 0.1),
+  orb(kitchen, 0xfff6db, 0, 0, 0, 0.075, 0.1),
 );
 function kettle(t) {
   steam.forEach((o, i) => {
     const f = (t * 0.7 + i / 3) % 1;
-    o.position.set(11.45 + 0.12 * Math.sin(f * 6 + i), 1.84 + f * 1.08, -0.82);
+    o.position.set(3.8 + 0.12 * Math.sin(f * 6 + i), 1.84 + f * 1.08, -0.82);
     o.scale.setScalar(0.085 * Math.sin(f * Math.PI));
   });
 }
@@ -419,15 +460,15 @@ for (let j = 0; j < 7; j++)
   box(
     kitchen,
     j % 2 ? 0xffab85 : 0xffdc90,
-    4.12,
+    6.88,
     0.04,
-    -0.33 + j * 0.22,
+    -2.8 + j * 0.22,
     1.23,
     0.025,
     0.22,
   );
 const fruits = [];
-const nook = group(kitchen, 2.37, 0, 4.18);
+const nook = group(kitchen, 6.88, 0, -2.14);
 shadow(nook, 0, 0, 1.7);
 cyl(nook, finish.wood, 0, 0.67, 0, 0.21, 1.3);
 cyl(nook, finish.top, 0, 1.33, 0, 1.18, 0.2);
@@ -534,9 +575,9 @@ function refreshRooms() {
   commonGym.visible = upgrades.gym && !upgrades.extraRooms;
   closedLeft.visible = !gymRoom.visible;
   kitchenRoom.visible = upgrades.kitchen;
+  hallPlug.visible = !upgrades.kitchen;
   lobby.visible = upgrades.reception;
   secondRoom.visible = upgrades.extraRooms;
-  corridor.visible = upgrades.conference && !upgrades.kitchen;
   conferenceRoom.visible = upgrades.conference;
   for (const row of conferenceRows) row.visible = upgrades.extraRooms;
   officeItems.splice(
@@ -642,6 +683,7 @@ for (const prop of [
   water,
   spray,
   brew,
+  ...steam,
   ...cookies,
   ...fruits,
   ...pins,
@@ -721,6 +763,15 @@ const seats = [0, 1].flatMap((row) => columns.map((x) => [x, rowZ(row)]));
 const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
 const swivels = [];
+const keyboards = [];
+const sharing = new Map();
+const miniTyping = new Set();
+function perchMini(worker, perch, time, reduce) {
+  const { bay, amount } = perch;
+  sharing.set(bay, Math.max(sharing.get(bay) ?? 0, amount));
+  onDesk(worker, perch, seats[bay], time, reduce);
+  if (perch.typing) miniTyping.add(bay);
+}
 function terminal(pc, i) {
   // This canvas paints text only. It cannot execute terminal input.
   const screen = document.createElement("canvas");
@@ -1034,7 +1085,7 @@ function desk(x, z, i, owner = room) {
     box(p, finish.top, -1.04, 0.33 + j * 0.48, 0.86, 1.89, 0.425, 0.04);
     box(p, finish.wood, -1.04, 0.37 + j * 0.48, 0.9, 0.41, 0.073, 0.07);
   }
-  box(p, finish.top, -1.05, 1.14, 0, 2.18, 0.19, 2.2);
+  const desktop = movable(box(p, finish.top, -1.05, 1.14, 0, 2.18, 0.19, 2.2));
   box(p, 0xffe3af, 0, 1.1, -0.94, 4.35, 0.16, 0.73);
   accessories(p, i, wallColor, cup);
   books(p, 0.42, 1.18, -1, 3);
@@ -1075,7 +1126,15 @@ function desk(x, z, i, owner = room) {
         0.042,
         0.097,
       );
-  mug(p, -1.68, 1.25, 0.8, cup);
+  batch(keys);
+  movable(keys);
+  keyboards[i] = (amount) => {
+    shareKeys(keys, amount);
+    // The edge slides out as the minis jump up, just wide enough for toes.
+    desktop.position.z = 0.24 * Math.min(1, amount * 1.5);
+    desktop.scale.z = 2.2 + 2 * desktop.position.z;
+  };
+  mug(p, 1.01, 1.18, -0.92, cup);
   // Share the robot's pivot without inheriting the desk's horizontal scale.
   const chair = group(owner, x + chairX, 0, z + chairZ);
   for (let j = 0; j < 5; j++) {
@@ -1393,7 +1452,8 @@ function exits(t, dt, reduce) {
   for (const d of departures) {
     if (!d.active) continue;
     const a = d.actor;
-    movement.update(a, a.home, null, dt, reduce);
+    const perch = a.perch && climb(a, a.home, null, null, false, dt, reduce);
+    if (!perch) movement.update(a, a.home, null, dt, reduce);
     place(d, a, dt, reduce);
     d.active = a.visible;
     if (!d.active) continue;
@@ -1433,6 +1493,7 @@ function exits(t, dt, reduce) {
         effect("drink", 0.45, 0, loudness(a.position), a.sipIndex);
     }
     seatWorker(d, a);
+    if (perch) perchMini(d, perch, t, reduce);
   }
 }
 let outing = null;
@@ -1547,11 +1608,18 @@ function drawMinis(
         movement.actors.get(a.id) ??
         movement.add(a.id, home, 0.52, arrivals.has(manager.id));
       const play = plans.get(a.id);
-      if (actor.visible || !arrivals.has(manager.id))
-        movement.update(actor, home, play?.request, dt, reduce);
-      place(m, actor, dt, reduce);
       const s = reduce ? 0 : t + used * 1.2;
       const chatting = members.some((b) => b !== a && talkingTogether(a, b));
+      const interrupted =
+        dialogue?.id === a.id ||
+        chatting ||
+        pats.has(a.id) ||
+        applauseFor(a, t);
+      const wantsKeys = !play && deskPose(a, interrupted) === "typing";
+      const perch = climb(actor, home, bay, slot, wantsKeys, dt, reduce);
+      if (!perch && (actor.visible || !arrivals.has(manager.id)))
+        movement.update(actor, home, play?.request, dt, reduce);
+      place(m, actor, dt, reduce);
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
       const wave =
         m.p.visible && !actor.leg && !actor.visit
@@ -1564,14 +1632,7 @@ function drawMinis(
         dialogue?.id !== a.id &&
         !chatting &&
         (a.state === "idle" || a.state === "done");
-      const pose = deskPose(
-        a,
-        dialogue?.id === a.id ||
-          chatting ||
-          pats.has(a.id) ||
-          actor.leg ||
-          actor.visit,
-      );
+      const pose = deskPose(a, interrupted || actor.leg || actor.visit);
       const playing = play && (actor.visit || play.settled);
       if (!actor.leg) {
         const direction =
@@ -1595,6 +1656,7 @@ function drawMinis(
       m.head.rotation.y = 0;
       m.head.rotation.z = 0.04 * Math.sin(s * 2);
       m.feet.forEach((f, k) => {
+        f.position.x = k ? 0.267 : -0.267;
         f.position.y = 0.2;
         f.position.z = actor.leg ? 0.26 * Math.sin(s * 14 + k * Math.PI) : 0.31;
       });
@@ -1602,7 +1664,13 @@ function drawMinis(
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) => h.position.set(k ? 0.47 : -0.47, 1.34, 0.49));
       m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
-      if (!playing && wave == null && !applauseFor(a, t))
+      if (perch) perchMini(m, perch, s, reduce);
+      else if (
+        !playing &&
+        wave == null &&
+        pose !== "typing" &&
+        !applauseFor(a, t)
+      )
         deskGesture(m, pose, s, reduce);
       if (playing) toddle(m, actor, play, s);
       if (wave != null) m.p.rotation.y = 0.62;
@@ -1619,7 +1687,7 @@ function drawMinis(
         if (play?.reply) effect("reply", 0.2, 0, loudness(m.p.position));
         if (sleeping)
           audio.snoring = Math.max(audio.snoring, loudness(m.p.position));
-        if (pose === "typing" && !playing)
+        if (perch?.typing)
           audio.typing = Math.max(audio.typing, loudness(m.p.position));
       }
     });
@@ -1672,6 +1740,7 @@ for (const root of [
   commonGym,
   closedLeft,
   kitchenRoom,
+  hallPlug,
   conferenceRoom,
   secondRoom,
   passage,
@@ -1706,11 +1775,13 @@ export function resize(factor = 1, x = 0, y = 0) {
   const west = gymRoom.visible ? -14.1 : -7.65;
   const east = upgrades.conference || commonGym.visible ? 21.85 : 12.45;
   const shrink = 35.95 - (east - west);
+  const hasHall = kitchenRoom.visible && !focus;
+  const height = hasHall ? 26.7 : 24.6 - shrink * 0.31;
   const scale = preview
-    ? Math.max((41.4 - shrink * 0.8) / w, (24.6 - shrink * 0.31) / h)
+    ? Math.max((41.4 - shrink * 0.8) / w, height / h)
     : Math.max(
         ((focus ? 21 : 41.4 - shrink * 0.8) + shown * pitch * 0.6) / w,
-        ((focus ? 14 : 24.6 - shrink * 0.31) + shown * pitch * 0.42) /
+        ((focus ? 14 : height) + shown * pitch * 0.42) /
           (h - (w < 650 ? 144 : 128)),
       ) / zoom;
   const mid =
@@ -1721,7 +1792,7 @@ export function resize(factor = 1, x = 0, y = 0) {
   camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
-    v = preview ? 2.1 : 1.85 + dy * scale;
+    v = (hasHall ? 3.05 : preview ? 2.1 : 1.85) + dy * scale;
   Object.assign(camera, {
     left: u - (w * scale) / 2,
     right: u + (w * scale) / 2,
@@ -1902,6 +1973,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     effect("door", 0.9, 0, loudness(doorPoint));
     effect("bell", 0.9, 0.14, loudness(doorPoint));
   }
+  sharing.clear();
+  miniTyping.clear();
   exits(t, dt, reduce);
   const arriving = new Set();
   visits.clear();
@@ -1936,10 +2009,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
   const audio = { typing: 0, speaking: 0, snoring: 0 };
   const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
+  keyboards.forEach((set, i) => set(sharing.get(i) ?? 0));
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
   terminals.forEach((fn, i) => {
-    if (!seated.has(i)) fn(false, 0, screens.get(i), demo);
+    if (!seated.has(i))
+      fn(miniTyping.has(i), reduce ? 3 : t, screens.get(i), demo);
   });
   furnishings.forEach((apply, i) => apply(seated.get(i), t, reduce));
   for (const { index, bay } of slots.values())
@@ -1999,7 +2074,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
         ? challengeVisit(challenge, home)
         : (roundup ?? {
             key,
-            speed: conference || (resting && outing.gym) ? 6.5 : undefined,
+            speed: conference || resting ? 6.5 : undefined,
             path: resting
               ? outing.path
               : conference
@@ -2129,7 +2204,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
       work = pose === "typing";
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
-    terminals[bays[i]](work, reduce ? 3 : t, screens.get(bays[i]), demo);
+    terminals[bays[i]](
+      work || miniTyping.has(bays[i]),
+      reduce ? 3 : t,
+      screens.get(bays[i]),
+      demo,
+    );
     if (addressing && !walk) face(p, 0.644, dt, reduce);
     else if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
@@ -2314,7 +2394,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       b,
       i,
       r: b.getBoundingClientRect(),
-      color: getComputedStyle(b).backgroundColor,
+      color: getComputedStyle(b).getPropertyValue("--speech-fill"),
     }))
     .filter((o) => o.r.width)
     .sort((a, b) => b.r.bottom - a.r.bottom);

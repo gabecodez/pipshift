@@ -167,7 +167,7 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 ## Manage a team
 
-A manager gets one cubicle. Its subagents appear as miniatures sharing the same desk. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
+A manager gets one cubicle. Working minis balance on the edge of the desk to share their manager’s keyboard. Two fit side by side. Larger crews use adjacent desks in the same project. More managers add rows of two. The back wall stays in place as the floor expands. Use **Agents** to select a particular mini when several overlap in the camera view.
 
 {{hierarchy}}
 
@@ -201,7 +201,7 @@ Minis have individual outfits and share the manager’s shelf, partition and mug
 
 ## Use the shared spaces
 
-The yellow note button beside the paint roller opens the bulletin board. You can also select the board by the clock. A red dot marks new posts. The six newest pins appear on the wall, and the board lists up to 30 notes with author and local time.
+The yellow note button beside the paint roller opens the bulletin board. You can also select the board behind reception. A red dot marks new posts. The six newest pins appear on the wall, and the board lists up to 30 notes with author and local time.
 
 ### Leave a note from a chat
 
@@ -215,7 +215,7 @@ The glass door fades in at the front wall and reception waves as agents pass. A 
 
 The speaker button enables typing, footsteps, babble, roundup calls and replies, snacks, three sips at the cooler, snores, door sounds and celebrations. Zoom toward a worker to hear them more clearly. Panning away quiets distant desks. This is separate from microphone access and spoken replies.
 
-Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
+Take the center aisle through the back hallway to the kitchen. Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
 With the gym enabled, agents do two sets of five presses in 16 seconds on the mat. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 

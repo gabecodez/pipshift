@@ -413,7 +413,7 @@ function tick() {
         ? "Demo · " +
           agents.filter((b) => b.parentId == null).length +
           " occupied cubicles." +
-          (upgrades.kitchen ? " Snacks and water are on the right." : "")
+          (upgrades.kitchen ? " Snacks and water are through the back hallway." : "")
         : "Demo reply · " +
           a.harness +
           " received prompt " +

@@ -128,7 +128,7 @@ The face and the UI live in different coordinate systems. The face has a positio
        +---------- clear aisle -----------+
 ```
 
-A path is an ordered list of points. The worker moves along one axis at a time. A diagonal shortcut would risk crossing a cubicle wall.
+A path is an ordered list of points. A snack run follows the center aisle through the back hallway to the counter. The worker moves along one axis at a time. A diagonal shortcut would risk crossing a cubicle wall.
 
 `Traffic` compares the proposed route with other reserved routes. If two paths come too close, one worker waits. The moving worker releases each passed segment so a teammate can cross behind it. `src/chair.mjs` handles the small hop and turn near a seat.
 

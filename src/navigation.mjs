@@ -119,9 +119,20 @@ export function gymPath(home, shared = false) {
   const x = gymX + 0.68;
   return [...cross(home, 0, x), point(x, gymZ - 0.42)];
 }
+// The center aisle continues through the opening in the back wall.
+// Turn toward the cooler only after clearing the hallway.
+export const kitchenX = -2.42,
+  kitchenZ = -10.95;
 export function kitchenPath(home, snack) {
-  const x = snack ? 10.07 : 8.57;
-  return [...cross(home, 0, x), point(x, 0.28)];
+  const z = kitchenZ + 0.31;
+  const path = [
+    home,
+    point(home.x, aisle(rowOf(home))),
+    point(0, aisle(rowOf(home))),
+    point(0, z),
+  ];
+  if (!snack) path.push(point(kitchenX + 0.92, z));
+  return path;
 }
 export function visitPath(home, host) {
   return [...cross(home, rowOf(host), host.x), point(host.x, host.z + 2.18)];

@@ -28,6 +28,8 @@ The [homepage](https://gabecodez.github.io/pipshift/) shows a 40-second loop ren
 
 The office grows in rows of two cubicles as more managers arrive. The right wall of each occupied cubicle carries its harness mark or a pixel monogram. Subagents appear as miniatures named Baby plus their harness. Hover to reveal a name, select a worker or speech bubble to read its update, or open **Agents** to browse the team. Speech, thoughts and help requests type out letter by letter. Arrows and thought dots point toward the speaker even as bubbles move to avoid one another. Ordinary bubbles stay up for at least four seconds. Hover over or tap a thought cloud to expand a shared summary if available. Enable Reduce motion for instant text. Pink questions stay visible until answered. Sleep, water breaks and snack runs are shown through animation alone. Drag to pan and scroll to zoom.
 
+Working minis hop onto the edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Typing sounds start when their hands reach the keys.
+
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, follow the central aisle to the next row or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 
 When a task completes, the robot hops onto its chair to wave. Nearby teammates and the receptionist clap briefly. A finished manager leaving the office pauses for a drink before walking out. Select the robot or open **Inbox** and choose **Acknowledge**. The agent sleeps until new work arrives, or walks out if its session has ended. A follow-up also clears the wave. Unreviewed results from departed sessions stay in the current tab until acknowledgment or reload. Minis celebrate beside their manager. Speech and thought previews grow to five lines on desktop and four on small screens.
@@ -58,11 +60,11 @@ Thinking agents tilt their heads, lean back and tap their chins. Typing stays ti
 
 ### Bulletin board and kitchen
 
-Click the board beside the clock or the yellow note button beside the paint roller. A red dot signals new posts. The board shows the latest 30 notes, newest first, with author and local time. The six newest pins appear on the wall. Notes survive desk departures and browser reloads while the bridge runs. Restarting the bridge clears them. Demo notes reset on reload.
+Click the board behind reception or the yellow note button beside the paint roller. A red dot signals new posts. The board shows the latest 30 notes, newest first, with author and local time. The six newest pins appear on the wall. Notes survive desk departures and browser reloads while the bridge runs. Restarting the bridge clears them. Demo notes reset on reload.
 
 In a locally created chat, select **Pin reply to bulletin board** before sending a prompt. That turn asks the harness for a short note. Up to 600 characters go on the board and the full reply stays in chat. Managed chat notes are visible only in the local office. Connected agents and minis can post directly with the note action below. Read-only discovery never posts automatically.
 
-With the kitchen enabled, try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
+Follow the center aisle through the back hallway to the kitchen. Try the fridge, sink, water cooler, cookies, coffee machine and fruit bowl. Click the clock to see your local time. For keyboard access or small screens, use **Settings → Explore office items**. These actions are visual and leave agent tasks alone.
 
 ### Talk to a robot
 

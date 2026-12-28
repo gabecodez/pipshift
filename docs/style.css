@@ -657,13 +657,20 @@ main button.bubble {
   line-height: 1.1;
   padding: 9px 11px 11px;
 }
-main button.bubble.help {
+/* The SVG layer draws the body and pointer as one shape. Keep text,
+   focus and interaction on the original button. */
+main button.bubble:not(.thinking) {
+  --speech-fill: var(--paper);
+  background: transparent;
+  box-shadow: none;
+}
+main button.bubble:not(.thinking):hover { --speech-fill: #fff1bd; }
+main button.bubble:not(.thinking)[data-chat="yes"] { --speech-fill: #fff4a8; }
+main button.bubble.help:not(.thinking) {
   font-size: 16px;
-  background: #ffaac1;
+  --speech-fill: #ffaac1;
 }
-main button.bubble.help:hover {
-  background: #ffc6cf;
-}
+main button.bubble.help:not(.thinking):hover { --speech-fill: #ffc6cf; }
 main button.bubble.help:before {
   font-family: Pixel;
 }
@@ -1618,11 +1625,11 @@ dialog.dialogue.placed {visibility:visible;}
 .dialogue.below { transform-origin:var(--tip) top; }
 .dialogue::after {
   position:absolute; content:""; width:18px; height:18px;
-  bottom:-13px; left:calc(var(--tip) - 11px);
+  bottom:-10px; left:calc(var(--tip) - 11px);
   transform:rotate(45deg); background:var(--paper);
   border:solid var(--ink); border-width:0 3px 3px 0;
 }
-.dialogue.below::after { top:-13px; bottom:auto; transform:rotate(225deg); }
+.dialogue.below::after { top:-10px; bottom:auto; transform:rotate(225deg); }
 .dialogue section {max-height:min(72dvh,460px); overflow:auto; padding:4px 5px 9px;scroll-padding-block:8px}
 .dialogue h2 { font-size:21px; margin:0 34px 12px 0; }
 .dialogue #close { right:10px;top:9px; width:26px;height:24px;font-size:19px;padding:0; }
@@ -1658,7 +1665,11 @@ body main button.bubble.thinking.expanded { z-index:50!important; filter:none; }
   background:var(--paper); border:2px solid var(--ink); padding:5px 10px;
   font:16px Pixel,monospace; pointer-events:none;
 }
-.welcome-bubble::after {content:"";position:absolute;top:100%;left:44%;border:6px solid transparent;border-top-color:var(--ink);}
+.welcome-bubble::after {
+  content:""; position:absolute; bottom:-7px; left:calc(50% - 7px);
+  width:12px; height:12px; background:var(--paper); transform:rotate(45deg);
+  border:solid var(--ink); border-width:0 2px 2px 0;
+}
 
 @media (hover:hover) and (pointer:fine) and (forced-colors:none) {
   body, dialog, #world, dialog::backdrop {cursor:var(--glove,auto);}

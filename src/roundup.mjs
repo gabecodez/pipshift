@@ -7,6 +7,7 @@ function available(a, actor, busy) {
   return (
     actor?.visible &&
     inProgress(a) &&
+    !(a.parentId != null && (a.state === "working" || actor.perch)) &&
     !busy.has(a.id) &&
     !a.question &&
     !a.meeting &&

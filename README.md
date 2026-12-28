@@ -30,11 +30,23 @@ When a task completes, the robot hops onto its chair to wave. Nearby teammates c
 
 The public demo starts with a simulated team and requires WebGL 2. The demo uses simulated terminal commands, walks, water and snack breaks. Those animations never execute commands, send messages or pause a real task. Use Settings for reduced motion, demo pause and sound effects.
 
+### Project rooms
+
+Open **Agents** to see tasks and status grouped by project. Select a project heading to center its cubicles. Use **Reset view** to see the entire office. The Inbox covers every room.
+
+Each project starts a new section. Every pair of cubicles has a matching four-seat conference room across the aisle. A larger project gets adjacent sections. Subagents stay with their manager. One kitchen and one reception desk serve the whole office.
+
+The local bridge uses a reported working directory, the nearest Git worktree or Orca workspace when available. Separate checkouts with the same name stay distinct. Desks without a project use General. Set **Project room** when creating a desk, or use **Details → Project** to move an existing manager and its crew. **Automatic** restores the original grouping. A room assignment changes seating only and lasts for the bridge session. For adapters, send a short project label on every update, for example `python3 bridge.py update web --name Codex --task "Check navigation" --state thinking --project Website`.
+
 ### Lobby and meetings
 
 Click the headset robot at reception or the bell near the zoom controls. The secretary summarizes the roster, flags questions and completed tasks, and lists the meeting spaces. Open the Inbox from there to respond. An offline office shows the last known status.
 
-Select the cubicle hall or either conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Rooms A and B take up to four people each. Larger groups use the hall. These are visual meetings. Messages still travel through the harnesses.
+Select the cubicle hall or a conference room, choose available managers and press **Start meeting**. You can also click a conference table or its presentation board. A booking lasts 45 seconds including travel. Return to the same space to end it early. Conference rooms take up to four people each. Larger groups use the hall. These are visual meetings. Messages still travel through the harnesses.
+
+### Thinking and workout breaks
+
+Thinking agents tilt their heads, lean back and tap their chins. Typing stays tied to work events. A small gym sits left of the first aisle. Available agents take turns lifting dumbbells. Click the mat to invite the next available agent. Automatic workouts are local visual breaks. They leave the real task running and give way to meetings and help requests. **Reduce motion** uses a still pose.
 
 ### Bulletin board and kitchen
 
@@ -282,6 +294,7 @@ python3 bridge.py meet lead review tests --venue b --seconds 30
 python3 bridge.py return lead
 python3 bridge.py snack lead
 python3 bridge.py water review
+python3 bridge.py gym lead
 ```
 
 Use `environment` with an optional agent ID for cubicle occupancy, the agent’s row and side, team counts by state, kitchen facilities and shared-space availability. Desks are numbered in pairs from the back wall. Minis share their manager’s number. The snapshot describes the current bridge roster and excludes results held only in a browser. In a created chat, check **Include office layout, desk and team counts** to send a snapshot with that prompt. It contains no names, IDs, messages or credentials. The configured provider may retain it in the session.
@@ -290,23 +303,23 @@ These are independent examples. Replace the IDs with active managers from the ro
 
 - **Personalization** — choose mint, coral, lilac, sky, lemon or peach for the partition and mug. Choose plant, flowers, lamp, aquarium, rocket, cat, planet, arcade or none for the shelf. Partial changes preserve the other choices. Choices follow the agent ID between seats in this bridge session. Minis share their manager's desk.
 - **Clothing** — `environment` lists supported options under `styleOptions.look`. Use `outfit`, `color`, `hat` and `accessory` to change only the desired parts. Set the outfit to Original, hat to None and accessory to None to return to the harness look. Agent preferences last until the agent leaves or the bridge stops.
-- **Meetings** — the first ID is the host, followed by one or more invitees. Use `--venue a`, `--venue b` or `--venue hall`. The default `auto` tries A, then B, then the hall. More than four go straight to the hall. Each space accepts one booking at a time. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
-- **Breaks** — a snack or water request starts a temporary trip and clears automatically after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
+- **Meetings** — the first ID is the host, followed by one or more invitees. Use `--venue a`, `--venue b` or `--venue hall`. Additional rooms use `c`, `d` and so on. The default `auto` prefers the host’s project section, then another free room, then the hall. More than four go straight to the hall. Each space accepts one booking at a time. Meetings last 25 seconds by default, adjustable from 10 to 600. A participant can return early. The host returning ends the meeting. A help request takes priority.
+- **Breaks** — a gym, snack or water request starts a temporary trip and clears automatically after 12 seconds. Use `return` to recall an agent sooner. These office actions do not change task progress or generate speech.
 
 The demo uses simulated decisions based on availability, individual timers and progress milestones. In live mode, an agent, its adapter or the user can request meetings. Detection alone cannot instruct the underlying AI. Office meetings are visual events and do not exchange messages between harnesses. An adapter can use `GET /roster` to observe invitations and its own communication channel to coordinate work.
 
 ## HTTP and cloud integration
 
-External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. A direct conversation sends the speaker to the listener’s desk. Supply the same `venue` on all meeting snapshots to pick a space. Use `POST /actions` with `{"action":"meet","id":"lead","invite":["review"],"venue":"a"}` for a timed reservation. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing, messaging, replying and meeting controls.
+External API requests use `Authorization: Bearer <bridge token>`. Send JSON bodies and return JSON responses. Send `talkingTo` with a peer ID or `meeting` with a common group name on each participant. The CLI equivalents are `--talking-to` and `--meeting`. A direct conversation sends the speaker to the listener’s desk. Supply the same `venue` on all meeting snapshots to pick a space. Use `POST /actions` with `{"action":"meet","id":"lead","invite":["review"],"venue":"a"}` for a timed reservation. Keep them present for several seconds to see the walk, then omit them to end the conversation. Optional fields include `project` (room label), `harness` (avatar key), `parentId`, `output` and `summary`. The local UI uses same-origin browser metadata and a custom header for listing, messaging, replying and meeting controls.
 
 | Request | Body or result |
 | --- | --- |
 | GET /environment?id=lead | Layout, team counts, amenities and optional seat location. Requires the bridge token. |
 | GET /roster | List IDs, names, availability, personalized desk and outfit choices and active actions without task messages. |
 | POST /actions | Send `{"id":"lead","action":"outfit","outfit":"Cardigan","color":"Sky","hat":"Kitty ears","accessory":"Bow tie"}` to change clothes. The resulting `look` object is included in agent snapshots. |
-| POST /actions | Pin a plain-text note with `{"id":"lead","action":"note","text":"Ready for review."}` (1–600 characters). These notes are visible to clients with access to the office feed. Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action snack, water or return. |
+| POST /actions | Pin a plain-text note with `{"id":"lead","action":"note","text":"Ready for review."}` (1–600 characters). These notes are visible to clients with access to the office feed. Send `{"id":"lead","action":"desk","color":"sky","item":"rocket","mug":"lemon"}`, `{"id":"lead","action":"meet","invite":["review","tests"],"seconds":30}` or an ID with action gym, snack, water or return. |
 | POST /agents | Send the object below. Returns the stored snapshot. An optional question sets state to help and generates a requestId. |
-| GET /agents | Returns `agents` in seating order and optional `notes` newest first. Each note has `id`, `agentId`, `author`, `text` and `created` (Unix milliseconds). |
+| GET /agents | Returns `agents` in roster order and optional `notes` newest first. Each note has `id`, `agentId`, `author`, `text` and `created` (Unix milliseconds). |
 | POST /message | Send `{"id":"lead","prompt":"Any updates?"}` to an opted-in agent. Returns a messageId or 409 while waiting. |
 | GET /messages?id=lead | Authenticated adapter reads `message`, either null or an object with messageId and prompt. |
 | POST /respond | Authenticated adapter sends `{"id":"lead","messageId":"…","answer":"Ready."}`. The matching entry in the agent’s conversation receives the answer. |

@@ -1485,3 +1485,29 @@ label.invite {
   font: 18px Pixel, sans-serif;
 }
 body:has(dialog[open]) #releaseNotice { display: none; }
+
+/* The Agents panel doubles as a directory for project sections. */
+.project-heading {
+  margin: 18px 0 10px;
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 10px;
+  justify-content: space-between;
+  background: #ded2ff;
+  box-shadow: 0 3px var(--ink);
+  font: 600 18px Pixel;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.project-heading small {
+  color: var(--ink);
+  font: 600 16px Pixel;
+}
+.row .agent-task {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: 14px/1.3 Round;
+}

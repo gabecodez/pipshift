@@ -63,6 +63,16 @@ class OfficeTest(unittest.TestCase):
             self.assertEqual(200,self.act("return","b"))
             self.assertNotIn("outing",self.view()[1])
 
+    def test_shared_gym(self):
+        from office import environment
+        self.assertEqual(200, self.act("gym"))
+        scene = environment(self.view())
+        self.assertTrue(scene["gym"]["busy"])
+        self.assertFalse(scene["kitchen"]["busy"])
+        self.assertEqual(409, self.act("gym", "b"))
+        self.assertEqual(200, self.act("return"))
+        self.assertFalse(environment(self.view())["gym"]["busy"])
+
     def test_invite_busy_or_missing(self):
         self.team[1]["state"]="idle"
         self.assertEqual(409,self.act("meet", invite=["b","c"]))
@@ -95,7 +105,8 @@ class OfficeTest(unittest.TestCase):
         self.assertEqual(200, self.act("meet", "c", invite=["d"]))
         self.assertEqual("b", self.view()[2]["venue"])
         self.assertEqual(200, self.act("meet", "e", invite=["f"], venue="hall"))
-        self.assertEqual(409, self.act("meet", "g", invite=["h"]))
+        self.assertEqual(200, self.act("meet", "g", invite=["h"]))
+        self.assertEqual("c", self.view()[6]["venue"])
         snapshot = environment(self.view())
         self.assertTrue(snapshot["meetingArea"]["busy"])
         self.assertEqual(snapshot["conferenceRooms"]["a"], {"capacity": 4, "busy": True})

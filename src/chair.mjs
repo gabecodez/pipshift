@@ -41,7 +41,7 @@ export function chairPose(distance) {
   };
 }
 
-export function sit(worker, actor) {
+export function sit(worker, actor, seat = worker.home) {
   const distance = chairDistance(actor);
   if (distance >= 1.85) return;
   const { standing, turn, bodyY, shoeY, shoeZ } = chairPose(distance);
@@ -49,7 +49,7 @@ export function sit(worker, actor) {
   if (actor.angle != null) p.rotation.y = actor.angle * turn;
   else if (
     distance === 0 &&
-    (actor.leg || actor.exiting || !actor.home.equals(worker.home))
+    (actor.leg || actor.exiting || !actor.home.equals(seat))
   ) {
     p.rotation.y = actor.seatYaw ?? 0;
   }

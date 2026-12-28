@@ -15,7 +15,8 @@ from urllib.request import Request, urlopen
 
 from continuity import Continuity
 from discovery import discover
-from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, VENUES, Office, environment
+from office import BOARD_SIZE, DESK, LOOK, ROOM_CAPACITY, Office, environment
+import projects
 from runner import Studio
 from terminal_preview import preview
 
@@ -72,6 +73,8 @@ def update_agent(data):
         raise ValueError("progress or state")
     item = dict(id=uid, name=field(data, "name", 40), task=field(data, "task", 500),
                 progress=progress, state=data["state"])
+    if data.get("project"):
+        item["project"] = projects.label(data["project"])
     if parent:
         item["parentId"] = parent
     for key in ("output", "summary"):
@@ -85,7 +88,7 @@ def update_agent(data):
         if data.get(key):
             item[key] = field(data, key)
     if data.get("venue") is not None:
-        if not item.get("meeting") or data["venue"] not in VENUES:
+        if not item.get("meeting") or data["venue"] not in ("hall", *projects.seating(list({**agents, uid:item}.values()))[1]):
             raise ValueError("venue")
         venue = data["venue"]
         peers = [a for a in agents.values() if a["id"] != uid and a.get("meeting")]
@@ -273,7 +276,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("body")
-            if booking and data.get("action") not in ("meet", "return"):
+            if booking and data.get("action") not in ("meet", "return", "project"):
+                return self.reply(403, {})
+            if not booking and parts.path == "/actions" and data.get("action") == "project":
                 return self.reply(403, {})
             if parts.path in ("/providers", "/handoff"):
                 status, result = studio.external(parts.path[1:], data)
@@ -306,6 +311,11 @@ class Handler(BaseHTTPRequestHandler):
                     if studio and local_ui and parts.path == "/agents":
                         result["notes"] = sorted(studio.notes + result["notes"],
                                                  key=lambda n: n["created"], reverse=True)[:BOARD_SIZE]
+                if not local_ui and parts.path == "/agents" and self.command == "GET":
+                    for row in result["agents"]:
+                        if row.get("detected") or row["id"] in office.projects:
+                            row.pop("project", None)
+                            row.pop("projectId", None)
                 body = json.dumps(result).encode()
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "Invalid request"})
@@ -353,7 +363,8 @@ def main():
     update.add_argument("--progress", type=int, default=0)
     update.add_argument("--question")
     update.add_argument("--meeting")
-    update.add_argument("--venue", choices=VENUES)
+    update.add_argument("--venue")
+    update.add_argument("--project")
     update.add_argument("--harness")
     update.add_argument("--parent", dest="parentId")
     update.add_argument("--output")
@@ -371,7 +382,7 @@ def main():
     respond.add_argument("answer")
     commands.add_parser("roster")
     commands.add_parser("environment").add_argument("id", nargs="?")
-    for action in ("leave", "snack", "water", "return"):
+    for action in ("leave", "snack", "water", "gym", "return"):
         commands.add_parser(action).add_argument("id")
     note = commands.add_parser("note", help="Pin a short message to the office bulletin board")
     note.add_argument("id")
@@ -384,7 +395,7 @@ def main():
                                  default=argparse.SUPPRESS)
     meet = commands.add_parser("meet")
     meet.add_argument("id")
-    meet.add_argument("--venue", choices=("auto", *VENUES), default="auto")
+    meet.add_argument("--venue", default="auto")
     meet.add_argument("invite", nargs="+")
     meet.add_argument("--seconds", type=int, default=25)
     answer = commands.add_parser("answer")
@@ -408,7 +419,7 @@ def main():
         if any(value is not None for value in screen.values()):
             data["terminal"] = {k: v for k, v in screen.items() if v is not None}
     path = "agents" if cmd == "update" else cmd
-    if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "return"):
+    if cmd in ("desk", "outfit", "note", "meet", "snack", "water", "gym", "return"):
         path = "actions"
         data["action"] = cmd
     payload = None if cmd == "roster" else json.dumps(data).encode()

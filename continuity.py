@@ -79,6 +79,8 @@ class Continuity:
                 if row["parentId"] == key:
                     del row["parentId"]
             old = self.previous.get(key)
+            if uid != key and old and not row.get("project"):
+                row.update({k: old[k] for k in ("project", "projectId") if k in old})
             if uid != key and old and old.get("parentId") and not row.get("parentId"):
                 row["parentId"] = old["parentId"]
                 row["task"] = old["task"]

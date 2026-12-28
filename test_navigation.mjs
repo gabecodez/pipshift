@@ -11,10 +11,14 @@ import {
   playPath,
   roundupPath,
   layout,
+  rowVenue,
+  venueRow,
+  tableCenter,
   visitPath,
   meetingPath,
   conferencePath,
   hallPath,
+  gymPath,
   kitchenPath,
   exitPath,
   conflicts,
@@ -30,7 +34,11 @@ const crew = seats.flatMap((s) => [miniHome(s, 0), miniHome(s, 1)]);
 test("all chair, meeting, kitchen and exit routes clear the walls, counters and cubicles", () => {
   // Use the rendered furniture footprints, independent of the path planner.
   const blocks = [
-    [-7.75, -5.85, -7.2, 45],
+    [-7.75, 3.45, -7.2, 45],
+    [-7.75, -5.85, -7.2, -0.19],
+    [-13.99, -5.85, -13.55, 3.55],
+    [-13.4, -5.75, -7.6, -3.5],
+    [-13.3, 2.38, -11.56, 3],
     [-7.65, -5.85, 12.45, -5.4],
     [8, 7.6, 12.18, 8.87],
     [9.1, 6.3, 11, 7.6],
@@ -85,6 +93,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
       hallPath(h, [0, 1], 0, 4),
       hallPath(h, [0, 1], 1, 4),
       roundupPath(h),
+      gymPath(h),
       kitchenPath(h, true),
       kitchenPath(h, false),
       meetingPath(h),
@@ -237,4 +246,33 @@ test("a hall meeting draws coworkers from distant rows into one circle", () => {
   run(45);
   for (const i of group)
     assert(people[i].position.equals(requests[i].path.at(-1)));
+});
+
+test("project bays stay together across interleaved rows, minis and duplicate names", () => {
+  const agents = ["a", "b", "c", "d", "e", "f"].map((id, i) => ({
+    id,
+    project: ["One", "Two", "One", "Three", "Two", "One"][i],
+  }));
+  for (let i = 0; i < 5; i++) agents.push({ id: "kid" + i, parentId: "b" });
+  const { bays, sections, slots } = layout(agents);
+  assert.deepEqual(bays, [0, 4, 1, 8, 5, 2]);
+  assert.deepEqual(
+    sections.map((g) => g.name),
+    ["One", "One", "Two", "Two", "Three"],
+  );
+  assert.equal(slots.get("kid4").bay, 7);
+  assert.equal(sections[2].people.length, 7);
+  const same = layout(
+    ["a", "b"].map((id) => ({ id, project: "app", projectId: id })),
+  );
+  assert.deepEqual(same.bays, [0, 2]);
+  assert.notEqual(same.sections[0].label, same.sections[1].label);
+  const start = new Vector3(2, 0, rowZ(0) + chairZ);
+  for (let row = 0; row < 40; row++) {
+    const room = rowVenue(row);
+    assert.equal(venueRow(room), row);
+    const path = conferencePath(start, room, 0, 4);
+    assert.equal(path.at(-1).z, tableCenter(room).z);
+    assert.ok(Math.abs(tableCenter(room).z - rowZ(row)) < 1);
+  }
 });

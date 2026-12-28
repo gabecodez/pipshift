@@ -24,7 +24,10 @@ test("the preview loops, with silent breaks and both chats and meetings", () => 
     if (t % 40 === 0) assert.equal(JSON.stringify(cast), initial);
   }
   assert.equal(trips.size, 4);
-  assert.deepEqual(events, new Set(["chat", "meeting", "water", "snack"]));
+  assert.deepEqual(
+    events,
+    new Set(["chat", "meeting", "water", "snack", "gym"]),
+  );
 });
 
 test("the four homepage outfits use wardrobe options and have preview sprites", () => {

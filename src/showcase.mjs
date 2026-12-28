@@ -42,7 +42,10 @@ export function showcase(agents, seconds) {
     if (t >= 30) claude.output = "Let's ship!";
   }
   if (t >= 24 && t < 35)
-    open.outing = { kind: "water", id: "water-" + Math.floor(seconds / 40) };
+    open.outing = {
+      kind: Math.floor(seconds / 40) % 2 ? "water" : "gym",
+      id: "visit-" + Math.floor(seconds / 40),
+    };
   if (t >= 37 && t < 40) orca.output = "It's live!";
 }
 

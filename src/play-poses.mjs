@@ -78,3 +78,20 @@ export function toddle(worker, actor, play, time) {
   }
   if (surprise) rays(worker, surprise, true);
 }
+
+// Hold each tilted pose for a moment, look up, then rock through center.
+// One hand taps the chin while the other rests across the torso.
+export function ponder({ body, head, hands, eyes }, time, reduce) {
+  const phase = time * 1.48;
+  const tilt = reduce ? -0.58 : Math.tanh(2.1 * Math.sin(phase));
+  const look = reduce ? 0 : Math.cos(2 * phase);
+  const tap = reduce ? 0 : Math.abs(tilt) * Math.sin(phase * 7);
+  body.rotation.z = 0.085 * tilt;
+  body.position.y += 0.06 * (1 + look);
+  head.rotation.z = 0.34 * tilt;
+  head.rotation.y = -0.18 * tilt;
+  head.rotation.x = -0.24 - 0.13 * look;
+  hands[0].position.set(-0.18, 1.22, 0.68);
+  hands[1].position.set(0.16 + 0.13 * tilt, 1.58 + 0.09 * tap, 0.77);
+  if (!reduce && look < -0.84) eyes[tilt > 0 ? 1 : 0].scale.y *= 0.42;
+}

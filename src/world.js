@@ -1,7 +1,8 @@
+import { buildGym, exercise, workoutSchedule } from "./gym.mjs";
 import { buildAnnex } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
 import { runRoundups } from "./roundup.mjs";
-import { beckon, toddle } from "./play-poses.mjs";
+import { beckon, toddle, ponder } from "./play-poses.mjs";
 import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
@@ -9,11 +10,13 @@ import {
   OfficeTraffic,
   layout,
   pitch,
+  venueRow,
   floorEnd,
   columns,
   rowZ,
   chairX,
   chairZ,
+  gymPath,
   kitchenPath,
   conferencePath,
   hallPath,
@@ -166,7 +169,7 @@ function wall(x, z, w, turn, owner = room) {
   return p;
 }
 const back = wall(0, -5.68, 15.3, 0),
-  left = wall(-7.49, centerZ, depth, Math.PI / 2);
+  left = wall(-7.49, (floorEnd + 3.45) / 2, floorEnd - 3.45, Math.PI / 2);
 function windowPane(p, x, w) {
   const a = group(p, x, 2.84, 0.18);
   box(a, finish.wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
@@ -191,7 +194,10 @@ function windowPane(p, x, w) {
   interior.windowTrim(a, w);
   if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
 }
-for (const x of [-5.45, 0, 5.45]) windowPane(left, x, 4.1);
+for (const x of [-2.07, 2.07]) windowPane(left, x, 3.38);
+// Short partition beside the gym leaves the west end of the first aisle open.
+box(room, finish.trim, -7.49, 0.39, -2.94, 0.18, 0.78, 5.5);
+box(room, finish.sill, -7.49, 0.8, -2.94, 0.22, 0.09, 5.5);
 windowPane(back, -4.35, 4.1);
 function books(p, x, y, z, n) {
   for (let i = 0; i < n; i++) {
@@ -417,13 +423,17 @@ for (const k of [-1, 1]) {
 // Pick against the fixture's local bounds. Static meshes are batched later,
 // so a hit on the counter must not activate every object with the same paint.
 const fixtures = [];
-function target(parent, name, x, y, z, w, h, d) {
+function target(parent, name, x, y, z, w, h, d, owner) {
   parent.updateWorldMatrix(true, false);
   const bounds = new T.Box3().setFromCenterAndSize(
     new T.Vector3(x, y, z),
     new T.Vector3(w, h, d),
   );
-  fixtures.push({ name, bounds: bounds.applyMatrix4(parent.matrixWorld) });
+  fixtures.push({
+    name,
+    owner,
+    bounds: bounds.applyMatrix4(parent.matrixWorld),
+  });
 }
 function movable(root) {
   root.traverse((part) => {
@@ -441,9 +451,13 @@ target(kitchen, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
+const gym = buildGym({ room, scene, finish, wall, windowPane, target });
+let workouts = workoutSchedule(),
+  gymRequest = false;
 const started = new Map();
 const animateAnnex = buildAnnex({ room, scene, finish, target, wall, started });
 export function playItem(name) {
+  if (name === "Gym") gymRequest = true;
   started.set(name, performance.now());
 }
 export const officeItems = [...new Set(fixtures.slice(1).map((o) => o.name))];
@@ -932,7 +946,6 @@ export function pat(a) {
 }
 function affection(worker, a, reduce) {
   const { head, eyes, p } = worker;
-  head.rotation.y = 0;
   if (worker.hearts) worker.hearts.visible = false;
   if (!pats.has(a.id)) return;
   const age = (performance.now() - pats.get(a.id)) / 1600;
@@ -1049,6 +1062,7 @@ function fitOffice(count) {
     const z = rowZ(annex.length + 2);
     const wallCenter = floorEnd + (annex.length + 0.5) * depth;
     const row = group(scene);
+    animateAnnex.expand(annex.length + 2, row);
     annex.push(row);
     const extension = wall(-7.49, wallCenter, depth, Math.PI / 2, row);
     windowPane(extension, 0, 3.8);
@@ -1079,6 +1093,16 @@ function fitOffice(count) {
   }
   annex.forEach((row, i) => (row.visible = i < required));
   extraRows = required;
+  officeItems.splice(
+    0,
+    officeItems.length,
+    ...new Set(
+      fixtures
+        .slice(1)
+        .filter((o) => !o.owner || o.owner.visible)
+        .map((o) => o.name),
+    ),
+  );
   gl.shadowMap.needsUpdate = true;
   resize();
 }
@@ -1094,7 +1118,7 @@ function place(worker, actor, dt, reduce) {
 }
 // The seat may belong to the previous roster slot during a move or exit.
 function seatWorker(worker, actor, index) {
-  sit(worker, actor);
+  sit(worker, actor, pets[index]?.home);
   if (actor.scale !== 1) return;
   const home = actor.from ?? actor.home;
   if (!actor.position.equals(home)) return;
@@ -1217,14 +1241,20 @@ function exits(t, dt, reduce) {
 }
 let outing = null;
 const seenBreaks = new Map();
-function breaks(agents, groups, t) {
+function breaks(agents, groups, t, bays, plans) {
   if (outing) {
     const { i, id, uid, arrival } = outing;
     const a = agents[i];
     if (
       !a ||
       a.id !== uid ||
-      a.outing?.id !== id ||
+      (outing.automatic
+        ? !!a.outing ||
+          agents.some(
+            (b) => b.outing?.id && seenBreaks.get(b.id) !== b.outing.id,
+          )
+        : a.outing?.id !== id) ||
+      !pets[bays[i]].home.equals(outing.path[0]) ||
       a.question ||
       a.meeting ||
       a.talkingTo != null ||
@@ -1236,7 +1266,7 @@ function breaks(agents, groups, t) {
       outing = null;
   }
   if (outing) return;
-  const i = agents.findIndex(
+  let i = agents.findIndex(
     (a, j) =>
       a.outing?.id &&
       seenBreaks.get(a.id) !== a.outing.id &&
@@ -1248,16 +1278,36 @@ function breaks(agents, groups, t) {
       !arrivals.has(a.id) &&
       inProgress(a),
   );
+  const automatic = i < 0;
+  if (automatic && !preview) {
+    i = workouts(
+      agents,
+      t,
+      (j) =>
+        groups[j].length === 1 &&
+        !visits.has(j) &&
+        !arrivals.has(agents[j].id) &&
+        !plans.has(agents[j].id) &&
+        !pats.has(agents[j].id),
+      gymRequest,
+    );
+    if (i >= 0) gymRequest = false;
+  }
   if (i >= 0) {
-    const { id, kind } = agents[i].outing;
-    seenBreaks.set(agents[i].id, id);
+    const { id, kind } = agents[i].outing ?? { kind: "gym" };
+    if (!automatic) seenBreaks.set(agents[i].id, id);
     const snack = kind === "snack";
-    const path = kitchenPath(pets[i].home, snack);
+    const path =
+      kind === "gym"
+        ? gymPath(pets[bays[i]].home)
+        : kitchenPath(pets[bays[i]].home, snack);
     outing = {
       i,
       id,
       uid: agents[i].id,
       path,
+      automatic,
+      gym: kind === "gym",
       snack,
     };
   }
@@ -1328,26 +1378,24 @@ function drawMinis(agents, { managers, slots, crews }, plans, t, dt, reduce) {
       if (m.rays) m.rays.visible = false;
       m.body.position.y =
         -0.58 + (sleeping ? 0.045 * Math.sin(s * 1.8) : 0.08 * Math.sin(s * 5));
-      m.head.rotation.z = (pose === "thinking" ? 0.21 : 0.04) * Math.sin(s * 2);
+      m.head.rotation.y = 0;
+      m.head.rotation.z = 0.04 * Math.sin(s * 2);
       m.feet.forEach((f, k) => {
         f.position.y = 0.2;
         f.position.z = actor.leg ? 0.26 * Math.sin(s * 14 + k * Math.PI) : 0.31;
       });
-      m.head.rotation.x = pose === "thinking" ? -0.14 : 0;
+      m.head.rotation.x = 0;
       m.mouth.scale.y = 1;
       m.hands.forEach((h, k) =>
         h.position.set(
           k ? 0.47 : -0.47,
-          1.3 +
-            (pose === "typing"
-              ? 0.21 * Math.sin(s * 10 + k * 3)
-              : pose === "thinking" && k
-                ? 0.36
-                : 0.04),
+          1.3 + (pose === "typing" ? 0.21 * Math.sin(s * 10 + k * 3) : 0.04),
           0.49,
         ),
       );
       m.eyes.forEach((e) => (e.scale.y = sleeping || s % 3.8 > 3.66 ? 0.1 : 1));
+      if (pose === "thinking" && !playing && wave == null && !applauseFor(a, t))
+        ponder(m, s, reduce);
       if (playing) toddle(m, actor, play, s);
       if (wave != null) m.p.rotation.y = 0.62;
       cheerPose(
@@ -1407,12 +1455,20 @@ batch(room);
 if (!preview) changeDesign(savedDesign());
 gl.shadowMap.autoUpdate = false;
 gl.shadowMap.needsUpdate = true;
+let focus;
+export function focusProject(group) {
+  resize(0);
+  focus = group;
+  if (group) resize(1);
+}
 let zoom = 1,
   dx = 0,
   dy = 0,
   w,
   h;
 export function resize(factor = 1, x = 0, y = 0) {
+  if (factor === 0) focus = null;
+  const shown = focus ? Math.max(0, focus.end - focus.start - 2) : extraRows;
   zoom =
     factor === 0 ? 1 : Math.min(2.7 + extraRows, Math.max(0.78, zoom * factor));
   w = innerWidth;
@@ -1421,15 +1477,17 @@ export function resize(factor = 1, x = 0, y = 0) {
   dx = factor === 0 ? 0 : clamp(dx + x, w * 0.42 * zoom);
   dy = factor === 0 ? 0 : clamp(dy + y, h * 0.42 * zoom);
   const scale = preview
-    ? Math.max(36.6 / w, 21.5 / h)
+    ? Math.max(41.4 / w, 24.6 / h)
     : Math.max(
-        (36.6 + extraRows * pitch * 0.6) / w,
-        (21.5 + extraRows * pitch * 0.42) / (h - (w < 650 ? 144 : 128)),
+        ((focus ? 21 : 41.4) + shown * pitch * 0.6) / w,
+        ((focus ? 14 : 24.6) + shown * pitch * 0.42) /
+          (h - (w < 650 ? 144 : 128)),
       ) / zoom;
-  const mid = centerZ + (extraRows * pitch) / 2,
+  const mid =
+      centerZ + ((focus ? focus.start + focus.end - 2 : extraRows) * pitch) / 2,
     dist = 1.45 + extraRows * 0.4;
   camera.far = 100 * dist;
-  const centerX = 7.1;
+  const centerX = focus ? 0 : 4.05;
   camera.position.set(centerX + 12 * dist, 12.3 * dist, mid + 16 * dist);
   camera.lookAt(centerX, 0, mid);
   const u = -dx * scale,
@@ -1463,7 +1521,8 @@ export function hit(x, y) {
   let closest = Infinity,
     item = -1;
   const point = new T.Vector3();
-  for (const { name, bounds } of fixtures) {
+  for (const { name, bounds, owner } of fixtures) {
+    if (owner && !owner.visible) continue;
     if (!ray.ray.intersectBox(bounds, point)) continue;
     const distance = point.distanceToSquared(ray.ray.origin);
     if (distance < closest) {
@@ -1488,6 +1547,8 @@ export function reset() {
   visits.clear();
   outing = null;
   seenBreaks.clear();
+  workouts = workoutSchedule();
+  gymRequest = false;
   movement = new OfficeTraffic();
   for (const d of departures) d.active = d.p.visible = false;
 }
@@ -1501,7 +1562,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   kettle(reduce ? 0 : t);
   animateItems(reduce);
   const seating = layout(all);
-  const { managers: agents, slots, desks } = seating;
+  const { managers: agents, slots, desks, bays, sections } = seating;
   // Keep the floor beneath the last traveler until their row is empty.
   let needed = desks;
   const ids = new Set(all.map((a) => a.id));
@@ -1521,12 +1582,17 @@ export function draw(all, t, dt, labels, reduce, demo) {
       needed = Math.max(needed, 4 + 2 * Math.ceil((z - floorEnd) / pitch));
   }
   fitOffice(needed);
+  if (focus) {
+    const current = seating.groups.get(focus.key);
+    if (!current || focus.start !== current.start || focus.end !== current.end)
+      focusProject(current);
+  }
   for (const swivel of swivels) swivel.rotation.y = 0;
   exits(t, dt, reduce);
   const arriving = new Set();
   visits.clear();
   for (const [i, a] of agents.entries()) {
-    const home = pets[i].home;
+    const home = pets[bays[i]].home;
     const actor =
       movement.actors.get(a.id) ??
       movement.add(a.id, home, 1, arrivals.has(a.id));
@@ -1549,24 +1615,29 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
   const talking = drawMinis(all, seating, plans, t, dt, reduce);
-  const screens = deskScreens(all, agents, slots, reduce ? 0 : t);
+  const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
+  const seated = new Map(bays.map((b, i) => [b, agents[i]]));
   terminals.forEach((fn, i) => {
-    if (!agents[i]) fn(false, 0, screens.get(i), demo);
+    if (!seated.has(i)) fn(false, 0, screens.get(i), demo);
   });
-  furnishings.forEach((apply, i) => apply(agents[i], t, reduce));
+  furnishings.forEach((apply, i) => apply(seated.get(i), t, reduce));
   const groups = meetingGroups(agents);
-  animateAnnex(all, t, reduce);
-  breaks(agents, groups, t);
+  animateAnnex(all, t, reduce, sections, preview);
+  breaks(agents, groups, t, bays, plans);
+  for (const weight of gym.weights) weight.visible = false;
   for (const [i, group] of groups.entries()) {
     const actor = movement.actors.get(agents[i].id);
     const other = group.find((j) => j !== i);
     const venue =
       group.length > 1 && group.map((j) => agents[j].venue).find(Boolean);
-    const conference = group.length <= 4 && (venue === "a" || venue === "b");
+    const conference =
+      group.length <= 4 &&
+      venueRow(venue) >= 0 &&
+      venueRow(venue) < 2 + extraRows;
     const gathering = group.length > 2 || !!venue;
     const visitor = gathering || walksToMeeting(agents, group, i);
     const resting = outing?.i === i;
-    const home = pets[i].home;
+    const home = pets[bays[i]].home;
     const roundup = plans.get(agents[i].id)?.request;
     const key = roundup
       ? roundup.key
@@ -1579,16 +1650,21 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (key && !arriving.has(i)) {
       request = roundup ?? {
         key,
-        speed: conference ? 6.5 : undefined,
+        speed: conference || (resting && outing.gym) ? 6.5 : undefined,
         path: resting
           ? outing.path
           : conference
             ? conferencePath(home, venue, group.indexOf(i), group.length)
             : venue
-              ? hallPath(home, group, i, 1 + extraRows)
+              ? hallPath(
+                  home,
+                  group.map((j) => bays[j]),
+                  bays[i],
+                  1 + extraRows,
+                )
               : gathering
                 ? meetingPath(home, 1 + extraRows)
-                : visitPath(home, pets[other].home),
+                : visitPath(home, pets[bays[other]].home),
       };
     }
     movement.update(actor, home, request, dt, reduce);
@@ -1627,14 +1703,15 @@ export function draw(all, t, dt, labels, reduce, demo) {
     labels[i].tag.hidden = !actor.visible;
     if (!actor.visible) {
       labels[i].bubble.hidden = true;
-      terminals[i](false, 0);
+      terminals[bays[i]](false, 0);
       return;
     }
     pets[i].dress(agent);
     const stop = outing?.i === i && actor.ready && actor.visit?.key === "break";
     if (stop) outing.arrival ??= t;
     const atStation = stop ? t - outing.arrival : 0;
-    const holding = stop && (reduce || atStation > 0.45);
+    const training = stop && outing.gym;
+    const holding = stop && !training && (reduce || atStation > 0.45);
     pets[i].cup.visible = holding && !outing.snack;
     pets[i].cookie.visible = holding && outing.snack;
     const away = visits.has(i) || arriving.has(i);
@@ -1664,7 +1741,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       work = pose === "typing";
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
-    terminals[i](work, reduce ? 3 : t, screens.get(i), demo);
+    terminals[bays[i]](work, reduce ? 3 : t, screens.get(bays[i]), demo);
     if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (clap)
       face(
@@ -1688,9 +1765,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
       face(p, Math.atan2(dir.x, dir.z), dt, reduce);
     } else if (stop) {
       const reach = Math.PI;
-      face(p, holding ? 0.52 : reach, dt, reduce);
+      face(p, holding || training ? 0.52 : reach, dt, reduce);
     } else if (!walk) {
-      const monitor = new T.Vector3(seats[i][0] - 1.18, 0, seats[i][1] - 0.16);
+      const monitor = new T.Vector3(
+        seats[bays[i]][0] - 1.18,
+        0,
+        seats[bays[i]][1] - 0.16,
+      );
       const angle = Math.atan2(
         monitor.x - p.position.x,
         monitor.z - p.position.z,
@@ -1704,15 +1785,10 @@ export function draw(all, t, dt, labels, reduce, demo) {
     }
     body.position.y =
       -0.57 + (walk ? Math.abs(beat) * 0.16 : 0.046 * Math.sin(s * 3));
-    head.rotation.z = think ? 0.17 * Math.sin(s * 2) : 0.043 * Math.sin(s * 3);
+    head.rotation.y = 0;
+    head.rotation.z = 0.043 * Math.sin(s * 3);
     head.rotation.x =
-      other !== undefined
-        ? 0.15 * Math.sin(s * 10)
-        : think
-          ? -0.14 + 0.055 * Math.sin(s * 2)
-          : work
-            ? 0.058 * beat
-            : 0;
+      other !== undefined ? 0.15 * Math.sin(s * 10) : work ? 0.058 * beat : 0;
     mouth.scale.y = other !== undefined ? 1.6 + beat : 1;
     for (let j = 0; j < 2; j++) {
       const k = 2 * j - 1;
@@ -1734,10 +1810,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
                 : 0),
         work ? 0.89 : 0.56,
       );
-      if (think && j)
-        hands[j].position.set(0.22, 1.61 + 0.04 * Math.sin(s * 3), 0.66);
     }
-    if (stop) {
+    if (stop && !training) {
       // Reach, turn back toward the room and lift the snack or cup to the mouth.
       const prop = outing.snack ? pets[i].cookie : pets[i].cup;
       const lift = reduce ? 0 : Math.max(0, Math.sin((atStation - 1) * 4));
@@ -1764,10 +1838,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
         (hand, j) => (hand.position.z = 0.32 + 0.37 * beat * (j ? 1 : -1)),
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
-    seatWorker(pets[i], actor, i);
+    if (think && !calling) ponder(pets[i], s, reduce);
+    seatWorker(pets[i], actor, bays[i]);
     if (calling) beckon(pets[i], play.sinceCall);
     cheerPose(pets[i], reduce && wave != null ? 1 : wave, clap, s);
     affection(pets[i], agent, reduce);
+    if (training) exercise(pets[i], gym.weights, atStation, reduce);
     snore(pets[i], sleeping, s, reduce);
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];

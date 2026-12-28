@@ -48,15 +48,23 @@ export function exitPath(home) {
 
 // Give each speaker a dedicated approach so a late arrival can always
 // reach the table, even with all the other speakers already in place.
+export const rowVenue = (index) =>
+  index < 26 ? String.fromCharCode(97 + index) : "r" + (index + 1);
+export const venueRow = (key) =>
+  /^[a-z]$/.test(key)
+    ? key.charCodeAt(0) - 97
+    : /^r[0-9]+$/.test(key)
+      ? Number(key.slice(1)) - 1
+      : -1;
 export function conferencePath(home, venue, index, size) {
-  const row = venue === "a" ? 0 : 1;
+  const row = venueRow(venue);
   const slot = [0, 3, 1, 2][index];
   const x = size === 3 && index === 2 ? 17.15 : 13.7 + slot * 2.3;
   const z = aisle(row) - (index < 2 ? 4.45 : 2.26);
   return [...cross(home, row, x), point(x, z)];
 }
 export function tableCenter(venue) {
-  return point(17.15, aisle(venue === "a" ? 0 : 1) - 4.45);
+  return point(17.15, aisle(venueRow(venue)) - 4.45);
 }
 function cross(home, row, x) {
   const from = rowOf(home);
@@ -91,6 +99,13 @@ export function hallPath(home, group, i, lastRow) {
     point(0, z),
     point(Math.sign(slot) * 2.23, z),
   ];
+}
+export const gymX = -10.7,
+  gymZ = -1.15;
+export function gymPath(home) {
+  // Stand toward the aisle edge of the mat, clear of the near window frame.
+  const x = gymX + 0.68;
+  return [...cross(home, 0, x), point(x, gymZ - 0.42)];
 }
 export function kitchenPath(home, snack) {
   const x = snack ? 10.07 : 8.57;
@@ -205,19 +220,45 @@ export function layout(agents) {
     crews.get(a.parentId).push(a);
     slots.set(a.id, { index });
   }
-  let desks = managers.length;
-  for (const [seat, manager] of managers.entries()) {
-    let bay = seat,
-      index = 0;
-    for (const a of crews.get(manager.id) ?? []) {
-      if (index === 2) {
-        bay = desks++;
-        index = 0;
-      }
-      Object.assign(slots.get(a.id), { bay, slot: index++ });
-    }
+  const groups = new Map(),
+    bays = [],
+    sections = [];
+  for (const [i, agent] of managers.entries()) {
+    const name = agent.project || "",
+      id = agent.projectId || "";
+    const key = JSON.stringify([id, name]);
+    if (!groups.has(key))
+      groups.set(key, { key, name, id, members: [], people: [] });
+    const team = groups.get(key);
+    team.members.push(i);
+    team.people.push(agent, ...(crews.get(agent.id) || []));
   }
-  return { managers, slots, desks, crews };
+  // Never reorder the roster. Labels, speech, arrivals and chats reference logical indices.
+  let desks = 0;
+  const counts = new Map();
+  for (const group of groups.values()) {
+    desks += desks % 2;
+    group.start = desks / 2;
+    const number = (counts.get(group.name || "General") || 0) + 1;
+    counts.set(group.name || "General", number);
+    group.label =
+      (group.name || "General") + (number > 1 ? " · " + number : "");
+    for (const i of group.members) bays[i] = desks++;
+    for (const seat of group.members) {
+      let bay = bays[seat],
+        index = 0;
+      for (const a of crews.get(managers[seat].id) ?? []) {
+        if (index === 2) {
+          bay = desks++;
+          index = 0;
+        }
+        Object.assign(slots.get(a.id), { bay, slot: index++ });
+      }
+    }
+    group.end = Math.ceil(desks / 2);
+    while (sections.length < group.end) sections.push(group);
+  }
+  return { managers, slots, desks, crews, bays, sections, groups };
 }
 
 export function relocate(home, dest) {

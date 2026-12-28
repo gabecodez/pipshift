@@ -1,6 +1,8 @@
+import { layout } from "./navigation.mjs";
+import { projectDirectory, projectPicker } from "./directory.mjs";
 import { version } from "../package.json";
 import { installUpdates } from "./updates.mjs";
-import { venues, reception, expireBookings } from "./reception.mjs";
+import { reception, expireBookings } from "./reception.mjs";
 import { harnessPicker, launchNote, displayName } from "./create.mjs";
 import { firstVisit, finishSetup, startGuide } from "./onboarding.mjs";
 import { agentConsole } from "./console.mjs";
@@ -23,6 +25,7 @@ import {
   hit,
   reset,
   resize,
+  focusProject,
   leave,
   enter,
   preview,
@@ -273,6 +276,7 @@ function demo() {
     progress,
     state,
     question,
+    project: id < 2 ? "Website" : "Release tools",
     summary: state === "thinking" ? demoLines[id][0] : undefined,
   }));
   logs = [];
@@ -512,7 +516,7 @@ let drag = null,
 function activate(name) {
   playItem(name);
   if (name === "Reception") frontDesk.lobby();
-  const key = Object.keys(venues).find((k) => venues[k] === name);
+  const key = /^Conference ([A-Z]|R[0-9]+)$/.exec(name)?.[1].toLowerCase();
   if (key) frontDesk.book(key);
   if (name === "Clock")
     notify(
@@ -1071,10 +1075,11 @@ function chat(id) {
 $("#talk").onclick = () => chat();
 
 let sampleId = 0;
-function demoTurn(id, harness, prompt, environment, pin, personalize) {
+function demoTurn(id, harness, prompt, environment, pin, personalize, project) {
   let a = agents.find((b) => b.id === id);
   if (!a) {
     a = {
+      project,
       id: "sample-" + ++sampleId,
       name: displayName(harness) + " " + sampleId,
       harness,
@@ -1099,11 +1104,24 @@ function studioForm(a) {
   const form = append("form", "");
   form.className = "composer";
   const link = live;
-  let select;
+  let select, project, rooms;
   if (!a) {
     const label = append("label", "Harness", form);
     select = append("select", "", label);
     select.name = "harness";
+    const room = append("label", "Project room (optional)", form);
+    room.className = "context-choice";
+    project = append("input", "", room);
+    project.placeholder = "General";
+    project.maxLength = 64;
+    project.name = "project";
+    project.title = "Groups desks without changing the working folder.";
+    const choices = append("datalist", "", room);
+    choices.id = "project-rooms";
+    project.setAttribute("list", choices.id);
+    rooms = Array.from(layout(agents).groups.values()).filter((g) => g.name);
+    for (const group of rooms)
+      choices.append(new Option(group.label, group.label));
     select.disabled = true;
   }
   const label = append("label", a ? "Follow-up prompt" : "First prompt", form);
@@ -1225,9 +1243,13 @@ function studioForm(a) {
         notify(result.notice);
         return;
       }
+      const group = rooms?.find((g) => g.label === project.value.trim());
+      const name = group?.name || project?.value.trim();
       if (link) {
         await api(link, a ? "prompt" : "create", {
           ...(a ? { id: a.id } : { harness: select.value }),
+          ...(name ? { project: name } : {}),
+          ...(group?.id ? { projectId: group.id } : {}),
           prompt,
           environment: context.checked,
           pin: pin.checked,
@@ -1242,6 +1264,7 @@ function studioForm(a) {
           context.checked,
           pin.checked,
           personalize.checked,
+          name,
         );
       if (form.isConnected) modal.close();
       notify(a ? "Prompt sent" : "Desk added · Select the agent to follow up");
@@ -1279,6 +1302,11 @@ function list(help) {
     "p",
     help ? "All caught up!" : "Waiting for an agent to check in.",
   );
+  const body = append("div", "");
+  const arrange = projectDirectory(body, (team) => {
+    focusProject(team);
+    modal.close();
+  });
   refresh = () => {
     const visible = agents.filter(
       (a) => !help || a.question || completions.pending(a),
@@ -1293,9 +1321,10 @@ function list(help) {
     for (const a of visible) {
       let row = rows.get(a.id);
       if (!row) {
-        row = append("button", "");
+        row = append("button", "", body);
         row.className = "row";
-        row.innerHTML = "<i></i><span></span><small></small>";
+        row.innerHTML =
+          "<i></i><span><b></b><small></small></span><small></small>";
         row.onclick = () =>
           (help ? detail : inspectAgent)(
             agents.findIndex((item) => item.id === a.id),
@@ -1303,7 +1332,7 @@ function list(help) {
         rows.set(a.id, row);
       }
       row.querySelector("i").dataset.state = a.state;
-      row.querySelector("span").textContent =
+      row.querySelector("b").textContent =
         (a.parentId != null
           ? "↳ " + agents.find((m) => m.id === a.parentId)?.name + " / "
           : "") +
@@ -1314,12 +1343,16 @@ function list(help) {
           : help
             ? a.question
             : a.state);
-      row.querySelector("small").textContent = completions.pending(a)
+      const task = row.querySelector("span small");
+      task.className = "agent-task";
+      task.textContent = help ? "" : a.task;
+      row.querySelector(":scope > small").textContent = completions.pending(a)
         ? "Review ›"
         : help
           ? "Reply ›"
           : percent(a);
     }
+    if (!help) arrange(agents, rows);
   };
   refresh();
 }
@@ -1433,6 +1466,8 @@ function detail(i) {
   inspector(a, "Details");
   const tools = append("div", "");
   tools.className = "agent-actions";
+  if (a.parentId == null && (!live || live.local))
+    action(tools, "Project", () => assignRoom(a));
   if (writable(a)) action(tools, "Message", () => chat(a.id), "message-agent");
   else if (a.detected && live?.local)
     action(tools, "New chat", () => $("#create").click());
@@ -1697,6 +1732,23 @@ const frontDesk = reception({
     fn();
   },
 });
+function assignRoom(agent) {
+  const link = live;
+  panel("Project · " + agent.name);
+  projectPicker({
+    agent,
+    agents,
+    link,
+    section,
+    append,
+    action,
+    done: async () => {
+      if (link) await poll(link);
+      else sync();
+      if (link === live) list(false);
+    },
+  });
+}
 $("#reception").onclick = () => activate("Reception");
 const updateSettings = preview
   ? null

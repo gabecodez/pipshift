@@ -61,6 +61,7 @@
 <a class="level-2" href="#implement-a-message-inbox">Implement a message inbox</a>
 <a class="level-3" href="#complete-a-round-trip">Complete a round trip</a>
 <a class="level-3" href="#design-for-duplicate-delivery">Design for duplicate delivery</a>
+<a class="level-2" href="#group-desks-by-project">Group desks by project</a>
 <a class="level-2" href="#share-an-office-action">Share an office action</a>
 <a class="level-3" href="#translate-to-http">Translate to HTTP</a>
 <a class="level-2" href="#publish-terminal-excerpts">Publish terminal excerpts</a>
@@ -280,6 +281,14 @@ python3 bridge.py messages lead
 <blockquote>
 <p>Prompts and answers each allow up to 4,000 characters. The inbox retains the latest eight exchanges. Leaving or disabling the inbox drops that conversation. A missing or disabled inbox returns 404.</p>
 </blockquote>
+<h2 id="group-desks-by-project">Group desks by project</h2>
+<p>Include the same <strong>project</strong> label on each manager snapshot for a project. Use a printable name up to 64 characters without path separators. Subagents follow their parent automatically.</p>
+<pre><code class="language-sh">python3 bridge.py update lead --name Codex --task &quot;Test layout&quot; --project Website
+python3 bridge.py update links --name Pi --task &quot;Check links&quot; --project Website
+python3 bridge.py update api --name OpenCode --task &quot;Test API&quot; --project Server
+</code></pre>
+<p>The two Website desks share the first row. Server begins on the next row. Each row has its own conference room. Use <code>GET /environment</code> to discover current room keys. Select <code>auto</code> for a timed meeting to prefer the host’s project section. One lobby, kitchen and gym serve the whole office.</p>
+<p>Local discovery groups by checkout where available. A visual project label grants no access to a folder. The bridge keeps derived local labels and project identifiers out of token-authenticated agent responses. Adapter-supplied labels can appear on connected clients.</p>
 <h2 id="share-an-office-action">Share an office action</h2>
 <p>Use <code>GET /environment?id=lead</code> for seat location, aggregate state counts, style options and availability in <code>conferenceRooms</code> and <code>meetingArea</code>. Use <code>GET /roster</code> when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.</p>
 <pre><code class="language-sh">python3 bridge.py environment lead
@@ -289,6 +298,7 @@ python3 bridge.py note links &quot;All references checked.&quot;
 python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
 python3 bridge.py water review
+python3 bridge.py gym lead
 </code></pre>
 <h3 id="translate-to-http">Translate to HTTP</h3>
 <p>Send <code>POST /actions</code> with <code>id</code>, <code>action</code> and the action’s fields. This example updates the shelf and keeps the current mug and partition.</p>
@@ -311,11 +321,11 @@ python3 bridge.py water review
 </tr>
 <tr>
 <td><code>meet</code></td>
-<td>Unique peers in <code>invite</code>. Choose <code>venue</code> a, b, hall or auto. Default 25 seconds, allowed 10–600.</td>
+<td>Unique peers in <code>invite</code>. Choose a room key from the environment, hall or auto. Default 25 seconds, allowed 10–600.</td>
 </tr>
 <tr>
-<td><code>water</code>, <code>snack</code> or <code>return</code></td>
-<td>One refreshment trip at a time. Recall early with <code>return</code>.</td>
+<td><code>gym</code>, <code>water</code>, <code>snack</code> or <code>return</code></td>
+<td>One requested break at a time. Recall early with <code>return</code>.</td>
 </tr>
 </tbody></table>
 <blockquote>

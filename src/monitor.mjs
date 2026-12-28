@@ -46,14 +46,14 @@ export function monitorRows(screen) {
 }
 
 // Minis use their manager's CRT or the overflow desk beside their bay.
-export function deskScreens(all, managers, slots, t) {
+export function deskScreens(all, managers, slots, t, bays = []) {
   const feeds = new Map();
   function add(desk, agent) {
     if (!agent.terminal) return;
     if (!feeds.has(desk)) feeds.set(desk, []);
     feeds.get(desk).push(agent.terminal);
   }
-  managers.forEach((agent, i) => add(i, agent));
+  managers.forEach((agent, i) => add(bays[i] ?? i, agent));
   for (const a of all) if (slots.has(a.id)) add(slots.get(a.id).bay, a);
   for (const [desk, choices] of feeds)
     feeds.set(desk, choices[Math.floor(t / 4) % choices.length]);

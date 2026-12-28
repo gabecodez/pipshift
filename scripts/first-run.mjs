@@ -204,10 +204,12 @@ try {
   await check();
   await picker.selectOption("Codex");
   await page.locator(".composer textarea").fill("hello");
+  await page.locator('input[name="project"]').fill("API");
   await click("Start harness");
   await page.waitForSelector("dialog", { state: "hidden" });
   assert.equal(calls.at(-1)[0], "/create");
   assert.equal(calls.at(-1)[1].harness, "Codex");
+  assert.equal(calls.at(-1)[1].project, "API");
   await page.evaluate(() => localStorage.clear());
   await page.goto(base + "#talk");
   await page.waitForSelector(".chat-log");

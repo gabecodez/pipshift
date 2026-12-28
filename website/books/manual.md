@@ -75,6 +75,20 @@ Stop your own foreground server with Ctrl+C. To restart, change into the same ch
 
 > A launch-enabled office can use signed-in provider accounts. Keep it on a trusted single-user machine and leave its loopback address private.
 
+## Find a project
+
+Open **Agents** to see each project’s tasks and status. Select the project heading to focus on its cubicles. Use **Reset view** to see everyone. Questions and finished tasks from every project still appear in **Inbox**.
+
+A project gets adjacent rows of two cubicles. Each row has a matching conference room across the aisle. The kitchen and front desk serve everyone. A manager’s miniatures stay in the same project.
+
+### Choose a room
+
+Pipshift groups local desks by reported working directory, Git checkout or workspace. Desks without this information share General. When creating a desk, enter a **Project room** or choose an existing one. To move a manager and its subagents, open **Details → Project**. **Automatic** restores the original grouping. Seating changes leave the harness and its working directory alone. Manual assignments last for the bridge session.
+
+### Read activity
+
+Thinking robots lean from side to side and tap their chins. Agents face the monitor and type when their harness reports work. Use **Settings → Reduce motion** for still poses.
+
 ## Read the room
 
 Drag empty floor to pan. Use the zoom controls or mouse wheel to inspect a row. **Reset view** fits the office again. Hover to see a name, or use **Agents** to find a person by harness on a crowded or touch-only screen.
@@ -175,7 +189,7 @@ The yellow note button beside the paint roller opens the bulletin board. You can
 
 Try the fridge, cookies, coffee machine, fruit bowl, sink and water cooler. Check the clock for your local time. For small screens or keyboard use, open **Settings → Explore office items**.
 
-A demo agent can decide when to leave its chair. In a live office the agent or an adapter requests a trip. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
+Agents take turns doing dumbbell presses in the gym on the left. Click the mat to invite an available agent. In a live office a harness or adapter can also request a workout, snack or drink. A snack run lasts about twelve seconds. A busy station can turn down a second request. The task continues independently.
 
 > Adapter notes can be seen by connected office clients and survive a desk departure. Post information suitable for everyone who can open the feed. Restarting the bridge clears its notes.
 

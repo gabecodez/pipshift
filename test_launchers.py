@@ -69,6 +69,7 @@ class LauncherTest(TestCase):
         self.assertEqual("app", profiles["Orca"].mode)
         self.assertEqual("cli", profiles["Codex"].mode)
         self.assertEqual("acp", profiles["GitHub Copilot"].mode)
+        self.assertEqual(profiles["Cortex Code"].argv, ("/opt/cortex", "acp", "serve"))
 
     def test_custom_acp_config_is_local_only(self):
         config = self.root / "pipshift/agents.json"

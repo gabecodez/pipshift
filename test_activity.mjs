@@ -45,3 +45,82 @@ test("a thinking bubble closes when the agent starts doing work", () => {
   );
   assert(!working.text);
 });
+
+import { ponder } from "./src/play-poses.mjs";
+import { Vector3 } from "three";
+
+test("thinking leans both ways and rests in a still chin pose with reduced motion", () => {
+  function sample(t, reduce = false) {
+    const part = () => ({
+      rotation: new Vector3(),
+      position: new Vector3(),
+      scale: new Vector3(1, 1, 1),
+    });
+    const robot = {
+      body: part(),
+      head: part(),
+      hands: [part(), part()],
+      eyes: [part(), part()],
+    };
+    ponder(robot, t, reduce);
+    return robot;
+  }
+  assert.ok(sample(1).head.rotation.z > 0.3);
+  assert.ok(sample(3).head.rotation.z < -0.3);
+  assert.ok(sample(1).hands[1].position.y > 1.4);
+  assert.deepEqual(sample(1, true), sample(3, true));
+});
+
+import { workoutSchedule, exercise } from "./src/gym.mjs";
+import { Group } from "three";
+
+test("workouts rotate eligible agents and never change their real task", () => {
+  const agents = ["working", "help", "idle", "done", "thinking"].map(
+    (state, id) => Object.freeze({ id, state }),
+  );
+  const schedule = workoutSchedule();
+  assert.equal(
+    schedule(agents, 10, () => true),
+    -1,
+  );
+  assert.equal(
+    schedule(agents, 60, () => false),
+    -1,
+  );
+  assert.equal(
+    schedule(agents, 61, () => true),
+    0,
+  );
+  assert.equal(
+    schedule(agents, 90, () => true),
+    -1,
+  );
+  assert.equal(
+    schedule(agents, 140, () => true),
+    4,
+  );
+  assert.equal(
+    schedule(agents, 141, () => true, true),
+    0,
+  );
+});
+test("both weights follow the hands and stay still in reduced motion", () => {
+  const pair = () => [new Group(), new Group()];
+  const robot = {
+    body: new Group(),
+    p: new Group(),
+    head: new Group(),
+    hands: pair(),
+    eyes: pair(),
+  };
+  const weights = pair();
+  robot.body.add(...robot.hands);
+  exercise(robot, weights, 0, false);
+  const low = weights[0].position.y;
+  exercise(robot, weights, 0.7, false);
+  assert.ok(weights.every((w) => w.position.y > low + 1));
+  exercise(robot, weights, 0, true);
+  const still = weights[0].position.y;
+  exercise(robot, weights, 0.7, true);
+  assert.equal(weights[0].position.y, still);
+});

@@ -15,6 +15,7 @@ import time
 
 import terminal_preview as terminal
 from continuity import boundary
+from projects import detected
 
 ACTIVE_MS = 300_000
 IDLE_MS = 90_000
@@ -137,10 +138,11 @@ def orca_screen(db, scope, child=None):
 
 def orca(path, now):
     with read_db(path) as db:
-        chats = db.execute("""SELECT session_id,epoch,last_activity_at FROM journal_chat_state
+        workspace = "workspace_id" if any(r[1] == "workspace_id" for r in db.execute("PRAGMA table_info(journal_chat_state)")) else "NULL"
+        chats = db.execute(f"""SELECT session_id,epoch,last_activity_at,{workspace} FROM journal_chat_state
                             WHERE last_activity_at>? ORDER BY last_activity_at DESC""",
                            (now - ACTIVE_MS,))
-        for sid, epoch, stamp in chats:
+        for sid, epoch, stamp, workspace_id in chats:
             turn = db.execute("""SELECT item_id,lifecycle_state FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_marker=1 AND hidden=0
                 ORDER BY ordinal DESC LIMIT 1""", (sid, epoch)).fetchone()
@@ -170,6 +172,11 @@ def orca(path, now):
             scope = (sid, epoch, turn[0])
             manager_phase = orca_state(db, scope, completed=state == "done")
             manager = snapshot("Orca", sid, stamp, manager_phase, text)
+            if workspace_id:
+                key = sha256(str(workspace_id).encode()).hexdigest()[:24]
+                # Orca identifies a checkout as <workspace uuid>::<absolute path>.
+                folder = str(workspace_id).split("::", 1)[-1]
+                manager[1].update(detected(folder) or {"project": "Workspace " + key[:5], "projectId": key})
             yield with_screen(manager, orca_screen(db, scope))
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
@@ -195,7 +202,10 @@ def orca(path, now):
 def linked(db, tables, table, sid, stamp, state, text):
     item = snapshot("OpenCode", sid, stamp, state, text)
     if table in tables:
-        row = db.execute(f"SELECT parent_id FROM {table} WHERE id=?", (sid,)).fetchone()
+        column = "directory" if any(r[1] == "directory" for r in db.execute(f"PRAGMA table_info({table})")) else "NULL"
+        row = db.execute(f"SELECT parent_id,{column} FROM {table} WHERE id=?", (sid,)).fetchone()
+        if row:
+            item[1].update(detected(row[1]))
         if row and row[0]:
             item[1].update(parentId=local_id("OpenCode", row[0]), task="OpenCode subagent")
     return item
@@ -416,6 +426,7 @@ def transcript(source, path, now):
     if state is None or not isinstance(text, str) or (state == "done" and stamp < now - FINISHED_MS):
         return
     result = snapshot(source, key, stamp, state, text)
+    result[1].update(detected(metadata.get("cwd")))
     if parent:
         result[1]["parentId"] = local_id(source, parent)
         if source == "Pi":
@@ -507,6 +518,10 @@ def processes(proc, now):
             reported.add(name)
             row = snapshot(name, "process-presence", now, "idle", "")
             row[1].update(task="CLI running · session activity unavailable", presenceOnly=True)
+            try:
+                row[1].update(detected(str((path / "cwd").readlink())))
+            except OSError:
+                pass
             yield row
         except OSError:
             continue
@@ -543,7 +558,8 @@ def discover():
         parent = item.get("parentId")
         if parent and parent not in results:
             results[parent] = stamp, dict(id=parent, name=item["harness"], harness=item["harness"],
-                task="Project manager", detected=True, progress=None, state="idle", output="", _placeholder=True)
+                task="Project manager", detected=True, progress=None, state="idle", output="", _placeholder=True,
+                **{k: item[k] for k in ("project", "projectId") if k in item})
     # Flatten deeper delegation onto the project manager's desk.
     for stamp, item in results.values():
         parent = item.get("parentId")

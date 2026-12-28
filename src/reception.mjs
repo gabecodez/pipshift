@@ -1,11 +1,24 @@
 import { completions } from "./lifecycle.mjs";
 import { api } from "./bridge.mjs";
+import { layout, rowVenue, venueRow } from "./navigation.mjs";
 export const venues = {
   hall: "Cubicle hall",
   a: "Conference A",
   b: "Conference B",
 };
 
+export function meetingSpaces(agents) {
+  const { sections } = layout(agents);
+  const spaces = { ...venues };
+  sections.forEach((group, row) => {
+    const key = rowVenue(row);
+    spaces[key] =
+      "Conference " +
+      key.toUpperCase() +
+      (group.name ? " · " + group.label : "");
+  });
+  return spaces;
+}
 export function freeAgents(agents) {
   const invited = new Set(agents.map((a) => a.talkingTo));
   return agents.filter(
@@ -75,11 +88,8 @@ export function reception({
     action(links, "Agents", () => list(false));
     action(links, "Bulletin board", bulletin);
     append("h3", "Meeting spaces");
-    const rooms = Object.entries(venues).map(([key, label]) => {
-      const button = action(section, label, () => book(key), "row");
-      const status = append("small", "", button);
-      return { key, status };
-    });
+    const directory = append("div", "");
+    let rooms, previous;
     watch(() => {
       const agents = roster(),
         link = connection();
@@ -90,6 +100,16 @@ export function reception({
             ? "Demo office\n"
             : "") + briefing(agents);
       if (info.textContent !== text) info.textContent = text;
+      const spaces = meetingSpaces(agents);
+      const signature = JSON.stringify(spaces);
+      if (signature !== previous) {
+        previous = signature;
+        directory.replaceChildren();
+        rooms = Object.entries(spaces).map(([key, label]) => {
+          const button = action(directory, label, () => book(key), "row");
+          return { key, status: append("small", "", button) };
+        });
+      }
       for (const { key, status } of rooms) {
         const people = occupants(agents, key);
         status.textContent = people.length
@@ -101,7 +121,7 @@ export function reception({
     });
   }
   function book(key) {
-    panel(venues[key]);
+    panel(meetingSpaces(roster())[key]);
     action(section, "‹ Secretary", lobby);
     const body = append("div", "");
     let previous,
@@ -109,10 +129,14 @@ export function reception({
     watch(() => {
       const team = roster(),
         present = occupants(team, key),
-        free = freeAgents(team);
+        section = layout(team).sections[venueRow(key)],
+        home = new Set(section?.people),
+        free = freeAgents(team).sort(
+          (a, b) => Number(home.has(b)) - Number(home.has(a)),
+        );
       const signature = JSON.stringify([
         present.map((a) => [a.id, a.meeting]),
-        free.map((a) => [a.id, a.name]),
+        free.map((a) => [a.id, a.name, a.project]),
       ]);
       if (previous === signature || submitting) return;
       previous = signature;
@@ -182,7 +206,7 @@ export function reception({
         input.type = "checkbox";
         input.value = String(a.id);
         input.checked = chosen.size ? chosen.has(input.value) : i < 2;
-        label.append(a.name);
+        label.append(a.name + (a.project ? " · " + a.project : ""));
         return input;
       });
       action(

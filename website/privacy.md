@@ -12,6 +12,8 @@ By default, the office requests the latest public release from GitHub at startup
 
 ## Connecting an office
 
+The local office groups agents using working directories, Git worktree roots and workspace identifiers when available. It uses folder names and opaque identifiers in the local roster. The grouping feature keeps full paths off the roster. Project labels supplied by an adapter can be visible to connected clients.
+
 The local bridge can read supported session records and, on Linux, check running processes for agents. An office can show names, status, tasks, visible assistant text and selected command previews. These can contain sensitive project details. Use a trusted computer. To turn off automatic discovery, start the bridge with `python3 bridge.py serve --manual`.
 
 Connecting a browser or mobile app to a bridge gives that client access to office data. A remote adapter receives your connection token and any messages and answers you send through it. Only connect to services you trust. Keep your token private. For sensitive work use the local office from a checkout you have reviewed.

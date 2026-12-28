@@ -16,6 +16,7 @@ from acp_client import AgentError, Client, stop_process
 from app_launch import handoff
 from launchers import configured, extra_bins, installed
 from discovery import local_id
+import projects
 from office import environment, pin_note, NOTE_LIMIT, STYLE, style_change
 
 
@@ -270,6 +271,11 @@ class Studio:
             uid = local_id(harness, sid)
             agent = dict(id=uid, name=("Grok Build" if harness == "Grok" else harness)+" "+uid[-3:].upper(), harness=harness,
                          managed=True, launchMode=profile.mode, progress=None, history=[])
+            if data.get("project"):
+                agent["project"] = projects.label(data["project"])
+                key = data.get("projectId")
+                if isinstance(key, str) and re.fullmatch("[0-9a-f]{24}", key):
+                    agent["projectId"] = key
             session = dict(sid=sid, agent=agent, profile=profile, folder=tempfile.TemporaryDirectory(prefix="pipshift-"))
             self.sessions[uid] = session
         agent = session["agent"]

@@ -2,6 +2,8 @@
 import secrets
 import time
 
+import projects
+
 COLORS = ("mint", "coral", "lilac", "sky", "lemon", "peach")
 ITEMS = ("plant", "lamp", "flowers", "rocket", "aquarium", "cat", "planet", "arcade", "none")
 DESK = {"color": COLORS, "mug": COLORS, "item": ITEMS}
@@ -29,7 +31,6 @@ def style_change(section, data):
     return change
 
 
-VENUES = ("hall", "a", "b")
 ROOM_CAPACITY = 4
 
 
@@ -54,11 +55,10 @@ def pin_note(notes, agent, text):
 
 def environment(rows, uid=None):
     """Only share geometry and counts. Agent-controlled text stays private."""
-    seats = {a["id"]: i for i, a in enumerate(
-        (a for a in rows if not a.get("parentId")), 1)}
+    seats, rooms = projects.seating(rows)
     occupant = next((a for a in rows if a["id"] == uid), {})
     desk = seats.get(occupant.get("parentId", uid))
-    total = max(4, (len(seats) + 1) // 2 * 2)
+    total = len(rooms) * 2
     states = {state: sum(a["state"] == state for a in rows)
               for state in ("active", "working", "thinking", "help", "idle", "done")}
     return {
@@ -71,10 +71,12 @@ def environment(rows, uid=None):
         "styleOptions": {"look": LOOK} if occupant.get("parentId") else STYLE,
         "bulletinBoard": {"location": "back wall", "maxCharacters": NOTE_LIMIT},
         "kitchen": {"location": "right", "stations": ["water", "snack"],
-                    "busy": any(a.get("outing") for a in rows)},
+                    "busy": any((a.get("outing") or {}).get("kind") in ("snack","water") for a in rows)},
+        "gym": {"location": "left", "stations": ["dumbbells"],
+                "busy": any((a.get("outing") or {}).get("kind") == "gym" for a in rows)},
         "lobby": {"location": "front entrance", "service": "office status"},
         "conferenceRooms": {key: {"capacity": ROOM_CAPACITY, "busy": key in occupied_venues(rows)}
-                            for key in ("a", "b")},
+                            for key in rooms},
         "meetingArea": {"location": "cubicle hall", "busy": "hall" in occupied_venues(rows)},
     }
 
@@ -83,11 +85,13 @@ class Office:
     def __init__(self):
         self.notes = []
         self.desks = {}
+        self.projects = {}
         self.looks = {}
         self.activities = {}
 
     def leave(self, uid):
         self.desks.pop(uid, None)
+        self.projects.pop(uid, None)
         self.looks.pop(uid, None)
         self.finish(uid)
 
@@ -113,6 +117,9 @@ class Office:
                     or a.get("question") or a.get("meeting") or a.get("talkingTo") or uid in busy):
                 self.finish(uid)
         for uid, a in roster.items():
+            if uid in self.projects:
+                a.pop("projectId", None)
+                a.update(self.projects[uid])
             if uid in self.looks:
                 a["look"] = self.looks[uid].copy()
             if uid in self.desks:
@@ -140,6 +147,18 @@ class Office:
             return 200, {"look": self.looks[uid].copy()}
         if roster[uid].get("parentId"):
             return 409, {"error": "Use the manager ID for a shared cubicle."}
+        if kind == "project":
+            if data.get("project"):
+                project = {"project": projects.label(data["project"])}
+                key = data.get("projectId")
+                if key:
+                    if not any(a.get("projectId") == key and a.get("project") == project["project"] for a in roster.values()):
+                        raise ValueError("projectId")
+                    project["projectId"] = key
+                self.projects[uid] = project
+            else:
+                self.projects.pop(uid, None)
+            return 200, {"ok": True}
         if kind == "desk":
             changes = style_change("desk", {k: data[k] for k in DESK if data.get(k) is not None})
             self.desks.setdefault(uid, {}).update(changes)
@@ -149,7 +168,7 @@ class Office:
                 return 409, {"error": "Meeting has changed."}
             self.finish(uid)
             return 200, {"ok": True}
-        if kind not in ("snack", "water", "meet"):
+        if kind not in ("snack", "water", "gym", "meet"):
             raise ValueError("action")
         peers = data.get("invite", [])
         if (not isinstance(peers, list) or not all(isinstance(p, str) for p in peers)
@@ -171,13 +190,15 @@ class Office:
         venue = None
         if kind == "meet":
             venue = data.get("venue", "auto")
-            if venue not in (*VENUES, "auto"):
+            seats, rooms = projects.seating(list(roster.values()))
+            if venue not in (*rooms, "hall", "auto"):
                 raise ValueError("venue")
             busy = occupied_venues(roster.values())
             busy.update(v.get('venue') for v in self.activities.values())
             large = len(peers) + 1 > ROOM_CAPACITY
             if venue == "auto":
-                order = ("hall",) if large else ("a", "b", "hall")
+                preferred = rooms[(seats[uid] - 1) // 2] if roster[uid].get("project") else "a"
+                order = ("hall",) if large else (preferred, *rooms, "hall")
                 venue = next((v for v in order if v not in busy), None)
             if not venue or venue in busy:
                 return 409, {"error": "Meeting space occupied. Try another venue."}

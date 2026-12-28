@@ -10,9 +10,17 @@ import {
   lit,
 } from "./geometry.mjs";
 import { createRobot } from "./robot.mjs";
-import { tableCenter, floorEnd } from "./navigation.mjs";
+import { tableCenter, floorEnd, rowVenue, pitch, rowZ } from "./navigation.mjs";
 import { completions } from "./lifecycle.mjs";
-import { MeshStandardMaterial } from "three";
+import {
+  CanvasTexture,
+  MeshBasicMaterial,
+  Mesh,
+  PlaneGeometry,
+  NearestFilter,
+  SRGBColorSpace,
+  MeshStandardMaterial,
+} from "three";
 
 // A cutaway front and two open doorways keep both cross aisles visible.
 export function buildAnnex({ room, scene, finish, target, wall, started }) {
@@ -22,19 +30,19 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
     opacity: 0.3,
     depthWrite: false,
   });
-  function floor(x, start, w) {
-    const d = floorEnd - start,
-      mid = (start + floorEnd) / 2;
+  function floor(x, start, w, owner = room, end = floorEnd) {
+    const d = end - start,
+      mid = (start + end) / 2;
     for (const [y, h, edge, c] of [
       [-0.56, 0.28, 0, finish.base],
       [-0.34, 0.38, 0.09, finish.edge],
       [-0.14, 0.19, 0.12, finish.lip],
     ])
-      box(room, c, x, y, mid, w + edge, h, d + edge * 2);
+      box(owner, c, x, y, mid, w + edge, h, d + edge * 2);
     const rows = Math.round(d / 0.72);
     for (let i = 0; i < rows; i++) {
       box(
-        room,
+        owner,
         i % 2 ? finish.tile : finish.frame,
         x,
         -0.05,
@@ -48,8 +56,8 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   floor(10.05, 5.845, 4.8);
   floor(17.15, -5.85, 9.4);
   wall(17.15, -5.68, 9.4, 0);
-  function partition(x, z, w, turn = 0, h = 1.85) {
-    const p = group(room, x, 0, z);
+  function partition(x, z, w, turn = 0, h = 1.85, owner = room) {
+    const p = group(owner, x, 0, z);
     p.rotation.y = turn;
     box(p, finish.trim, 0, 0.21, 0, w, 0.42, 0.18);
     box(p, glass, 0, h / 2, 0, w, h, 0.1);
@@ -60,15 +68,16 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   partition(17.15, 3.52, 9.4, 0, 2.36);
   partition(17.15, 12.17, 9.4, 0, 0.78);
   const rooms = [];
-  for (const venue of ["a", "b"]) {
+  function conference(row, owner = room) {
+    const venue = rowVenue(row);
     const { x, z } = tableCenter(venue);
     const first = venue === "a";
-    const accent = first ? 0x54c5b6 : 0xb495eb,
-      trim = first ? 0x2d8b94 : 0x75539e;
+    const accent = [0x54c5b6, 0xb495eb, 0xff9883, 0x88b9fc, 0xffc553][row % 5],
+      trim = [0x2d8b94, 0x75539e, 0xbc5569, 0x486bb1, 0xc58740][row % 5];
     const label = "Conference " + venue.toUpperCase();
-    partition(12.45, z - 0.03, 4.98, Math.PI / 2);
-    partition(21.76, z + 1.85, 8.46, Math.PI / 2, 0.76);
-    const p = group(room, x, 0, z);
+    partition(12.45, z - 0.03, 4.98, Math.PI / 2, 1.85, owner);
+    partition(21.76, z + 1.85, 8.46, Math.PI / 2, 0.76, owner);
+    const p = group(owner, x, 0, z);
     // Inlaid carpet, trestle legs, a stack of papers and a little microphone.
     box(p, trim, 0, 0.007, 0.8, 8.58, 0.014, 5.54);
     box(p, paper, 0, 0.018, 0.8, 8.4, 0.012, 5.36);
@@ -91,7 +100,7 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
     cyl(p, ink, 0, 1.56, 0, 0.32, 0.14);
     const lamp = lit(0x6fffa1);
     cyl(p, lamp, 0, 1.65, 0, 0.18, 0.06);
-    rooms.push({ venue, lamp });
+
     // Presentation board with a pixel letter and a chart.
     const screen = group(p, 0, first ? 2.72 : 1.87, -2.25);
     box(screen, finish.frame, 0, 0, 0, 5.16, 2.43, 0.18);
@@ -126,9 +135,69 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
         0.06,
       );
     });
-    target(p, label, 0, 1, 0, 4.6, 2, 2.2);
-    target(screen, label, 0, 0, 0, 5.16, 2.43, 0.4);
+    target(p, label, 0, 1, 0, 4.6, 2, 2.2, owner);
+    target(screen, label, 0, 0, 0, 5.16, 2.43, 0.4, owner);
+    // Keep a clear central doorway and a full-width aisle in front of each divider.
+    const divide = group(owner, 0, 0, rowZ(row) - 1.66);
+    for (const sign of [-1, 1]) {
+      box(divide, finish.panel, sign * 4.38, 1.15, 0, 5.9, 2.3, 0.15);
+      box(divide, accent, sign * 4.38, 2.32, 0, 5.93, 0.14, 0.22);
+      box(divide, trim, sign * 4.38, 0.18, 0, 5.93, 0.36, 0.2);
+    }
+    divide.traverse((o) => (o.userData.personal = true));
+    const canvas = document.createElement("canvas");
+    canvas.width = 288;
+    canvas.height = 60;
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.magFilter = NearestFilter;
+    const material = new MeshBasicMaterial({ map: texture });
+    const sign = new Mesh(new PlaneGeometry(4.9, 1.02), material);
+    sign.userData.personal = true;
+    sign.position.set(0, 0.03, 0.28);
+    screen.add(sign);
+    const badge = sign.clone();
+    sign.position.z = 0.32;
+    const backdrop = box(screen, ink, 0, 0, 0.255, 4.96, 2.23, 0.04);
+    backdrop.userData.personal = true;
+    badge.position.set(-4.12, 2.89, rowZ(row) - 1.5);
+    badge.rotation.y = 0.28;
+    owner.add(badge);
+    let previous;
+    function update(section, preview, count) {
+      divide.visible = !!(row && section?.start === row);
+      badge.visible =
+        !!section &&
+        (!!section.name ||
+          section.start > 0 ||
+          count > section.end) &&
+        !preview;
+      backdrop.visible = sign.visible = badge.visible || row >= 2;
+      if (!sign.visible || previous === (section?.label || "General")) return;
+      previous = section?.label || "General";
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#352d52";
+      ctx.fillRect(0, 0, 288, 60);
+      ctx.fillStyle = "#" + accent.toString(16).padStart(6, "0");
+      ctx.fillRect(4, 4, 52, 52);
+      ctx.fillStyle = "#352d52";
+      ctx.font = "bold 36px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(venue.toUpperCase(), 30, 43, 48);
+      ctx.fillStyle = "#fff8e9";
+      ctx.font = "bold 29px monospace";
+      ctx.fillText(
+        previous.length > 15 ? previous.slice(0, 14) + "…" : previous,
+        171,
+        40,
+        214,
+      );
+      texture.needsUpdate = true;
+    }
+    rooms.push({ venue, lamp, update });
   }
+  conference(0);
+  conference(1);
   // Reception sits between the tea nook and the entry mat, clear of the aisle.
   const desk = group(room, 10.05, 0, 8.24);
   soft(desk, finish.wood, 0, 0.72, 0, 4.04, 1.44, 1.03);
@@ -184,11 +253,13 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
   box(bot.head, ink, 0.81, -0.3, 0.73, 0.1, 0.11, 0.63);
   box(bot.head, ink, 0.59, -0.3, 1, 0.48, 0.11, 0.12);
   target(room, "Reception", 10.05, 1.65, 7.61, 4.23, 3.34, 2.55);
-  return (agents, t, reduce) => {
-    for (const { venue, lamp } of rooms)
+  function animate(agents, t, reduce, sections, preview) {
+    for (const [index, { venue, lamp, update }] of rooms.entries()) {
+      update(sections[index], preview, sections.length);
       lamp.color.set(
         agents.some((a) => a.meeting && a.venue === venue) ? rose : 0x6fffa1,
       );
+    }
     const time = reduce ? 0 : t;
     const wave =
       !reduce &&
@@ -205,5 +276,26 @@ export function buildAnnex({ room, scene, finish, target, wall, started }) {
       wave ? 2.12 : 1.53,
       0.66,
     );
+  }
+  animate.expand = (row, owner) => {
+    const start = floorEnd + (row - 2) * pitch;
+    floor(14.75, start, 14.2, owner, start + pitch);
+    partition(17.15, start + pitch - 0.12, 9.4, 0, 0.78, owner);
+    // A side lift at the end of the approach for overflow rows.
+    box(owner, finish.trim, 9.4, 0.015, start + pitch - 2.03, 3.32, 0.03, 2.55);
+    box(owner, finish.sill, 9.4, 0.04, start + pitch - 2.03, 3.1, 0.02, 2.35);
+    for (const side of [-1, 1])
+      box(
+        owner,
+        paper,
+        9.4 + side * 0.23,
+        0.065,
+        start + pitch - 2.03,
+        0.66,
+        0.02,
+        0.17,
+      ).rotation.y = -side * 0.6;
+    conference(row, owner);
   };
+  return animate;
 }

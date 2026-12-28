@@ -38,10 +38,15 @@ function validAgent(a) {
     (!Number.isFinite(a.progress) || a.progress < 0 || a.progress > 100)
   )
     return false;
-  if (![a.output, a.summary, a.question].every(optionalText)) return false;
+  if (
+    ![a.output, a.summary, a.question, a.project, a.projectId].every(
+      optionalText,
+    )
+  )
+    return false;
   if (
     a.outing != null &&
-    (!["water", "snack"].includes(a.outing.kind) || !hasText(a.outing.id))
+    (!["water", "snack", "gym"].includes(a.outing.kind) || !hasText(a.outing.id))
   )
     return false;
   if (
@@ -74,7 +79,7 @@ export function parseOffice(json) {
     if (a.parentId == null) managers.push(a);
     else minis.push(a);
   }
-  // Manager indices are seat indices. Parents can arrive after their children
+  // Manager indices stay stable across project moves. Parents can arrive after their children
   // on the wire, but every mini must point directly to a manager.
   const parents = new Set(managers.map((a) => a.id));
   if (minis.some((a) => !parents.has(a.parentId))) throw invalid();

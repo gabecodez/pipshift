@@ -118,6 +118,68 @@ try {
       .locator("dialog")
       .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   );
+  await page.click("#close");
+  await page.setViewportSize({ width: 1330, height: 840 });
+  team.push(
+    ...["Codex", "Goose"].map((name, i) => ({
+      ...team[0],
+      name,
+      id: "desk-" + (i + 4),
+    })),
+  );
+  const names = ["Website", "API", "Desktop"];
+  for (const [i, a] of team.entries()) {
+    delete a.venue;
+    delete a.meeting;
+    delete a.host;
+    a.project = names[i % 3];
+    a.task = [
+      "Build the header",
+      "Run route tests",
+      "Review packaging",
+      "Check mobile layout",
+      "Check error responses",
+      "Test startup",
+    ][i];
+  }
+  await page.waitForFunction(
+    () => document.querySelector("#agents strong").textContent === "6",
+  );
+  await page.waitForTimeout(800);
+  await shot("project-office");
+  team[0].outing = { kind: "gym", id: "set-1" };
+  team[1].state = "thinking";
+  await page.waitForFunction(() =>
+    document.querySelector(
+      '.tag[aria-label*="OpenCode, thinking"],.tag[aria-label*="OpenCode · thinking"]',
+    ),
+  );
+  await page.waitForTimeout(500);
+  await shot("gym-break");
+  delete team[0].outing;
+  team[1].state = "working";
+  await page.click("#agents");
+  assert.deepEqual(
+    await page.locator(".project-heading span").allTextContents(),
+    names,
+  );
+  assert.deepEqual(
+    await page.locator(".agent-task").allTextContents(),
+    [0, 3, 1, 4, 2, 5].map((i) => team[i].task),
+  );
+  await shot("agent-directory");
+  await page.locator(".project-heading").last().click();
+  await page.waitForTimeout(650);
+  await shot("project-focus");
+  await page.click("#fit");
+  await page.click("#reception");
+  await click(/Conference C/);
+  assert.deepEqual(
+    await page
+      .locator(".invite input:checked")
+      .evaluateAll((els) => els.map((e) => e.value)),
+    ["desk-2", "desk-5"],
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Office booking, secretary, release prompts, settings and mobile layout passed.",

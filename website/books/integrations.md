@@ -177,6 +177,20 @@ Reading a pending prompt does not consume it. Record the ID before calling a pro
 
 > Prompts and answers each allow up to 4,000 characters. The inbox retains the latest eight exchanges. Leaving or disabling the inbox drops that conversation. A missing or disabled inbox returns 404.
 
+## Group desks by project
+
+Include the same **project** label on each manager snapshot for a project. Use a printable name up to 64 characters without path separators. Subagents follow their parent automatically.
+
+```sh
+python3 bridge.py update lead --name Codex --task "Test layout" --project Website
+python3 bridge.py update links --name Pi --task "Check links" --project Website
+python3 bridge.py update api --name OpenCode --task "Test API" --project Server
+```
+
+The two Website desks share the first row. Server begins on the next row. Each row has its own conference room. Use `GET /environment` to discover current room keys. Select `auto` for a timed meeting to prefer the host’s project section. One lobby, kitchen and gym serve the whole office.
+
+Local discovery groups by checkout where available. A visual project label grants no access to a folder. The bridge keeps derived local labels and project identifiers out of token-authenticated agent responses. Adapter-supplied labels can appear on connected clients.
+
 ## Share an office action
 
 Use `GET /environment?id=lead` for seat location, aggregate state counts, style options and availability in `conferenceRooms` and `meetingArea`. Use `GET /roster` when you need peer IDs. Neither endpoint returns task text, chat prompts or terminal lines.
@@ -189,6 +203,7 @@ python3 bridge.py note links "All references checked."
 python3 bridge.py meet lead review --venue a --seconds 30
 python3 bridge.py return lead
 python3 bridge.py water review
+python3 bridge.py gym lead
 ```
 
 ### Translate to HTTP
@@ -203,8 +218,8 @@ Send `POST /actions` with `id`, `action` and the action’s fields. This example
 | --- | --- |
 | `outfit` or `desk` | Submit at least one valid option. Managers own desks. Minis can choose clothes. |
 | `note` | Plain text, 1–600 characters. The server records author and time. |
-| `meet` | Unique peers in `invite`. Choose `venue` a, b, hall or auto. Default 25 seconds, allowed 10–600. |
-| `water`, `snack` or `return` | One refreshment trip at a time. Recall early with `return`. |
+| `meet` | Unique peers in `invite`. Choose a room key from the environment, hall or auto. Default 25 seconds, allowed 10–600. |
+| `gym`, `water`, `snack` or `return` | One requested break at a time. Recall early with `return`. |
 
 > Actions can conflict even after a free-space check. Re-read availability on 409. A meeting only animates the participants. Deliver task messages through the harness itself.
 

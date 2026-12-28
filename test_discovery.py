@@ -123,6 +123,12 @@ class Readers(unittest.TestCase):
                            'message',1,'assistant',?,?)""",
                            (n,int(n==2),int(n!=1),n+1,payload,"a" if n==1 else None))
         leader,worker=[item for _,item in discovery.orca(self.file,1000)]
+        with sqlite3.connect(self.file) as db:
+            db.execute("ALTER TABLE journal_chat_state ADD COLUMN workspace_id")
+            db.execute("UPDATE journal_chat_state SET workspace_id=?",("uuid::"+str(self.root / "test-app"),))
+        detected=next(discovery.orca(self.file,1000))[1]
+        self.assertEqual("test-app", detected["project"])
+        self.assertNotIn(str(self.root), str(detected))
         self.assertEqual("manager",leader["output"])
         self.assertEqual("child",worker["output"])
         self.assertEqual(leader["id"],worker["parentId"])

@@ -32,3 +32,14 @@ dialog select {
     bottom: calc(70px + env(safe-area-inset-bottom));
   }
 }
+
+/* The guide fills the display, so its close button also needs the safe inset. */
+dialog.setup-tour[open] {
+  padding-top: calc(60px + env(safe-area-inset-top));
+  padding-left: calc(16px + env(safe-area-inset-left));
+  padding-right: calc(16px + env(safe-area-inset-right));
+}
+.setup-tour #close {
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(16px + env(safe-area-inset-right));
+}

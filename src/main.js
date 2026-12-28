@@ -635,7 +635,7 @@ let drag = null,
 const objectSounds = {
   "Mint couch": "pet", "Peach couch": "pet", Arcade: "arcade", Clock: "clock", Fridge: "fridge", Sink: "sink",
   "Water cooler": "cooler", Cookies: "bite", "Coffee machine": "espresso",
-  "Fruit bowl": "fruit", Gym: "weights", Reception: "bell",
+  "Fruit bowl": "fruit", Gym: "weights",
 };
 function activate(name) {
   playItem(name);

@@ -6,16 +6,29 @@ export const wrap = index => ((index % 8) + 8) % 8;
 
 // Camera position is a compass point around the office. Always take the
 // shorter arc, including between northwest and north.
+function shortestTurn(from, to) {
+  return Math.atan2(Math.sin(to - from), Math.cos(to - from));
+}
+
 export class Orbit {
   index = 3;
   yaw = bearing(3);
   advance(dt, reduce) {
     const target = bearing(this.index);
-    if (this.yaw === target) return false;
-    const gap = target - this.yaw;
-    const delta = Math.atan2(Math.sin(gap), Math.cos(gap));
-    this.yaw = reduce || Math.abs(delta) < 0.003
-      ? target : this.yaw + delta * (1 - Math.exp(-12 * dt));
+    if (this.yaw === target) {
+      this.turn = null;
+      return false;
+    }
+    if (this.turn?.target !== target) {
+      const arc = shortestTurn(this.yaw, target);
+      this.turn = { target, arc, from: this.yaw, time: 0,
+        duration: 0.45 + 0.45 * Math.abs(arc) / step };
+    }
+    const turn = this.turn;
+    turn.time += dt;
+    const phase = reduce ? 1 : MathUtils.smoothstep(turn.time, 0, turn.duration);
+    this.yaw = phase === 1 ? target : turn.from + turn.arc * phase;
+    if (phase === 1) this.turn = null;
     return true;
   }
 }
@@ -60,7 +73,7 @@ export function cameraControls({turn, pan, stop, blocked}) {
       if (!keys.has(e.key)) {
         keys.add(e.key);
         const [x, y] = panVector(keys);
-        pan(x * 24, y * 24);
+        pan(x * 14, y * 14);
       }
     } else if (!e.repeat) {
       turn(e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0,
@@ -76,7 +89,7 @@ export function cameraControls({turn, pan, stop, blocked}) {
     if (!keys.size) return;
     if (blocked()) return keys.clear();
     const [x, y] = panVector(keys);
-    pan(x * 400 * dt, y * 400 * dt);
+    pan(x * 250 * dt, y * 250 * dt);
   };
 }
 
@@ -84,15 +97,16 @@ export function cameraControls({turn, pan, stop, blocked}) {
 // moving subject until the next shot, even if the roster order changes.
 export class OfficeTour {
   elapsed = 0;
-  shot = 0;
   seen = new Set();
   constructor(initial) {
     this.current = initial;
+    // Enter the tour from the nearest bearing instead of spinning back to southeast.
+    this.nextIndex = wrap(4 - Math.round(initial.yaw / step));
   }
   advance(people, dt, reduce) {
     if (!people.length) return null;
     let subject = people.find(p => p.id === this.id);
-    if (!subject || this.elapsed >= 9) {
+    if (!subject || this.elapsed >= 14) {
       const active = people.filter(p => p.working);
       const cast = active.length ? active : people;
       if (cast.every(p => this.seen.has(p.id))) this.seen.clear();
@@ -102,14 +116,17 @@ export class OfficeTour {
       this.start = this.current;
       this.elapsed = 0;
       // Hold one compass bearing per shot. A full tour sees all eight.
-      this.angle = bearing(wrap(3 - this.shot++));
+      this.angle = bearing(this.nextIndex);
+      this.nextIndex = wrap(this.nextIndex - 1);
+      // Choose once per shot. A moving subject must not reset the easing.
+      const distance = this.start.center.distanceTo(subject.position);
+      this.travel = MathUtils.clamp(distance / 5, 3.6, 6);
     }
     this.elapsed += dt;
-    const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 1.45);
-    const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 0.48);
-    const delta = this.angle - this.start.yaw;
+    const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, this.travel);
+    const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 1.2);
     const yaw = turn === 1 ? this.angle
-      : this.start.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * turn;
+      : this.start.yaw + shortestTurn(this.start.yaw, this.angle) * turn;
     const span = MathUtils.lerp(this.start.span, subject.mini ? 7.1 : 10.6, blend);
     const position = subject.position.clone();
     position.y += subject.mini ? 0.79 : 1.39;

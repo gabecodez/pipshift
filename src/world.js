@@ -686,12 +686,13 @@ cyl(water, 0x5cbef5, -0.18, 0.57, 0, 0.04, 0.23);
 const bubbles = Array.from({ length: 5 }, () =>
   orb(water, 0xe1ffff, 0, 0, 0, 0.072, 0.072),
 );
-const spray = group(kitchen, 1.74, 1.51, -4.62);
-cyl(spray, 0x83e4ff, 0, 0.33, 0, 0.05, 0.65);
+// Use fixture-local coordinates so the liquids travel with their furniture.
+const spray = group(counter, 1.74, 1.475, -4.64);
+cyl(spray, 0x83e4ff, 0, 0.34, 0, 0.05, 0.68);
 const drops = Array.from({ length: 7 }, () =>
   orb(spray, 0x7bdfff, 0, 0, 0, 0.06, 0.075),
 );
-const brew = group(kitchen, 3.8, 1.86, -1.03);
+const brew = group(island, 3.8, 1.86, -1.04);
 cyl(brew, 0x923f25, 0, 0, 0, 0.04, 0.24);
 const heart = group(brew);
 for (const [i, w] of [0.58, 0.58, 0.39, 0.19].entries())
@@ -771,7 +772,7 @@ function animateItems(reduce) {
     drop.position.set(
       0.45 * f * Math.cos(i * 3),
       1.28 * f * (1 - f),
-      0.34 * f * Math.sin(i * 3),
+      0.16 * f * Math.sin(i * 3),
     );
   });
   const coffee = phase("Coffee machine");
@@ -1952,6 +1953,7 @@ let tour;
 export function cinematic(on) {
   if (on) {
     following = focus = null;
+    orbit.turn = null;
     tour = new OfficeTour({
       center: viewCenter(), yaw: orbit.yaw,
       span: (camera.right - camera.left) * Math.min(1, h / w),

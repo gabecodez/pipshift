@@ -75,7 +75,7 @@ test("cinematic shots follow live workers by session, tolerate removal and avoid
   const shot = tour.advance([b, idle, a], 4, false);
   assert.equal(shot.center.z, 8);
   assert(shot.span < 12);
-  tour.advance([b, a], 5, false);
+  tour.advance([b, a], 10, false);
   tour.advance([a, b], 0.1, false);
   assert.equal(tour.id, "helper");
   const still = tour.advance([a], 1, true);
@@ -95,11 +95,40 @@ test("tour holds the eight compass bearings between short turns", () => {
   const people = [{ id: "reader", position: new Vector3() }];
   const angles = new Set();
   for (let i = 0; i < 8; ++i) {
-    const shot = tour.advance(people, 0.5, false);
+    const shot = tour.advance(people, 1.5, false);
     angles.add(shot.yaw);
-    assert.equal(shot.yaw, bearing(wrap(3 - i)));
+    assert.equal(shot.yaw, bearing(wrap(4 - i)));
     assert.equal(tour.advance(people, 3, false).yaw, shot.yaw);
-    assert.equal(tour.advance(people, 5.5, false).yaw, shot.yaw);
+    assert.equal(tour.advance(people, 9.5, false).yaw, shot.yaw);
   }
   assert.equal(angles.size, 8);
+});
+
+test("manual turns ease in, can reverse mid-turn and respect reduced motion", () => {
+  const orbit = new Orbit();
+  orbit.index = 4;
+  orbit.advance(0.1, false);
+  assert(orbit.yaw > 0.95 * bearing(3));
+  orbit.advance(0.35, false);
+  assert(Math.abs(orbit.yaw - bearing(3) / 2) < 1e-8);
+  orbit.index = 3;
+  orbit.advance(0.01, false);
+  assert(Math.abs(orbit.yaw - bearing(3) / 2) < 0.01);
+  orbit.advance(0, true);
+  assert.equal(orbit.yaw, bearing(3));
+});
+
+test("tour starts from the current view, eases into a close-up and slows for long trips", () => {
+  const tour = new OfficeTour({center: new Vector3(), yaw: bearing(7), span: 35});
+  const cast = [{id: 1, position: new Vector3()}, {id: 2, position: new Vector3(35, 0, 0)}];
+  const early = tour.advance(cast, 1.45, false);
+  assert.equal(early.yaw, bearing(7));
+  assert(early.span > 22);
+  tour.advance(cast, 12.55, false);
+  const turning = tour.advance(cast, 0.6, false);
+  assert(Math.abs(turning.yaw - (bearing(7) + bearing(6)) / 2) < 1e-8);
+  const halfway = tour.advance(cast, 2.4, false);
+  assert.equal(halfway.yaw, bearing(6));
+  assert(Math.abs(halfway.center.x - 17.14) < 0.01);
+  assert.equal(tour.advance(cast, 3, false).center.x, 34.64);
 });

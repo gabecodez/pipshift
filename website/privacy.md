@@ -8,7 +8,7 @@ The homepage checks platform and processor information in your browser to sugges
 
 ## Release checks
 
-By default, the office requests the latest public release from GitHub at startup and daily. GitHub receives the usual network information, including your IP address. The check sends no bridge credentials, cookies, prompts or agent data. Embedded previews skip checks. Turn automatic checks off in **Settings**. You can still check manually. Following a download link opens GitHub.
+By default, the office requests the latest public release from GitHub at startup and daily. GitHub receives the usual network information, including your IP address. The check sends no bridge credentials, cookies, prompts or agent data. Embedded previews skip checks. Turn automatic checks off in **Settings**. You can still check manually. On desktop, choosing **Update now** requests release metadata, a signed manifest and the archive for your OS and processor from GitHub and its download servers. The download identifies the selected platform. Pipshift verifies the archive locally and keeps a backup of the old app beside the installation. Closing an office for an update clears its in-memory state.
 
 ## Connecting an office
 

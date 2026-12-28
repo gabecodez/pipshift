@@ -113,6 +113,11 @@ export function updateChecks(
 }
 
 export function installUpdates({ version, mobile, append, action }) {
+  const desktop =
+    !mobile &&
+    location.origin === "http://127.0.0.1:8765" &&
+    navigator.userAgent.includes(" PipshiftDesktop/1");
+  const pages = !mobile && location.origin === "https://gabecodez.github.io";
   const banner = append("div", "", document.body);
   banner.id = "releaseNotice";
   banner.hidden = true;
@@ -131,17 +136,29 @@ export function installUpdates({ version, mobile, append, action }) {
       "https://github.com/gabecodez/pipshift/actions/workflows/mobile.yml";
     append(
       "p",
-      mobile
-        ? "Open the mobile preview builds on GitHub."
-        : "Download the new release from GitHub. Finish active tasks before replacing your copy.",
+      desktop
+        ? "Pipshift will verify the download, install it and restart. Finish any active tasks first."
+        : pages
+          ? "Reload the web office to use the latest deployment. Reconnect any remote bridge afterward."
+          : mobile
+            ? "Open the mobile preview builds on GitHub."
+            : "Download the new release from GitHub. Finish active tasks before replacing your copy.",
       parent,
     );
     const actions = append("div", "", parent);
     actions.className = "item-actions";
-    const link = append("a", "Update now", actions);
-    link.href = mobile ? mobileURL : releases;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+    if (pages)
+      action(actions, "Update now", () => location.reload(), "primary");
+    else {
+      const link = append("a", "Update now", actions);
+      link.href = desktop
+        ? releases + "#install-" + updates.available
+        : mobile
+          ? mobileURL
+          : releases;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
     action(actions, "Remind me later", () => updates.dismiss(false));
     action(actions, "Skip this version", () => updates.dismiss(true));
   }

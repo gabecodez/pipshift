@@ -46,7 +46,7 @@ Select a robot or use **Agents**. **Chat** shows the available conversation and 
 2. Open **Office → Local office**. A quiet room can be normal. Open a supported harness and start a short task to confirm detection.
 3. Choose **View → Always on top** to keep the room above an editor. **Office → Open in browser** shares the running bridge with a tab.
 
-Open **Settings** for release checks. Pipshift asks GitHub on startup and daily unless disabled. Choose **Update now** to open the download page, **Remind me later** for tomorrow or **Skip this version**. Save work, close the old app and extract the new package.
+From desktop 0.8.0, **Update now** verifies the signed checksum, installs and restarts. Keep 2 GB free in a writable folder. Finish tasks and save notes first. Older copies require one manual upgrade. **Settings** controls daily checks. You can defer or skip a version.
 
 ## Run from a terminal
 

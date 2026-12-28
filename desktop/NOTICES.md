@@ -10,4 +10,6 @@ The desktop distribution uses dynamically loaded Qt, PySide6 and Shiboken librar
 - Python 3.12 at https://www.python.org/downloads/source/ under the Python Software Foundation license
 - PyInstaller bootloader at https://pyinstaller.org/en/stable/license.html under GPL with the bootloader exception
 
+Release verification uses cryptography, cffi, pycparser and certifi. See the bundled licenses directory for their notices.
+
 The Linux distribution includes the XCB cursor library. See xcb-cursor.txt.

@@ -36,7 +36,16 @@ On Linux, install the Qt runtime libraries listed in [the build workflow](.githu
 
 The packaging script checks the frozen executable and loopback assets using `--check-package` before archiving the app under `dist/`. Run the executable with `--smoke-test` in a graphical session to verify the WebGL window. A normal launch also needs a manual check of the demo and local menus and closing with an existing bridge.
 
-For a release, dispatch **Desktop packages** in GitHub Actions. Each OS builds its own archive. Select the draft option on main to collect all four packages and SHA-256 checksums for review. Review the draft, check the version and update the download links in `docs/index.html` when publishing a new version.
+For a release, dispatch **Desktop packages** in GitHub Actions. Each OS builds its own archive. Select the draft option on main to collect all four packages and SHA-256 checksums for review. Before publishing, confirm the target commit, version and all four asset digests against the draft’s `SHA256SUMS.txt`. On the maintainer machine, sign the reviewed file in a private working directory outside the checkout.
+
+```sh
+python scripts/sign_update.py --checksums /path/to/SHA256SUMS.txt
+gh release upload vX.Y.Z /path/to/update.json
+```
+
+Use the tag matching `package.json`. Confirm the manifest is attached before publishing the draft, then update the download links in `docs/index.html`. The installer requires a signature matching the public key embedded in the existing build. The signing tool uses `~/.config/pipshift-release/ed25519.key`. Back it up securely and keep it out of the checkout, workflow logs and build artifacts. For a new fork, run `python scripts/sign_update.py --generate` once and put the printed public key in `desktop/update.pub`. Change the pinned GitHub project in both release clients for your fork.
+
+The app accepts only a user-initiated, versioned link from its own local page. The native downloader rechecks the stable release and verifies the signature before extraction. `python scripts/check_installer.py` tests the packaged archive with a disposable key. A separate helper waits for shutdown, swaps the app directory and requires a successful window startup. The optional Linux service runs the same binary with `--serve-office` as `pipshift.service` and coordinates shutdown over a private user socket.
 
 ## Follow a live update
 

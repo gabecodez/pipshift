@@ -66,7 +66,7 @@ Press and hold a robot for half a second, or select **Details → Pet**, to see 
 
 ### Desktop app
 
-[Download Pipshift](https://github.com/gabecodez/pipshift/releases/latest) for your machine. The desktop packages include Python, Qt WebEngine, the office and the bridge. Agent CLIs and their sign-ins are separate. The releases are unsigned and macOS builds are not notarized. Your OS may block them. The browser setup below is also available.
+[Download Pipshift](https://github.com/gabecodez/pipshift/releases/latest) for your machine. The desktop packages include Python, Qt WebEngine, the office and the bridge. Agent CLIs and their sign-ins are separate. The desktop binaries lack OS code signatures and macOS builds are not notarized. Your OS may block them. The browser setup below is also available.
 
 | Platform | Start the app |
 | --- | --- |
@@ -84,7 +84,11 @@ Quitting the window that started the bridge ends its local server and clears in-
 
 From 0.7.0 onward, the office checks GitHub for a newer stable release on startup and daily while open. In **Settings**, turn off automatic checks or use **Check for updates** at any time. The desktop Help menu also offers a manual check. The embedded homepage previews skip these requests.
 
-**Remind me later** waits a day. **Skip this version** hides that release until a manual check or a newer version. **Update now** opens GitHub downloads, or the build workflow for mobile previews. Finish any active work and save notes before quitting. Check the archive checksum and extract the new package. If you run your own bridge, upgrade and restart it too. For GitHub Pages, reload the office after deployment. Pipshift never installs a package in the background.
+**Remind me later** waits a day. **Skip this version** hides that release until a manual check or a newer version. In desktop versions starting with 0.8.0, **Update now** downloads the matching package, verifies its signed checksum, tests it and restarts Pipshift in place. Keep the app in its own writable folder with at least 2 GB free. The installer waits for your click. If a local agent is busy, retry after it finishes. If quitting would clear in-memory chats, notes or registrations, Pipshift asks before restarting.
+
+A failed startup triggers rollback. A successful update keeps the old app in a hidden `.pipshift-update-*` folder beside the installation, under `previous`. Once you have checked the new app, you may remove that backup. If you run an independent CLI bridge, stop it before reopening the desktop app for an update, then upgrade the CLI separately. The matching packaged Linux user service can restart with the app.
+
+Users of 0.7.0 and earlier need one manual download to get the installer. On GitHub Pages, **Update now** reloads the deployed office and clears temporary connections. Browser sessions served from source and mobile previews link to their respective downloads.
 
 ### Mobile preview
 

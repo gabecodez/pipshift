@@ -52,6 +52,10 @@ def main():
     os.chdir(ROOT)
     Path("build").mkdir(exist_ok=True)
     icons()
+    subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile",
+                    "--console" if sys.platform != "win32" else "--windowed",
+                    "--specpath", "build", "--name", "PipshiftUpdater", "desktop/installer.py"],
+                   check=True)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "desktop/Pipshift.spec"],
                    check=True)
     os.chdir("dist")
@@ -61,7 +65,11 @@ def main():
         executable = "Pipshift.app/Contents/MacOS/Pipshift"
     else:
         executable = "Pipshift/Pipshift.exe" if sys.platform == "win32" else "Pipshift/Pipshift"
-    subprocess.run([str(Path(executable).resolve()), "--check-package"], check=True, timeout=60)
+    import json
+    version = json.loads((ROOT / "package.json").read_text())["version"]
+    subprocess.run([str(Path(executable).resolve()), "--check-package", version], check=True, timeout=90)
+    helper = Path("PipshiftUpdater.exe" if sys.platform == "win32" else "PipshiftUpdater")
+    subprocess.run([str(helper.resolve()), "--check-helper"], check=True, timeout=45)
     if sys.platform == "darwin":
         subprocess.run(["ditto", "-c", "-k", "--keepParent", "Pipshift.app",
                         f"Pipshift-macOS-{arch}.zip"], check=True)

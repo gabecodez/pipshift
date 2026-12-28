@@ -5,7 +5,11 @@ from PySide6.QtWebEngineCore import QWebEnginePage, QWebEnginePermission, QWebEn
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 
+import re
+import sys
 import bridge
+from desktop import update_ui
+from desktop.updates import CLICK
 from desktop.runtime import LocalOffice, local_page
 
 GUIDE = "https://github.com/gabecodez/pipshift"
@@ -31,6 +35,7 @@ class Window(QMainWindow):
         super().__init__()
         self.office = office
         self.smoke = smoke
+        self.download = self.installing = None
         self.setWindowTitle("Pipshift")
         self.resize(1180, 820)
         self.setMinimumSize(560, 420)
@@ -83,7 +88,10 @@ class Window(QMainWindow):
     def open_link(self, request):
         if request.isUserInitiated():
             url = request.requestedUrl()
-            if local_page(url.toString()):
+            if (getattr(sys, "frozen", False) and local_page(self.page.url().toString())
+                    and re.fullmatch(re.escape(CLICK) + r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", url.toString())):
+                update_ui.start(self, url.toString()[len(CLICK):])
+            elif local_page(url.toString()):
                 self.home()
             else:
                 external(url)
@@ -113,6 +121,8 @@ class Window(QMainWindow):
             self.failed()
         elif self.smoke:
             QApplication.exit(0)
+        else:
+            update_ui.mark_ready()
 
     def failed(self):
         if self.smoke:
@@ -123,6 +133,12 @@ class Window(QMainWindow):
             "You can also choose Office → Open in browser.")
 
     def closeEvent(self, event):
+        if self.download:
+            event.ignore()
+            return
+        if self.installing:
+            event.accept()
+            return
         running, unsaved = self.office.work()
         if running:
             QMessageBox.information(self, "Agent busy",
@@ -145,6 +161,8 @@ def run(smoke=False):
     icon = bridge.ASSETS / "icon.png"
     app.setWindowIcon(QIcon(str(icon if icon.is_file() else bridge.ASSETS / "logo.svg")))
     profile = QWebEngineProfile() if smoke else QWebEngineProfile("Pipshift")
+    if getattr(sys, "frozen", False):
+        profile.setHttpUserAgent(profile.httpUserAgent() + " PipshiftDesktop/1")
     profile.setPersistentPermissionsPolicy(QWebEngineProfile.PersistentPermissionsPolicy.AskEveryTime)
     profile.downloadRequested.connect(lambda download: download.cancel())
     try:
@@ -153,10 +171,16 @@ def run(smoke=False):
             if smoke:
                 QTimer.singleShot(30000, lambda: app.exit(2))
             window.show()
+            if "--update-failed" in sys.argv:
+                QMessageBox.warning(window, "Update rolled back",
+                    "The new version couldn’t start. Pipshift restored the previous copy.")
             code = app.exec()
+            stage = window.installing
             window.deleteLater()
             app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-            return code
+        if stage:
+            (stage / "commit").touch()
+        return code
     except RuntimeError as error:
         if not smoke:
             QMessageBox.critical(None, "Pipshift", str(error))

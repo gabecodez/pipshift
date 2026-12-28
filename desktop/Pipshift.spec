@@ -1,15 +1,22 @@
 # Run from the repository root via scripts/package_desktop.py.
 from pathlib import Path
 import json
+from importlib.metadata import distribution
 import sys
 
 root = Path(SPECPATH).parent
 version = json.loads((root / "package.json").read_text())["version"]
 assets = [
+    ("package.json", "."), ("desktop/update.pub", "desktop"),
+    ("dist/PipshiftUpdater.exe" if sys.platform == "win32" else "dist/PipshiftUpdater", "installer"),
     ("docs", "docs"), ("src/harnesses.json", "src"),
     ("LICENSE", "."), ("desktop/NOTICES.md", "."), ("desktop/licenses", "licenses"),
     ("build/icon.png", "docs"),
 ]
+for dep in ("cryptography", "certifi", "cffi", "pycparser"):
+    for file in distribution(dep).files or []:
+        if "licenses" in file.parts and file.name.startswith("LICENSE"):
+            assets.append((str(file.locate()), "licenses/" + dep))
 binaries = []
 if sys.platform == "linux":
     # The build machine may provide this outside the default library search path.

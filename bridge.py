@@ -282,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
             scan = self.server.scan and (share or parts.path in ("/agents", "/roster", "/actions", "/environment"))
             rows = discover() if scan else []
             with lock:
+                if getattr(self.server, "updating", False) and self.command == "POST":
+                    return self.reply(503, {"error": "Pipshift is restarting for an update."})
                 if scan:
                     if not hasattr(self.server, "continuity"):
                         self.server.continuity = Continuity()

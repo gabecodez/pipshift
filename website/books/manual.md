@@ -274,6 +274,7 @@ Start with a single test desk. Change one variable at a time. Keep the original 
 | No installed tools | Does the same account see the CLI? | Check PATH and sign-in. Restart the bridge from that shell. |
 | Sleeping worker | Is this a Linux process placeholder? | Check the original session for activity. A process name alone gives no progress. |
 | Blank room | Can the browser run WebGL 2? | Try a supported browser with graphics acceleration. Reset the view. |
+| Flicker on Windows | Compare **Office → Open in browser**. | Try **View → Graphics compatibility mode**. Save chats before restarting. |
 | Remote roster looks old | Was the last poll rejected? | Ask the operator to inspect feed validation, origin settings and credentials. |
 | No microphone | Is speech available in this browser? | Check permission. Try the local browser or use typing. |
 

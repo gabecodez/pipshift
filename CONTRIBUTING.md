@@ -20,6 +20,7 @@ Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:80
 | `python3 -m unittest test_discovery test_continuity` | Runs just the session reader and handoff tests. |
 | `node --test test_navigation.mjs test_meetings.mjs test_roundup.mjs` | Runs the route, meeting and mini roundup tests. |
 | `node scripts/crew-smoke.mjs` | Exercises the WebGL office with a synthetic 24-agent roster, direct visits, overflow desks, interrupted hatch crossings and reduced motion. Requires Playwright Chromium. |
+| `node scripts/resize-smoke.mjs` | Checks Chromium screenshots between WebGL frames during window resizing. On Windows also compare both View menu graphics modes during normal use, resizing and maximization. |
 
 To test the bridge with synthetic data, run `python3 bridge.py serve --manual` and open [the local office](http://127.0.0.1:8765/). This disables discovery and leaves launching off. Use the [adapter examples](README.md#explicit-integrations) in another terminal. Port 8765 must be free. If an installed service already owns that port, the static demo and automated tests can run alongside it.
 

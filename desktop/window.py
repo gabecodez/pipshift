@@ -9,6 +9,7 @@ import re
 import sys
 import bridge
 from desktop import update_ui
+from desktop.graphics import configure
 from desktop.updates import CLICK
 from desktop.runtime import LocalOffice, local_page
 
@@ -31,10 +32,11 @@ class Page(QWebEnginePage):
 
 
 class Window(QMainWindow):
-    def __init__(self, office, profile, smoke):
+    def __init__(self, office, profile, smoke, graphics):
         super().__init__()
         self.office = office
         self.smoke = smoke
+        self.graphics = graphics
         self.download = self.installing = None
         self.setWindowTitle("Pipshift")
         self.resize(1180, 820)
@@ -63,6 +65,11 @@ class Window(QMainWindow):
         pin = view.addAction("Always on top")
         pin.setCheckable(True)
         pin.toggled.connect(self.pin)
+        if self.graphics:
+            mode = view.addAction("Graphics compatibility mode (after restart)")
+            mode.setCheckable(True)
+            mode.setChecked(self.graphics.enabled)
+            mode.toggled.connect(self.graphics.save)
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction("Setup guide", lambda: external(QUrl(GUIDE + "#start-your-office")))
         help_menu.addAction("Check for updates", lambda: self.page.runJavaScript(
@@ -123,6 +130,8 @@ class Window(QMainWindow):
         elif self.smoke:
             QApplication.exit(0)
         else:
+            if self.graphics:
+                self.graphics.ready()
             update_ui.mark_ready()
 
     def failed(self):
@@ -156,6 +165,7 @@ class Window(QMainWindow):
 
 
 def run(smoke=False):
+    graphics = configure(smoke)
     app = QApplication(["Pipshift"])
     app.setApplicationName("Pipshift")
     app.setDesktopFileName("pipshift")
@@ -170,7 +180,7 @@ def run(smoke=False):
     profile.downloadRequested.connect(lambda download: download.cancel())
     try:
         with LocalOffice(manual=smoke) as office:
-            window = Window(office, profile, smoke)
+            window = Window(office, profile, smoke, graphics)
             if smoke:
                 QTimer.singleShot(30000, lambda: app.exit(2))
             window.show()

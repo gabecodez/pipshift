@@ -1323,6 +1323,7 @@ function portraitStudio(model) {
 // Keep the guide independent of the lobby upgrade and the live office clock.
 let guide;
 export function drawGuide(sample, dt, reduce) {
+  fitCanvas();
   if (!guide) {
     guide = portraitStudio(createPippy(new T.Group()));
     guide.gaze = new Gaze();
@@ -1355,6 +1356,7 @@ export function drawGuide(sample, dt, reduce) {
 
 // The homepage turntable and in-office wardrobe share a camera and rig.
 export function drawPortrait(agent, data, angle, face = false, limit = Infinity, card = false) {
+  fitCanvas();
   portrait ??= portraitStudio(robotAtSeat(0));
   const { studio, model, lens } = portrait;
   model.dress(agent, data);
@@ -2051,8 +2053,8 @@ export function turnCamera(dt, reduce, agents) {
 export function resize(factor = 1, x = 0, y = 0, anchor = null, shotScale = null) {
   if (factor === 0) focus = null;
   if (factor !== 1 || x || y) following = null;
-  w = innerWidth;
-  h = innerHeight;
+  w = Math.max(1, innerWidth);
+  h = Math.max(1, innerHeight);
   const limit = (w <= 740 ? 9 : 2.7) + extraRows;
   zoom = factor === 0 ? 1 : Math.min(Math.max(limit, zoom), Math.max(0.78, zoom * factor));
   const clamp = (a, n) => Math.min(n, Math.max(-n, a));
@@ -2118,9 +2120,16 @@ export function resize(factor = 1, x = 0, y = 0, anchor = null, shotScale = null
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   ear = viewCenter();
+}
+
+// setSize clears WebGL immediately. Keep the last frame on screen between
+// resize events and the next draw, including while dragging a window border.
+function fitCanvas() {
   const r = featuredDesk ? Math.min(0.82, 400 / w) : Math.min(0.93, 715 / w, 610 / h);
-  if (canvas.width !== Math.round(w * r) || canvas.height !== Math.round(h * r))
-    gl.setSize(Math.round(w * r), Math.round(h * r), false);
+  const width = Math.max(1, Math.round(w * r));
+  const height = Math.max(1, Math.round(h * r));
+  if (canvas.width !== width || canvas.height !== height)
+    gl.setSize(width, height, false);
 }
 resize();
 window.addEventListener("resize", () => resize());
@@ -2247,6 +2256,7 @@ function showDialogue(all, dt, reduce, audio) {
   modal.classList.add("placed");
 }
 export function draw(all, t, dt, labels, reduce, demo) {
+  fitCanvas();
   if (introTime > 0) {
     introTime = reduce ? 0 : Math.max(0, introTime - dt);
     camera.zoom = 1 - 0.66 * (introTime / 1.25) ** 3;

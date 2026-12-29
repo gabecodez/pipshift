@@ -152,7 +152,7 @@ try {
     await page.waitForTimeout(1800);
     await shot("starter-office");
     // The computer in the front right bay is occupied by Claude Code.
-    await page.mouse.click(494, 430);
+    await page.mouse.click(355, 417);
     await page.waitForSelector(".desk-files");
     assert.equal(await page.locator("dialog h2").textContent(), "Claude Code");
     assert(await page.isHidden(".bubble-tails"));

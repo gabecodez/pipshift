@@ -15,9 +15,11 @@ import sqlite3
 import sys
 import time
 
+import communication
 import terminal_preview as terminal
 import inspection
 from continuity import boundary
+from launchers import config_root
 from projects import detected
 
 ACTIVE_MS = 300_000
@@ -197,7 +199,8 @@ def orca_provider(db, sid):
     try:
         row = db.execute("SELECT record_json FROM agent_session_records WHERE session_id=?", (sid,)).fetchone()
         record = json.loads(row[0]) if row else {}
-        if record.get("provider") != "codex":
+        harness = {"codex": "Codex", "opencode2": "OpenCode", "opencode": "OpenCode"}.get(record.get("provider"))
+        if not harness:
             return {}
     except (sqlite3.Error, ValueError, AttributeError, TypeError):
         return {}  # Older Orca databases only have a journal.
@@ -205,28 +208,71 @@ def orca_provider(db, sid):
     chain = record.get("providerHandleChain")
     for entry in chain if isinstance(chain, list) else ():
         handle = entry.get("handle") if isinstance(entry, dict) else None
-        if isinstance(handle, dict) and handle.get("provider") == "codex":
+        if not isinstance(handle, dict):
+            continue
+        if harness == "Codex" and handle.get("provider") == "codex":
             thread = handle.get("threadId")
-            if isinstance(thread, str) and thread:
-                aliases.append(local_id("Codex", thread))
-    return dict(harness="Codex", hostHarness="Orca", name="Codex · Orca",
-                task="Codex in Orca", _providerAliases=aliases)
+        elif (harness == "OpenCode" and handle.get("transport") == "acp"
+              and handle.get("agent") in ("opencode2", "opencode")):
+            thread = handle.get("nativeId")
+        else:
+            continue
+        if isinstance(thread, str) and thread:
+            aliases.append(local_id(harness, thread))
+    return dict(harness=harness, hostHarness="Orca", name=f"{harness} · Orca",
+                task=f"{harness} in Orca", _providerAliases=aliases)
 
 
 def merge_hosted(results):
     """Collapse exact provider threads only. Independent CLI sessions keep their desks."""
     aliases = {alias: item["id"] for _, item in results.values()
                for alias in item.pop("_providerAliases", ())}
-    for alias in aliases:
-        results.pop(alias, None)
+    for alias, host in aliases.items():
+        native = results.pop(alias, None)
+        if native and native[1].get("talkingTo"):
+            results[host][1].setdefault("talkingTo", native[1]["talkingTo"])
     for _, item in results.values():
-        if item.get("parentId") in aliases:
-            item["parentId"] = aliases[item["parentId"]]
+        for field in ("parentId", "talkingTo"):
+            target = item.get(field)
+            if target in aliases:
+                item[field] = aliases[target]
+            if item.get(field) == item["id"]:
+                del item[field]
+
+
+def hosted_peers(base, crew, now):
+    """Use only known Orca thread IDs. Never display hosted transcript text."""
+    rows = {alias: item for item in crew for alias in item.get("_providerAliases", ())}
+    if not rows or not base.is_dir():
+        return
+    peers = communication.CodexPeers(now)
+    for path in base.glob("*/home/sessions/*/*/*/rollout-*.jsonl"):
+        # Codex puts the UUID at the end of the rollout filename. Filter
+        # before opening any files, and verify the ID again in the header.
+        thread = path.stem[-36:]
+        row = rows.get(local_id("Codex", thread))
+        if not row:
+            continue
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            with path.open("rb") as stream:
+                header = json.loads(stream.readline(1024 * 1024)).get("payload", {})
+                if header.get("originator") != "orca_desktop" or header.get("id") != thread:
+                    continue
+                lines = read_tail(stream) if communication.recent(path.stat().st_mtime_ns // 1_000_000, now) else []
+                peers.add(row, header, lines)
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    peers.resolve()
 
 
 def orca(path, now):
     with read_db(path) as db:
         workspace = "workspace_id" if any(r[1] == "workspace_id" for r in db.execute("PRAGMA table_info(journal_chat_state)")) else "NULL"
+        launch_fields = {r[1] for r in db.execute("PRAGMA table_info(journal_item_subagent_names)")}
+        launch_rows = ({"session_id", "epoch", "item_id", "subagent_id", "hidden"} <= launch_fields
+                       and any(r[1] == "subagent_row" for r in db.execute("PRAGMA table_info(journal_items)")))
         chats = db.execute(f"""SELECT session_id,epoch,last_activity_at,{workspace} FROM journal_chat_state
                             WHERE last_activity_at>? ORDER BY last_activity_at DESC""",
                            (now - ACTIVE_MS,))
@@ -273,7 +319,16 @@ def orca(path, now):
                 # Orca identifies a checkout as <workspace uuid>::<absolute path>.
                 folder = str(workspace_id).split("::", 1)[-1]
                 manager[1].update(detected(folder) or {"project": "Workspace " + key[:5], "projectId": key})
-            yield with_orca_activity(manager, db, scope)
+            family = [with_orca_activity(manager, db, scope)]
+            if launch_rows and not manager[1].get("_compacting") and state != "done":
+                launch = db.execute("""SELECT j.subagent_id,
+                    CASE WHEN json_valid(i.payload_json) THEN json_extract(i.payload_json,'$.observedAt') END
+                    FROM journal_items i JOIN journal_item_subagent_names j USING(session_id,epoch,item_id)
+                    WHERE i.session_id=? AND i.epoch=? AND i.turn_item_id=? AND i.hidden=0
+                    AND j.hidden=0 AND i.root=1 AND i.subagent_row=1
+                    ORDER BY i.ordinal DESC LIMIT 1""", scope).fetchone()
+                if launch and isinstance(launch[0], str) and communication.recent(launch[1], now):
+                    manager[1]["talkingTo"] = local_id("Orca", sid + launch[0])
             children = db.execute("""SELECT producer_agent_id FROM journal_items
                 WHERE session_id=? AND epoch=? AND turn_item_id=? AND hidden=0
                 AND producer_agent_id IS NOT NULL AND root=0
@@ -290,11 +345,23 @@ def orca(path, now):
                     phase = "compacting"
                 else:
                     phase = orca_state(db, scope, child, completed=manager_phase == "done")
-                mini = snapshot("Orca", sid+child, stamp, phase, output)
+                # Manager activity must not keep an inactive helper typing.
+                where, params = orca_scope(scope, child)
+                observed = db.execute(f"""SELECT CASE WHEN json_valid(payload_json)
+                    THEN json_extract(payload_json,'$.observedAt') END FROM journal_items
+                    WHERE {where} ORDER BY ordinal DESC LIMIT 1""", params).fetchone()
+                last = observed[0] if observed and type(observed[0]) is int else stamp
+                mini = snapshot("Orca", sid+child, last, phase, output)
                 mini[1].update(parentId=manager[1]["id"], name="Baby " + manager[1]["harness"], task="Orca subagent")
                 if manager[1].get("hostHarness"):
-                    mini[1].update(harness="Codex", hostHarness="Orca", task="Codex subagent in Orca")
-                yield with_orca_activity(mini, db, scope, child)
+                    harness = manager[1]["harness"]
+                    mini[1].update(harness=harness, hostHarness="Orca", task=f"{harness} subagent in Orca")
+                    if harness == "Codex":
+                        mini[1]["_providerAliases"] = [local_id(harness, child)]
+                family.append(with_orca_activity(mini, db, scope, child))
+            if len(family) > 1 and manager[1]["harness"] == "Codex" and state != "done":
+                hosted_peers(path.parent / "codex-accounts", [item for _, item in family], now)
+            yield from family
 
 
 def linked(db, tables, table, sid, stamp, state, text):
@@ -316,7 +383,9 @@ def opencode_parts(legacy):
     return "session_part", "type", "ordinal"
 
 
-def opencode_screen(db, mid, legacy=False):
+def opencode_screen(db, mid, legacy=False, *, agent=None, now=None):
+    """Match explicit delegation metadata and retain the latest shell preview."""
+    screen = {}
     table, kind, order = opencode_parts(legacy)
     for raw, in db.execute(f"""SELECT data FROM {table} WHERE message_id=? AND {kind}='tool'
                               ORDER BY {order} DESC LIMIT 16""", (mid,)):
@@ -325,26 +394,43 @@ def opencode_screen(db, mid, legacy=False):
         if not isinstance(state, dict):
             continue
         meta = state.get("metadata")
-        snippet = terminal.tool(part.get("name") or part.get("tool"), state.get("input"),
-                                state.get("output") or state.get("content"),
-                                meta.get("exit") if isinstance(meta, dict) else None)
-        if snippet:
-            return snippet
-    return {}
+        name = part.get("name") or part.get("tool")
+        if agent is not None and agent["state"] != "done":
+            key = part.get("callID") or part.get("id")
+            if isinstance(key, str):
+                agent.setdefault("toolEvent", local_id("tool", key))
+            timing = part.get("time") or state.get("time")
+            started = (timing.get("ran") or timing.get("start")) if isinstance(timing, dict) else None
+            if communication.recent(started, now) and state.get("status") not in ("error", "failed", "cancelled"):
+                target = communication.peer(name, state.get("input"))
+                if name in ("subagent", "task") and isinstance(meta, dict):
+                    target = meta.get("sessionID")
+                if isinstance(target, str) and target:
+                    agent.setdefault("talkingTo", local_id("OpenCode", target))
+        if not screen:
+            screen = terminal.tool(name, state.get("input"), state.get("output") or state.get("content"),
+                                   meta.get("exit") if isinstance(meta, dict) else None)
+    return screen
 
 
 def opencode_state(db, mid, legacy=False):
     table, kind, order = opencode_parts(legacy)
-    row = db.execute(f"""SELECT {kind}, json_extract(data,'$.state.status'),
-        json_extract(data,'$.time.end') FROM {table} WHERE message_id=?
-        ORDER BY {order} DESC LIMIT 1""", (mid,)).fetchone()
-    if row:
-        kind, status, ended = row
+    rows = db.execute(f"""SELECT {kind}, json_extract(data,'$.state.status'),
+        coalesce(json_extract(data,'$.callID'),json_extract(data,'$.id')),
+        coalesce(json_extract(data,'$.time.end'),json_extract(data,'$.time.completed'),
+                 json_extract(data,'$.state.time.end')) FROM {table} WHERE message_id=?
+        ORDER BY {order} DESC LIMIT 16""", (mid,))
+    phase = "active"
+    seen = set()
+    for index, (kind, status, key, ended) in enumerate(rows):
+        if index and (not key or key in seen):
+            continue
+        seen.add(key)
         if not ended and kind in ("tool", "skill") and status in RUNNING:
             return "working"
-        if not ended and kind in THINKING:
-            return "thinking"
-    return "active"
+        if not index and not ended and kind in THINKING:
+            phase = "thinking"
+    return phase
 
 
 def opencode(path, now):
@@ -377,7 +463,7 @@ def opencode(path, now):
                     ORDER BY ordinal DESC LIMIT 1""", (sid, mid)).fetchone() if kind != "user" else None
                 state = "done" if kind == "idle" else opencode_state(db, mid) if kind == "assistant" else "active"
                 item = linked(db, tables, "session_v2", sid, stamp, state, row[0] if row and row[0] else "")
-                yield with_screen(item, opencode_screen(db, mid) if kind != "user" else {})
+                yield with_screen(item, opencode_screen(db, mid, agent=item[1], now=now)) if kind != "user" else item
         if {"message", "part"} <= tables:
             for sid, mid, stamp, completed, role, summary, agent in db.execute("""
                 SELECT session_id,id,time_updated,json_extract(data,'$.time.completed'),json_extract(data,'$.role'),
@@ -403,7 +489,7 @@ def opencode(path, now):
                     ORDER BY time_updated DESC LIMIT 1""", (mid,)).fetchone()
                 state = "done" if completed else opencode_state(db, mid, legacy=True)
                 item = linked(db, tables, "session", sid, stamp, state, row[0] if row and row[0] else "")
-                yield with_screen(item, opencode_screen(db, mid, legacy=True))
+                yield with_screen(item, opencode_screen(db, mid, legacy=True, agent=item[1], now=now))
 
 
 def visible_text(blocks):
@@ -459,7 +545,11 @@ def transcript_activity(source, lines):
             msg = event["payload"]
             event_type = msg.get("type", "")
             if event_type == "agent_message":
-                return state or "active", msg.get("message", "")
+                if kind == "event_msg" and not msg.get("recipient") and isinstance(msg.get("message"), str):
+                    return state or "active", msg["message"]
+                # Private collaboration envelopes carry routing metadata,
+                # not assistant prose. Keep looking for the actual phase.
+                continue
             if event_type == "message" and msg.get("role") == "assistant":
                 public = " ".join(part["text"] for part in msg.get("content", [])
                                   if isinstance(part, dict) and part.get("type") == "output_text"
@@ -470,6 +560,12 @@ def transcript_activity(source, lines):
                 return state or "active", ""
             if event_type in ("task_started", "user_message"):
                 return state or "active", ""
+            # A completed response_item marks the model's emitted call.
+            # Only a subsequent result indicates that execution finished.
+            if (kind == "response_item" and event_type in ("function_call", "custom_tool_call")
+                    and msg.get("call_id") and msg.get("status") == "completed"):
+                state = state or "working"
+                continue
             if event_type in CALLS and msg.get("status") in ("completed", "failed", "cancelled"):
                 state = state or "active"
                 continue
@@ -499,7 +595,79 @@ def transcript_activity(source, lines):
     return state, ""
 
 
-def transcript(source, path, now):
+def transcript_tool(lines, source):
+    """A call and its result share one opaque marker, even between polls."""
+    for line in reversed(lines):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if boundary(event):
+            return
+        kind = event.get("type")
+        if source == "Codex":
+            msg = event.get("payload")
+            if not isinstance(msg, dict):
+                continue
+            tag = msg.get("type")
+            if not isinstance(tag, str):
+                continue
+            if tag in ("task_started", "user_message") or (tag == "message" and msg.get("role") == "user"):
+                return
+            if tag in CALLS or codex_phase(tag or "") == "working" or tag in (
+                    "function_call_output", "custom_tool_call_output", "exec_command_end"):
+                key = msg.get("call_id") or msg.get("id")
+                if key:
+                    return key
+        elif source == "GitHub Copilot":
+            if kind == "user.message":
+                return
+            if kind in ("tool.execution_start", "tool.execution_complete"):
+                return event.get("data", {}).get("toolCallId")
+        else:
+            msg = event.get("message") or event
+            if not isinstance(msg, dict):
+                continue
+            if msg.get("role") == "toolResult":
+                return msg.get("toolCallId")
+            blocks = msg.get("content")
+            if isinstance(blocks, list):
+                for block in reversed(blocks):
+                    if not isinstance(block, dict):
+                        continue
+                    if block.get("type") == "tool_result":
+                        return block.get("tool_use_id")
+                    if msg.get("role") == "assistant" and block.get("type") in CALLS:
+                        return block.get("id")
+            if msg.get("role") == "user":
+                return
+
+
+def transcript_stamp(lines, modified):
+    """Touching or restoring a transcript must not revive stale sessions."""
+    for line in reversed(lines):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue  # The writer can still be appending the last event.
+        stamp = communication.event_time(event.get("timestamp")) if isinstance(event, dict) else None
+        if stamp is not None and stamp >= 1_000_000_000_000:
+            return min(modified, stamp)  # Ignore counters and timestamps in seconds.
+        # Never apply a previous event's time to an unstamped new event.
+        break
+    return modified
+
+
+def read_tail(stream):
+    stream.seek(max(0, stream.seek(0, 2) - TRANSCRIPT_TAIL_BYTES))
+    if stream.tell():
+        stream.readline()  # Discard an incomplete record at the cut.
+    return stream.readlines()
+
+
+def transcript(source, path, now, peers=None):
     """Read the session header and a bounded tail shared by activity and terminal readers."""
     if path.is_symlink() or not path.is_file():
         return
@@ -508,11 +676,11 @@ def transcript(source, path, now):
         return
     with path.open("rb") as stream:
         first = json.loads(stream.readline(64 * 1024 if source == "Pi" else 1024 * 1024))
-        stream.seek(max(0, stream.seek(0, 2) - TRANSCRIPT_TAIL_BYTES))
-        if stream.tell():
-            stream.readline()  # Discard an incomplete record at the cut.
-        lines = stream.readlines()
+        lines = read_tail(stream)
 
+    stamp = transcript_stamp(lines, stamp)
+    if stamp < now - ACTIVE_MS:
+        return
     key, parent, metadata = str(path), None, first
     if source == "Codex":
         metadata = first.get("payload", {})
@@ -548,18 +716,32 @@ def transcript(source, path, now):
         result[1]["parentId"] = local_id(source, parent)
         if source == "Pi":
             result[1]["task"] = "Pi subagent"
+    if state not in ("done", "compacting"):
+        call = transcript_tool(lines, source)
+        if isinstance(call, str) and call:
+            result[1]["toolEvent"] = local_id("tool", call)
+    if peers is not None:
+        peers.add(result[1], metadata, lines)
     return with_screen(continuation(result, metadata), terminal.latest(lines, source))
 
 
 def transcripts(source, paths, now):
     """Isolate rotating or unsupported transcripts from other sessions of the same harness."""
+    peers = communication.CodexPeers(now) if source == "Codex" else None
+    rows = []
     for path in paths:
         try:
-            row = transcript(source, path, now)
+            row = transcript(source, path, now, peers)
             if row:
-                yield row
-        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+                if peers:
+                    rows.append(row)
+                else:
+                    yield row
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, RecursionError):
             continue
+    if peers:
+        peers.resolve()
+        yield from rows
 
 
 def pi(directory, now):
@@ -598,25 +780,37 @@ def files(home, now):
                     if snippet:
                         break
             yield with_screen(item, snippet)
-        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, IndexError, RecursionError):
             continue
 
 
-def orca_provider_child(path):
-    # Orca already supplies this worker's activity through the session journal.
-    # Check only the direct launcher so a CLI in an Orca terminal stays visible.
+def orca_provider_child(path, executable=None):
+    """Follow a short provider launcher chain, stopping at terminals and shells."""
     try:
-        for line in (path / "status").read_text().splitlines():
-            if line.startswith("PPid:"):
-                parent = line.split(":", 1)[1].strip()
-                return (path.parent / parent / "exe").readlink().name == "orca-provider-exec"
+        executable = executable or (path / "exe").readlink()
+        for _ in range(4):
+            status = (path / "status").read_text().splitlines()
+            parent = next((line[5:].strip() for line in status if line.startswith("PPid:")), "")
+            if not parent.isdecimal():
+                return False
+            if parent in ("0", "1"):
+                # Provider daemons may be reparented or live in a PID namespace
+                # whose launcher is invisible. Require Orca's exact install root.
+                root = config_root() / "orca/agent-runtimes"
+                return executable.is_relative_to(root)
+            path = path.parent / parent
+            launcher = (path / "exe").readlink().name
+            if launcher == "orca-provider-exec":
+                return True
+            if launcher not in ("node", "nodejs", "bun", executable.name):
+                return False
     except (OSError, UnicodeError):
         pass
     return False
 
 
 def processes(proc, now):
-    # Optional Linux fallback. Read executable names, never flags, environment or command text.
+    # Optional Linux fallback. Never read flags, environment or command text.
     registry = json.loads((Path(__file__).parent / "src/harnesses.json").read_text())
     aliases = {exe: name for name, entry in registry.items() for exe in entry[3]}
     reported = set()
@@ -624,8 +818,13 @@ def processes(proc, now):
         try:
             if path.stat().st_uid != os.getuid():
                 continue
-            exe = (path / "exe").readlink().name
-            if exe not in aliases or orca_provider_child(path):
+            executable = (path / "exe").readlink()
+            exe = executable.name.removesuffix(" (deleted)")
+            # Some script launchers preserve the CLI's short process name
+            # even though /proc/exe points to an interpreter. Match it exactly.
+            if exe in ("node", "nodejs", "bun") or re.fullmatch(r"python(?:3(?:\.\d+)?)?", exe):
+                exe = (path / "comm").read_bytes().decode("ascii", "replace").rstrip("\n")
+            if exe not in aliases or orca_provider_child(path, executable):
                 continue
             name = aliases[exe]
             # A CLI, its server and its helpers may share an executable.
@@ -647,10 +846,7 @@ def processes(proc, now):
 def discover():
     """Collect live sessions, using a process placeholder only for unrepresented harnesses."""
     home = Path.home()
-    config = home / ".config"
-    if sys.platform == "darwin":
-        config = home / "Library/Application Support"
-    config = Path(os.environ.get("APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME", config))
+    config = config_root()
     data = Path(os.environ.get("XDG_DATA_HOME", home / ".local/share"))
     pi_home = Path(os.environ.get("PI_CODING_AGENT_DIR", home / ".pi/agent"))
     sources = [(files, home), (orca, config / "orca/agent-session-domain.db"), (pi, pi_home / "sessions")]
@@ -661,8 +857,12 @@ def discover():
         try:
             if path.exists():
                 for stamp, item in reader(path, now):
-                    results[item["id"]] = (stamp, item)
-        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, AttributeError):
+                    # A rotated log or copied database may repeat a session.
+                    # Filesystem enumeration order must not resurrect older work.
+                    previous = results.get(item["id"])
+                    if not previous or stamp > previous[0]:
+                        results[item["id"]] = (stamp, item)
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
             # Unsupported schemas and locked stores must not interrupt other readers.
             continue
     merge_hosted(results)

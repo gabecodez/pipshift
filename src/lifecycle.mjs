@@ -94,7 +94,7 @@ export function rosterChanges(before, after) {
   }
   for (const agent of after) {
     const prev = previous.get(agent.id);
-    if (agent.parentId == null && !prev && !placeholders.has(agent.harness))
+    if (!prev && (agent.parentId != null || !placeholders.has(agent.harness)))
       arrivals.push(agent);
     // Shell output can change on every poll. It belongs on the monitor only.
     if (activity(prev) !== activity(agent)) {

@@ -4,8 +4,10 @@ import { Vector3 } from "three";
 // slightly narrower than its local coordinates, but actors are not scaled.
 const top = 1.235,
   deskWidth = 0.95;
-const shared = { x: -0.63, z: 1.03, angle: 0.82, stretch: 1.83 };
-const lane = (slot) => (slot ? -0.57 : -1.61);
+// Both landing spots are inside the fixed front lip (z = 1.10).
+const shared = { x: -0.57, z: 0.35, angle: 0.71, stretch: 1.12 };
+const lane = (slot) => (slot ? -0.46 : -1.40);
+const edge = 0.93;
 export function shareKeys(keys, amount) {
   const turn = Math.min(1, amount * 1.5);
   keys.rotation.y = 1.28 + (shared.angle - 1.28) * turn;
@@ -125,9 +127,9 @@ export function onDesk(worker, perch, seat, t, reduce) {
   const spring = Math.sin(Math.PI * amount);
   p.position.x += (seat[0] + lane(slot) * deskWidth - p.position.x) * slide;
   p.position.z +=
-    (seat[1] + (slot ? 1.73 : 1.91) - p.position.z) * slide + 0.26 * spring;
+    (seat[1] + edge - p.position.z) * slide + 0.26 * spring;
   p.position.y = top * amount + 1.03 * spring;
-  p.rotation.y = Math.PI + (slot ? 0.14 : -0.69) * slide;
+  p.rotation.y = Math.PI + (slot ? 0.29 : -0.86) * slide;
   const time = reduce ? 0 : t;
   const beat = reduce ? 0 : Math.sin(time * 17 + slot * 2.1);
   // Teeter on one toe with an occasional little kick for balance.
@@ -170,11 +172,11 @@ function tumble(worker, seat, slot, age) {
   const reach = 1 - fall;
   p.position.x += (seat[0] + lane(slot) * deskWidth - p.position.x) * reach;
   p.position.z +=
-    (seat[1] + (slot ? 1.73 : 1.91) - p.position.z) * reach +
+    (seat[1] + edge - p.position.z) * reach +
     0.23 * windup * reach +
     0.19 * Math.sin(Math.PI * fall);
   p.position.y = top * (1 - fall * fall) + 0.26 * fall * reach;
-  p.rotation.y = Math.PI + (slot ? 0.14 : -0.69) * reach + side * 0.92 * flail;
+  p.rotation.y = Math.PI + (slot ? 0.29 : -0.86) * reach + side * 0.92 * flail;
   body.rotation.z =
     side *
     (0.24 * Math.sin(age * 19) * flail + 0.55 * Math.sin(Math.PI * fall));

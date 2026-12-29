@@ -11,14 +11,17 @@ export function contextTrip(actor, agent, traffic) {
   return { path, lounge: true, handoff: true };
 }
 
-export function buildLounge(room, finish, wall, target, movable) {
+export function buildLounge(room, finish, wall, target, movable, windowPane) {
   const west = 9.58;
   const width = arcadeEast - west;
   const floor = group(room, west + width / 2, 0, -14.4);
   box(floor, finish.base, 0, -0.49, 0, width, 0.42, 9.6);
   box(floor, finish.edge, 0, -0.22, 0, width + 0.08, 0.21, 9.7);
   box(floor, finish.lip, 0, -0.06, 0, width + 0.08, 0.12, 9.7);
-  wall(floor.position.x, -19.03, width, 0, room);
+  const back = wall(floor.position.x, -19.03, width, 0, room);
+  // Leave the landscapes over the sofas and the arcade cabinet unobstructed.
+  for (const x of [14.72, arcadeX - 2.06, arcadeX + 2.06])
+    windowPane(back, x - floor.position.x, 1.02);
   // Leave an uninterrupted three-unit aisle along the front of both rooms.
   for (const x of [west, arcadeWest]) {
     const divider = group(room, x, 0, -15.925);
@@ -44,7 +47,7 @@ export function buildLounge(room, finish, wall, target, movable) {
       soft(sofa, index ? 0xe58980 : 0x58b4b1, sign*1.91, 0.99, 0, 0.5, 1.03, 1.85);
       soft(sofa, sign > 0 ? gold : rose, sign*1.21, 1.41, -0.07, 0.85, 0.85, 0.43).rotation.z=0.19*sign;
     }
-    const picture = group(room, index ? 16.98 : seat.x, 0, -17.44);
+    const picture = group(room, index ? 17.43 : 12.01, 0, -17.44);
     picture.userData.wallSide = "north";
     box(picture, finish.frame, 0, 3.13, -1.4, 3.5, 1.72, 0.18);
     box(picture, index ? 0x85cce7 : 0xffb18a, 0, 3.13, -1.28, 3.24, 1.48, 0.05);

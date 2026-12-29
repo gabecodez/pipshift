@@ -93,6 +93,11 @@ export function cameraControls({turn, pan, stop, blocked}) {
   };
 }
 
+// Seven front-facing shots per cutaway. Alternate the diagonals and
+// rotate through the less common side and rear views without random runs.
+const frontViews = [3, 4, 5, 4];
+const cutaways = [2, 6, 1, 7, 0];
+
 // A shot belongs to a session, never to a reusable seat. Keep tracking a
 // moving subject until the next shot, even if the roster order changes.
 export class OfficeTour {
@@ -102,7 +107,9 @@ export class OfficeTour {
   constructor(initial) {
     this.current = initial;
     // Enter the tour from the nearest bearing instead of spinning back to southeast.
-    this.nextIndex = wrap(4 - Math.round(initial.yaw / step));
+    this.index = wrap(4 - Math.round(initial.yaw / step));
+    this.front = this.index >= 5 ? 2 : this.index === 4 ? 1 : 0;
+    this.shot = 0;
   }
   advance(people, dt, reduce) {
     if (!people.length) return null;
@@ -116,17 +123,27 @@ export class OfficeTour {
       this.id = subject.id;
       this.start = this.current;
       this.elapsed = 0;
-      // Hold one compass bearing per shot. A full tour sees all eight.
       this.close = !this.close;
-      this.angle = bearing(this.nextIndex);
-      this.nextIndex = wrap(this.nextIndex - 1);
+      if (this.shot > 0) {
+        if (this.shot % 8 === 7)
+          this.index = cutaways[Math.floor(this.shot / 8) % cutaways.length];
+        else {
+          if (this.index === frontViews[this.front])
+            this.front = (this.front + 1) % frontViews.length;
+          this.index = frontViews[this.front];
+        }
+      }
+      this.shot++;
+      this.angle = bearing(this.index);
+      const arc = Math.abs(shortestTurn(this.start.yaw, this.angle));
+      this.turnDuration = 1.2 + Math.max(0, arc / step - 1) * 0.6;
       // Choose once per shot. A moving subject must not reset the easing.
       const distance = this.start.center.distanceTo(subject.position);
       this.travel = MathUtils.clamp(distance / 5, 3.6, 6);
     }
     this.elapsed += dt;
     const blend = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, this.travel);
-    const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, 1.2);
+    const turn = reduce ? 1 : MathUtils.smoothstep(this.elapsed, 0, this.turnDuration);
     const yaw = turn === 1 ? this.angle
       : this.start.yaw + shortestTurn(this.start.yaw, this.angle) * turn;
     // Orthographic span is the visible short edge in office units. A slow

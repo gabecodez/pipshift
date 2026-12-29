@@ -73,6 +73,12 @@ class Continuity:
             row.pop("_continues", None)
             placeholder = row.pop("_placeholder", False)
             key = row["id"] = aliases.get(uid, uid)
+            # A peer may still address the successor transcript by its new ID.
+            peer = row.get("talkingTo")
+            if peer:
+                row["talkingTo"] = aliases.get(peer, peer)
+                if row["talkingTo"] == key:
+                    del row["talkingTo"]
             parent = row.get("parentId")
             if parent:
                 row["parentId"] = aliases.get(parent, parent)

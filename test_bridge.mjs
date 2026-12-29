@@ -113,3 +113,13 @@ test("local and remote requests keep separate credentials and response shapes", 
     globalThis.fetch = original;
   }
 });
+
+test("stale, self and unavailable chat targets release the sender without mutating the wire snapshot", () => {
+  for (const peer of [null, lead, {...mini, state:"done"}, {...mini, compacting:true}]) {
+    const sender = Object.freeze({...lead, talkingTo: peer?.id ?? "gone"});
+    const {roster} = parseOffice({agents:peer && peer !== lead ? [sender, peer] : [sender]});
+    assert.equal(roster[0].talkingTo, undefined);
+    assert(sender.talkingTo);
+  }
+  assert.equal(parseOffice({agents:[{...lead,talkingTo:"mini"},mini]}).roster[0].talkingTo, "mini");
+});

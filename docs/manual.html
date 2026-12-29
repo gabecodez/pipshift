@@ -71,6 +71,7 @@
 <a class="level-3" href="#microphone-checklist">Microphone checklist</a>
 <a class="level-2" href="#manage-a-team">Manage a team</a>
 <a class="level-3" href="#follow-a-handoff">Follow a handoff</a>
+<a class="level-2" href="#watch-agents-exchange-messages">Watch agents exchange messages</a>
 <a class="level-3" href="#understand-a-meeting">Understand a meeting</a>
 <a class="level-2" href="#personalize-the-office">Personalize the office</a>
 <a class="level-3" href="#give-a-robot-its-own-look">Give a robot its own look</a>
@@ -214,11 +215,11 @@ python3 bridge.py serve --launch
 <h3 id="choose-a-room">Choose a room</h3>
 <p>Pipshift groups local desks by reported working directory, Git checkout or workspace. Desks without this information share General. When creating a desk, enter a <strong>Project room</strong> or choose an existing one. To move a manager and its subagents, open <strong>Details → Project</strong>. <strong>Automatic</strong> restores the original grouping. Seating changes leave the harness and its working directory alone. Manual assignments last for the bridge session.</p>
 <h3 id="read-activity">Read activity</h3>
-<p>When Orca identifies a Codex provider, one <strong>Codex · Orca</strong> desk follows the journal across thread changes. Independent Codex sessions keep their own desks.</p>
+<p>When Orca identifies a Codex or OpenCode provider, one desk follows the journal across known thread changes. Independent sessions keep their own desks. Linux can also detect presence by process name. Without session records, Pipshift cannot tell what that process is doing.</p>
 <p>A robot with a question raises one hand. Agents and reception blink and glance at passers-by. Readers scan the monitor. Thinking robots tap their chins when they have a public summary. Tool calls and thinking without a shared summary show typing at the monitor. Use <strong>Settings → Reduce motion</strong> for still poses.</p>
 <h2 id="read-the-room">Read the room</h2>
 <p>Use the left and right buttons or <strong>←</strong> and <strong>→</strong> to turn between eight views. Walls fade above desks. <strong>↑</strong> and <strong>↓</strong> jump to north and south. Drag or hold <strong>Shift</strong> with the arrows to pan. Zoom with <strong>+</strong>, <strong>−</strong> or the mouse wheel.</p>
-<p>The film button holds a compass angle at each desk. Nearby sounds stand out. Help calls and cheers carry farther. Drag or turn to take control. Press <strong>Esc</strong> or Stop for the overview. <strong>Reset view</strong> faces southeast.</p>
+<p>The film button holds a compass angle at each desk. The tour favors the front and the two front diagonals. Side and back views appear occasionally. Nearby sounds stand out. Help calls and cheers carry farther. Drag or turn to take control. Press <strong>Esc</strong> or Stop for the overview. <strong>Reset view</strong> faces southeast.</p>
 <div class="plate states"><div><strong>Active</strong><span>Awake at desk</span></div><div><strong>Thinking</strong><span>Hand at chin</span></div><div><strong>Working</strong><span>Facing screen</span></div><div><strong>Help</strong><span>Question</span></div><div><strong>Idle</strong><span>Blue Zs</span></div><div><strong>Done</strong><span>Waving</span></div></div>
 
 <h3 id="inspect-a-result">Inspect a result</h3>
@@ -293,16 +294,19 @@ python3 bridge.py serve --launch
 <p>Changing recipients, hiding the tab or closing the panel stops the voice loop. Each live voice turn may cost money. If you only want a transcript, choose <strong>Dictate</strong>.</p>
 </blockquote>
 <h2 id="manage-a-team">Manage a team</h2>
-<p>Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use <strong>Agents</strong> to find a specific baby. A paper report signals a review and sends no messages or approvals.</p>
-<p>After you review any pending results, babies whose sessions ended walk back and hop through a little door on their manager’s chest, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.</p>
+<p>When a new baby joins, its manager steps away from the chair. The baby pops out of a small door on the manager’s back. When it needs to type, it hops onto the fixed desk. Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use <strong>Agents</strong> to find a specific baby. A paper report signals a review and sends no messages or approvals.</p>
+<p>After you review any pending results, babies whose sessions ended walk back and hop through the same door, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.</p>
 <div class="plate hierarchy"><div class="tree"><span>Manager · Codex</span><div><span>Baby Pi</span><span>Baby Pi</span></div></div></div>
 
 <h3 id="follow-a-handoff">Follow a handoff</h3>
 <p>A manager may visit the arcade during context compaction and return when work resumes. Brief gaps in the transcript are normal. If the worker appears at another desk, check whether the integration preserved its ID or linked it to the previous session.</p>
+<h2 id="watch-agents-exchange-messages">Watch agents exchange messages</h2>
+<p>When a supported Codex or OpenCode record identifies both participants, Pipshift briefly shows them talking. This also works for supported Orca-hosted Codex sessions. Babies can visit a manager or another baby across the office. Pipshift uses the recipient ID for this animation and keeps the message body out of the cue. An adapter can supply <code>talkingTo</code> for a direct chat or a common <code>meeting</code> name for a group.</p>
+<p>If two agents stay at their keyboards, check that both sessions are visible and still active. A process-only desk, missing recipient ID or expired event cannot start an exchange.</p>
 <h3 id="understand-a-meeting">Understand a meeting</h3>
 <p>Open <strong>Agents → Meet in the hall</strong> in any layout. With reception enabled, click Pippy or the bell and choose <strong>Meetings</strong>. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.</p>
 <blockquote>
-<p>Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.</p>
+<p>Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Check the session record to confirm its workload.</p>
 </blockquote>
 <h2 id="personalize-the-office">Personalize the office</h2>
 <p>Open the paint roller or <strong>Settings → Office design</strong>. Switch among Studio, Tea room, Arcade and Seaside. Your current tasks keep their place. The desktop app and your browser save room choices separately.</p>

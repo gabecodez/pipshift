@@ -12,7 +12,7 @@ By default, the office requests the latest public release from GitHub at startup
 
 ## Connecting an office
 
-The local bridge saves four office upgrade switches in its configuration folder under `pipshift/office.json`. The demo saves its own switches in your browser. An Orca journal can identify a Codex session and its thread changes. Pipshift matches those identifiers locally.
+The local bridge saves four office upgrade switches in its configuration folder under `pipshift/office.json`. The demo saves its own switches in your browser. An Orca journal can identify hosted Codex and OpenCode sessions. To match agents communicating, the bridge can read recent events from corresponding local Codex session files under Orca’s account folders. It matches thread IDs and task paths locally. The conversation cue shares the peer’s office ID with connected clients and excludes the message body.
 
 The local office groups agents using working directories, Git worktree roots and workspace identifiers when available. It uses folder names and opaque identifiers in the local roster. The grouping feature keeps full paths off the roster. Project labels supplied by an adapter can be visible to connected clients.
 

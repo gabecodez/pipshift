@@ -165,8 +165,8 @@ export function loungePath(home, couch = null) {
     point(x, z),
   ];
 }
-export function visitPath(home, host) {
-  return [...cross(home, rowOf(host), host.x), point(host.x, host.z + 2.18)];
+export function visitPath(home, host, distance = 2.18) {
+  return [...cross(home, rowOf(host), host.x), point(host.x, host.z + distance)];
 }
 // Meet in the open space in front of a pair of rows. The nearer
 // coworkers step out of their own chairs. The others take the central
@@ -390,6 +390,15 @@ export class OfficeTraffic {
       let path, leg;
       if (!a.visible) {
         a.home = home;
+        // Restoring a mini when its spot is temporarily occupied must
+        // never route it through the office door. Live joins use beginPop.
+        if (a.scale < 1) {
+          if (traffic.start(a, [home], a.scale)) {
+            a.visible = true;
+            a.position.copy(home);
+          }
+          return;
+        }
         path = exitPath(home, this.door?.z).reverse();
         leg = "in";
       } else if (a.visit) {

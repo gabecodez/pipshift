@@ -54,3 +54,22 @@ export function walksToMeeting(managers, group, i) {
   const invited = managers[j].talkingTo === managers[i].id;
   return invites === invited ? i < j : invites;
 }
+
+// A mini can fit in front of either a chair or another mini. Have it
+// visit even when the adult initiated the chat, so an adult never walks
+// through the narrow space between the children and the desk.
+export function miniVisits(agents) {
+  const visits = new Map();
+  if (!agents.some(a => a.parentId != null)) return visits;
+  const groups = meetingGroups(agents);
+  for (const [i, group] of groups.entries()) {
+    if (group[0] !== i || group.length !== 2) continue;
+    const j = group[1];
+    if (agents[j].parentId == null && agents[i].parentId == null) continue;
+    const visitor = agents[i].parentId == null ? j :
+      agents[j].parentId == null || walksToMeeting(agents, group, i) ? i : j;
+    const host = visitor === i ? j : i;
+    visits.set(agents[visitor].id, agents[host].id);
+  }
+  return visits;
+}

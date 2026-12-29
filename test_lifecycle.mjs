@@ -98,3 +98,11 @@ test("reviewing the manager first keeps the remaining mini with its original par
   inbox.acknowledge(mini);
   assert.deepEqual(inbox.retain([host, mini], [host]), []);
 });
+
+test("a new baby enters once, even when a process placeholder shares its harness", () => {
+  const parent = {id: "boss", harness: "Pi"};
+  const child = {...parent, id: "mini", parentId: parent.id};
+  assert.deepEqual(rosterChanges([parent], [parent, child]).arrivals, [child]);
+  assert.deepEqual(rosterChanges([{...parent, presenceOnly:true}], [parent, child]).arrivals, [child]);
+  assert.deepEqual(rosterChanges([parent, child], [parent, {...child, state:"working"}]).arrivals, []);
+});

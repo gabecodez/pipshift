@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -32,11 +33,13 @@ class Readers(unittest.TestCase):
     def test_pi_reads_other_sessions_while_a_log_is_rotating(self):
         bad = self.root / "bad.jsonl"
         bad.write_text('{"type":"session"}\n{"type":"message","message":null}\n')
+        nested = self.root / "nested.jsonl"
+        nested.write_text("[" * 2000 + "]" * 2000)
         self.write({"type": "session", "id": "good", "parentSessionId": "manager"},
                    {"type": "message", "message": {"role": "assistant", "content": self.blocks}})
         with self.file.open("a") as stream:
             stream.write('{"type":"mess')
-        rows = list(discovery.transcripts("Pi", [bad, self.file], self.now))
+        rows = list(discovery.transcripts("Pi", [bad, nested, self.file], self.now))
         self.assertEqual(len(rows), 1)
         _, agent = rows[0]
         self.assertEqual(agent["id"], discovery.local_id("Pi", "good"))
@@ -82,6 +85,100 @@ class Readers(unittest.TestCase):
         self.assertTrue(rows[0][1]["presenceOnly"])
         (self.root / "20" / "exe").unlink()
         self.assertEqual(rows, list(discovery.processes(self.root, self.now)))
+
+    def proc(self, pid, exe, parent, comm=None):
+        folder = self.root / str(pid)
+        folder.mkdir()
+        (folder / "exe").symlink_to(exe)
+        (folder / "status").write_text(f"PPid:\t{parent}\n")
+        if comm:
+            (folder / "comm").write_text(comm + "\n")
+        return folder
+
+    @unittest.skipUnless(hasattr(os, "getuid"), "Linux process fixture")
+    def test_orca_wrappers_and_detached_providers_do_not_make_idle_desks(self):
+        runtime = self.root / "orca/agent-runtimes/codex/5.0/bin/codex"
+        self.proc(40, "/bin/orca-provider-exec", 1)
+        self.proc(41, "/bin/node", 40)
+        self.proc(42, "/bin/codex", 41)
+        self.proc(43, "/bin/codex", 42)
+        self.proc(44, runtime, 0)
+        self.proc(45, runtime, 1)
+        with patch.object(discovery, "config_root", return_value=self.root):
+            self.assertEqual(list(discovery.processes(self.root, self.now)), [])
+            self.proc(46, "/bin/bash", 40)
+            self.proc(47, runtime, 46)
+            standalone = self.proc(48, "/bin/codex", 1)
+            unrelated = self.proc(49, self.root / "orca/agent-runtimes-old/codex", 0)
+            for folder in (standalone, unrelated, self.root / "47"):
+                self.assertFalse(discovery.orca_provider_child(folder))
+            rows = list(discovery.processes(self.root, self.now))
+            self.assertEqual([a["harness"] for _, a in rows], ["Codex"])
+
+    @unittest.skipUnless(hasattr(os, "getuid"), "Linux process fixture")
+    def test_interpreter_names_require_an_exact_script_match_and_same_owner(self):
+        self.proc(10, "/usr/bin/node", 1, "pi")
+        self.proc(11, "/usr/bin/python3.12", 1, "aider")
+        self.proc(12, "/usr/bin/node", 1, "codex-test")
+        self.proc(13, "/usr/bin/python3", 1, "python")
+        self.proc(14, "/usr/bin/unrelated", 1, "opencode")
+        self.proc(15, "/usr/bin/node", 1)
+        self.proc(16, "/usr/bin/claude (deleted)", 1)
+        rows = list(discovery.processes(self.root, self.now))
+        self.assertCountEqual([a["harness"] for _, a in rows], ["Pi", "Aider", "Claude Code"])
+        self.assertTrue(all(a["presenceOnly"] and a["state"] == "idle" for _, a in rows))
+        with patch.object(os, "getuid", return_value=os.getuid() + 1):
+            self.assertEqual(list(discovery.processes(self.root, self.now)), [])
+
+    def test_duplicate_stores_cannot_resurrect_old_activity(self):
+        working = discovery.snapshot("Codex", "a", self.now - 60_000, "working", "")
+        fresh = discovery.snapshot("Codex", "a", self.now, "done", "Ready")
+        other = discovery.snapshot("Codex", "b", self.now - 95_000, "thinking", "")
+        with patch.object(Path, "home", return_value=self.root), \
+                patch.object(discovery, "config_root", return_value=self.root), \
+                patch.object(discovery, "processes", return_value=[]), \
+                patch.object(discovery, "pi", return_value=[]), \
+                patch.object(discovery, "opencode", return_value=[]):
+            for rows in ([working, fresh, other], [fresh, working, other]):
+                with patch.object(discovery, "files", return_value=rows):
+                    found = discovery.discover()
+                    self.assertEqual([(a["state"], a["output"]) for a in found],
+                                     [("idle", ""), ("done", "Ready")])
+
+    def test_copying_old_transcripts_does_not_restart_work(self):
+        self.write({"type": "session", "id": "pi"},
+                   {"type": "message", "timestamp": "2020-01-01T15:00:00.000Z",
+                    "message": {"role": "assistant", "content": [{"type": "toolCall"}]}})
+        with self.file.open("a") as stream:
+            stream.write('{"type":"message"')
+        self.assertFalse(list(discovery.pi(self.root, self.now)))
+        for event in ({}, {"timestamp": "bad"}, {"timestamp": 123}, {"timestamp": "2099-01-01T00:00:00Z"}):
+            self.assertEqual(discovery.transcript_stamp(
+                ['{"timestamp":"2020-01-01T00:00:00Z"}', json.dumps(event)], self.now), self.now)
+        self.assertEqual(discovery.transcript_stamp(
+            [json.dumps({"timestamp": self.now - 8_000})], self.now), self.now - 8_000)
+
+    def test_orca_opencode_aliases_relink_parent_and_both_sides_of_a_message(self):
+        handles = [{"handle": {"transport": "acp", "agent": agent, "nativeId": tid}}
+                   for agent, tid in [("opencode2", "native"), ("other", "independent")]]
+        with sqlite3.connect(self.file) as db:
+            db.execute("CREATE TABLE agent_session_records(session_id,record_json)")
+            db.execute("INSERT INTO agent_session_records VALUES ('s',?)",
+                       (json.dumps(dict(provider="opencode2", providerHandleChain=handles)),))
+            host = discovery.snapshot("Orca", "s", self.now, "working", "")
+            host[1].update(discovery.orca_provider(db, "s"))
+        native, mini, other = [discovery.snapshot("OpenCode", tid, self.now, "active", "")
+                               for tid in ("native", "child", "independent")]
+        native[1]["talkingTo"] = mini[1]["id"]
+        mini[1].update(parentId=native[1]["id"], talkingTo=native[1]["id"])
+        results = {row[1]["id"]: row for row in [host, native, mini, other]}
+        discovery.merge_hosted(results)
+        self.assertEqual(list(results.values()), [host, mini, other])
+        self.assertEqual((host[1]["harness"], host[1]["hostHarness"]), ("OpenCode", "Orca"))
+        self.assertEqual(host[1]["talkingTo"], mini[1]["id"])
+        self.assertEqual(mini[1]["parentId"], host[1]["id"])
+        self.assertEqual(mini[1]["talkingTo"], host[1]["id"])
+        self.assertNotIn("_providerAliases", host[1])
 
     def test_only_explicit_delays_have_break_deadlines(self):
         self.assertEqual(discovery.known_wait("sleep 40", 1000), 41000)

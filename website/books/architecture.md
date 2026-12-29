@@ -88,9 +88,17 @@ A helper’s `parentId` points to its manager. The client can label two helpers 
 
 A harness may compress a long conversation or continue it under a new session ID. `continuity.py` recognizes explicit markers and predecessor links. The bridge passes a compacting flag on the outgoing copy while retaining the previous seat in memory. The break controller can request a route to the arcade once per pause. Clearing the flag cancels the visit. There is no completion or door animation.
 
-Orca can also host Codex. The journal and the provider transcript may describe the same work. `discovery.py` merges known provider identities so the office can keep a single desk.
+Orca can also host Codex and OpenCode. The journal and the provider transcript may describe the same work. `discovery.py` merges known provider identities so the office can keep a single desk.
 
 > If a duplicate appears, inspect the pairing of session IDs first. Hiding every worker with the same harness name would also hide independent sessions.
+
+## How does a conversation reach the screen?
+
+1. `communication.py` looks for an explicit sender and recipient in recent supported events. Codex task paths are scoped to their own team. OpenCode can identify a delegated session in a tool record.
+2. The bridge maps provider and handoff IDs to the desks the user sees. It sends a temporary `talkingTo` ID. The cue carries no message body.
+3. `src/bridge.mjs` drops a link when its peer is unavailable. `src/meetings.mjs` picks the visitor. `src/navigation.mjs` reserves the route, then `src/world.js` turns the two characters toward one another and alternates their talking poses.
+
+The small door also uses the traffic system. `src/homecoming.mjs` reserves space for the manager to stand in the aisle. The baby follows the same route in reverse on arrival. Each sibling waits its turn. Refreshing with an existing roster skips the entrance.
 
 ## From a state to a pose
 
@@ -99,10 +107,10 @@ Read `src/activity.mjs` first. Its `deskPose` function chooses a short pose name
 | Input | Visual result |
 | --- | --- |
 | Active | A neutral, attentive worker |
-| Thinking | A head tilt, chin tap and thought cloud |
+| Thinking | A thought cloud for a shared summary, otherwise a working pose |
 | Working | Turn to the monitor and move the hands |
 | Question | Raise a hand and offer a reply |
-| Idle | Sleep with fading blue Zs |
+| Idle | Breaks, stretches, occasional dozing and a nap |
 | Finished | Wave until the result is acknowledged |
 
 ### Drawing one frame

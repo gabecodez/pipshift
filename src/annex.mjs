@@ -46,6 +46,7 @@ export function buildAnnex({
   finish,
   target,
   wall,
+  windowPane,
   waving,
   makeSign,
 }) {
@@ -82,7 +83,8 @@ export function buildAnnex({
   floor(10.05, -5.85, 4.8, passage);
   wall(10.05, -5.68, 4.8, 0, passage);
   floor(14.75, -5.85, 4.6, wing, 3.58);
-  wall(14.75, -5.68, 4.6, 0, wing);
+  // Tall, narrow light beside the presentation board.
+  windowPane(wall(14.75, -5.68, 4.6, 0, wing), 1.16, 1.16);
   floor(17.15, 3.58, 9.4, secondRoom);
   function partition(x, z, w, turn = 0, h = 1.85, owner = room) {
     const p = group(owner, x, 0, z);

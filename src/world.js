@@ -1,6 +1,6 @@
 import { offDuty, kitchenSchedule, deskBreak, relax, wakeUp } from "./downtime.mjs";
 import { Gaze } from "./gaze.mjs";
-import { enclosure, kitchenWest } from "./perimeter.mjs";
+import { enclosure, kitchenWest, windowBuilder } from "./perimeter.mjs";
 import { Orbit, OfficeTour, wrap, frameOffice, wallAlpha } from "./camera.mjs";
 import { cutaway, wallSide } from "./cutaway.mjs";
 import { partyAge, canDance, dance, toast } from "./social.mjs";
@@ -12,7 +12,7 @@ import { buildEntrance } from "./entrance.mjs";
 import { settings } from "./upgrades.mjs";
 import { buildGym, exercise, workoutSchedule, workoutSeconds } from "./gym.mjs";
 import { buildLounge, contextTrip, playArcade, restOnSofa } from "./lounge.mjs";
-import { approachChair, enterDoor, queueReturns } from "./homecoming.mjs";
+import { approachChair, beginPop, enterDoor, hatchQueue, hatchVisit, hatchYaw, reversePop } from "./homecoming.mjs";
 import { seasonal } from "./seasonal.mjs";
 import { projectSigns } from "./project-signs.mjs";
 import { buildAnnex, createPippy } from "./annex.mjs";
@@ -20,7 +20,7 @@ import { tailLayer } from "./tails.mjs";
 import { climb, shareKeys, onDesk, leanToShare } from "./mini-keys.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
-import { meetingGroups, talkingTogether, walksToMeeting } from "./meetings.mjs";
+import { meetingGroups, miniVisits, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
 import {
@@ -156,6 +156,7 @@ const gymRoom = group(scene),
 const conferenceRows = [];
 const interior = interiors({ mat, group, box, cyl, batch });
 const finish = interior.finishes;
+const windowPane = windowBuilder(interior);
 export function currentDesign() {
   return interior.current;
 }
@@ -219,37 +220,17 @@ back.userData.wallSide = "north";
 const hallPlug = group(scene);
 wall(-4.675, -5.68, 5.95, 0);
 wall(6.075, -5.68, 3.15, 0);
-wall(1.4, -5.68, 6.2, 0, hallPlug);
+windowPane(wall(1.4, -5.68, 6.2, 0, hallPlug), 0, 4.1);
 // Cut the near wall down to a sill so the camera can see the drink station.
 box(kitchenRoom, finish.panel, 3.1, 0.63, -5.68, 2.8, 1.26, 0.28);
 box(kitchenRoom, finish.sill, 3.1, 1.34, -5.68, 2.8, 0.16, 0.48);
-function windowPane(p, x, w) {
-  const a = group(p, x, 2.84, 0.18);
-  box(a, finish.wood, 0, 0, 0, w + 0.28, 2.68, 0.12);
-  // The window opens onto the same white background as the rest of the office.
-  const glass = new T.MeshBasicMaterial({
-    color: 0,
-    transparent: true,
-    opacity: 0,
-    blending: T.NoBlending,
-  });
-  const pane = box(a, glass, 0, 0, 0.093, w, 2.48, 0.056);
-  pane.renderOrder = 1;
-  pane.castShadow = false;
-  for (const t of [-1, 0, 1])
-    box(a, finish.frame, (t * w) / 2, 0, 0.2, 0.12, 2.6, 0.14);
-  for (const t of [-1, 1])
-    box(a, finish.frame, 0, t * 1.25, 0.2, w + 0.2, 0.13, 0.15);
-  box(a, finish.frame, 0, 0.18, 0.19, w, 0.075, 0.12);
-  box(a, finish.sill, 0, -1.34, 0.22, w + 0.43, 0.14, 0.56);
-  for (let i = 0; i < 3; i++)
-    box(a, finish.blind, 0, 1.27 - i * 0.135, 0.31, w + 0.24, 0.093, 0.2);
-  interior.windowTrim(a, w);
-  if (p === back) plant(a, w * 0.33, -1.25, 0.38, 0.52, rose);
-}
 for (const x of [-2.07, 2.07]) windowPane(left, x, 3.38);
 windowPane(wall(-7.49, -1.2, 9.3, Math.PI / 2), 0, 4.2);
-windowPane(back, -4.35, 4.1);
+plant(windowPane(back, -4.35, 4.1), 4.1 * 0.33, -1.25, 0.38, 0.52, rose);
+// The presentation board covers this opening when conference A is installed.
+const passageWindow = group(scene, 10.95, 0, -5.68);
+passageWindow.userData.wallSide = "north";
+windowPane(passageWindow, 0, 1.97, true);
 function books(p, x, y, z, n) {
   for (let i = 0; i < n; i++) {
     const h = 0.47 + rand() * 0.35,
@@ -542,12 +523,13 @@ target(island, "Coffee machine", 3.8, 1.87, -1.45, 1.17, 1.34, 1.18);
 target(nook, "Fruit bowl", 0, 0.99, 0, 3.63, 2, 2.3);
 
 target(clock, "Clock", 0, 0, 0.08, 1.5, 1.5, 0.42);
-const animateLounge = buildLounge(kitchenRoom, finish, wall, target, movable);
+const animateLounge = buildLounge(kitchenRoom, finish, wall, target, movable, windowPane);
 const gym = buildGym({
   room: gymRoom,
   scene,
   finish,
   wall: (...args) => wall(...args, gymRoom),
+  windowPane,
   target,
 });
 let arcadeRequest = false, kitchenBreak = kitchenSchedule(), loungeTurn = 0;
@@ -568,7 +550,7 @@ function greet(t) {
   helloUntil = t + 1.85;
 }
 const frontDoor = buildEntrance(scene, finish);
-const enclose = enclosure(scene, finish);
+const enclose = enclosure(scene, finish, windowPane);
 const animateAnnex = buildAnnex({
   makeSign: projectSigns(canvas, camera),
   secondRoom,
@@ -581,6 +563,7 @@ const animateAnnex = buildAnnex({
   finish,
   target,
   wall,
+  windowPane,
   waving: (time) => time < helloUntil || time < goodbyeUntil,
 });
 export function playItem(name) {
@@ -602,6 +585,7 @@ function refreshRooms() {
   wing.visible = upgrades.gym || upgrades.conference;
   kitchenRoom.visible = upgrades.kitchen;
   hallPlug.visible = !upgrades.kitchen;
+  passageWindow.visible = !upgrades.conference;
   lobby.visible = upgrades.reception;
   secondRoom.visible = upgrades.extraRooms;
   conferenceRoom.visible = upgrades.conference;
@@ -1137,11 +1121,11 @@ function desk(x, z, i, owner = room) {
     box(p, finish.top, -1.04, 0.33 + j * 0.48, 0.86, 1.89, 0.425, 0.04);
     box(p, finish.wood, -1.04, 0.37 + j * 0.48, 0.9, 0.41, 0.073, 0.07);
   }
-  const desktop = movable(box(p, finish.top, -1.05, 1.14, 0, 2.18, 0.19, 2.2));
+  box(p, finish.top, -1.05, 1.14, 0, 2.18, 0.19, 2.2);
   box(p, 0xffe3af, 0, 1.1, -0.94, 4.35, 0.16, 0.73);
   accessories(p, i, wallColor, cup);
   books(p, 0.42, 1.18, -1, 3);
-  const pc = group(p, -1.22, 1.25, -0.16);
+  const pc = group(p, -1.30, 1.25, -0.43);
   pc.rotation.y = 0.98;
   box(pc, paper, 0, 0.09, 0, 1.21, 0.18, 0.86);
   soft(pc, 0xead6bc, 0, 0.71, -0.12, 1.24, 1.12, 1);
@@ -1180,12 +1164,7 @@ function desk(x, z, i, owner = room) {
       );
   batch(keys);
   movable(keys);
-  keyboards[i] = (amount) => {
-    shareKeys(keys, amount);
-    // The edge slides out as the minis jump up, just wide enough for toes.
-    desktop.position.z = 0.46 * Math.min(1, amount * 1.5);
-    desktop.scale.z = 2.2 + 2 * desktop.position.z;
-  };
+  keyboards[i] = (amount) => shareKeys(keys, amount);
   mug(p, 1.01, 1.18, -0.92, cup);
   // Share the robot's pivot without inheriting the desk's horizontal scale.
   const chair = group(owner, x + chairX, 0, z + chairZ);
@@ -1446,7 +1425,7 @@ export function openOffice(roster, reduce) {
   reset();
   if (!reduce) {
     introTime = 1.25;
-    enter(roster.filter((a) => a.parentId == null));
+    enter(roster);
   }
 }
 export function enter(rows) {
@@ -1561,6 +1540,7 @@ export function leave(indices) {
     d.parentId = index.agent.parentId;
     d.elapsed = 0;
     d.approach = null;
+    if (actor.pop) reversePop(d, actor, movement.traffic);
     d.body.rotation.set(0, 0, 0);
     d.head.rotation.set(0, 0, 0);
     d.p.rotation.copy((index.mini ? minis.find(m => m.index === index.i) : pets[index.i])?.p.rotation ?? d.p.rotation);
@@ -1590,7 +1570,7 @@ function exits(t, dt, reduce, returning, closing) {
         approachChair(d, parent, movement.traffic);
     } else a.exiting = !waiting;
     const perch = a.perch && climb(a, a.home, null, null, false, dt, reduce);
-    if (!perch) movement.update(a, a.home, d.approach, dt, reduce);
+    if (!perch) movement.update(a, a.home, waiting ? hatchVisit(a) : d.approach, dt, reduce);
     place(d, a, dt, reduce);
     d.active = a.visible;
     if (!d.active) continue;
@@ -1631,7 +1611,7 @@ function exits(t, dt, reduce, returning, closing) {
       if (dt > 0 && sip(a, lift))
         effect("drink", 0.45, 0, loudness(a.position), a.sipIndex);
     }
-    if (waiting && !a.leg) face(d.p, orbit.yaw, dt, reduce);
+    if (a.visit?.key === "stand" && !a.leg) face(d.p, hatchYaw, dt, reduce);
     seatWorker(d, a);
     if (perch) perchMini(d, perch, t, reduce);
   }
@@ -1754,6 +1734,8 @@ function breaks(agents, groups, t, bays, plans, busy, reduce) {
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
 function drawMinis(
   agents,
+  popping,
+  chats,
   { managers, slots, crews },
   plans,
   t,
@@ -1766,7 +1748,6 @@ function drawMinis(
   for (const manager of managers) {
     const crew = crews.get(manager.id);
     if (!crew) continue;
-    const members = [manager, ...crew];
     crew.forEach((a) => {
       if (!minis[used]) {
         const m = robotAtSeat([3, 1, 2, 0][used % 4]);
@@ -1782,10 +1763,32 @@ function drawMinis(
       const home = miniHome(seats[bay], slot);
       const actor =
         movement.actors.get(a.id) ??
-        movement.add(a.id, home, 0.52, arrivals.has(manager.id));
+        movement.add(a.id, home, 0.52, arrivals.has(a.id) && !reduce);
+      // Pooled meshes may have been partway through a tiny hatch last frame.
+      m.p.scale.setScalar(actor.scale);
+      if (arrivals.has(a.id)) {
+        if (reduce) {
+          delete actor.pop;
+          arrivals.delete(a.id);
+          movement.update(actor, home, null, 0, true);
+        } else if (!actor.pop) {
+          actor.home = home;
+          if (popping.get(manager.id) !== a.id ||
+              !beginPop(actor, movement.actors.get(manager.id), movement.traffic)) {
+            m.p.visible = false;
+            return;
+          }
+        }
+      }
       const play = plans.get(a.id);
       const s = reduce ? 0 : t + used * 1.2;
-      const chatting = members.some((b) => b !== a && talkingTogether(a, b));
+      const chatting = agents.some((b) => b !== a && talkingTogether(a, b));
+      const host = movement.actors.get(chats.get(a.id));
+      const chat = host && !arrivals.has(a.id) && !arrivals.has(chats.get(a.id)) &&
+        host.visible && !host.leg && !host.visit && !host.perch ? {
+          key: "chat:" + chats.get(a.id),
+          path: visitPath(home, host.home, host.scale < 1 ? 1.25 : 1.95),
+        } : null;
       const interrupted =
         dialogue?.id === a.id ||
         chatting ||
@@ -1794,8 +1797,8 @@ function drawMinis(
       const wantsKeys = !play && deskPose(a, interrupted) === "typing";
       const waiting = typeCall(actor, a, wantsKeys && !!actor.perch?.typing, dt);
       const perch = climb(actor, home, bay, slot, wantsKeys && !waiting, dt, reduce, wantsKeys && waiting);
-      if (!perch && (actor.visible || !arrivals.has(manager.id)))
-        movement.update(actor, home, play?.request, dt, reduce);
+      if (!perch && !actor.pop)
+        movement.update(actor, home, chat ?? play?.request, dt, reduce);
       place(m, actor, dt, reduce);
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
       const wave =
@@ -1892,6 +1895,11 @@ function drawMinis(
   // Mini conversations use their actual positions in the aisle.
   const family = new Map();
   if (!used) return family;
+  const ready = a => {
+    const actor = movement.actors.get(a.id);
+    if (!actor?.visible || actor.leg || actor.perch || arrivals.has(a.id)) return false;
+    return chats.has(a.id) ? actor.visit?.key === "chat:" + chats.get(a.id) : !actor.visit;
+  };
   const celebrated =
     included[agents.findIndex((a) => a.id === completions.cheer?.id)];
   for (const [i, a] of agents.entries()) {
@@ -1906,12 +1914,14 @@ function drawMinis(
       included[i].p.rotation.y = Math.atan2(delta.x, delta.z);
       continue;
     }
+    if (!ready(a)) continue;
     const meeting = agents
       .map((b, j) => j)
       .filter((j) => {
         const b = agents[j];
         return (
           i !== j &&
+          ready(b) &&
           b.state !== "done" &&
           (a.parentId != null || b.parentId != null) &&
           talkingTogether(a, b)
@@ -2258,6 +2268,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     movement.resume(d.sessionId, a);
     arrivals.delete(d.sessionId);
   }
+  for (const id of arrivals.keys()) if (!ids.has(id)) arrivals.delete(id);
   for (const [id, a] of movement.actors) {
     if (!ids.has(id) || a.scale !== (slots.has(id) ? 0.52 : 1)) {
       movement.traffic.remove(a);
@@ -2295,7 +2306,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     else if (d.parentId == null) closing.set(d.sessionId, d);
   }
   for (const worker of pets) if (worker.hatch) worker.hatch.frame.visible = false;
-  const returning = queueReturns(departures);
+  const { returning, popping } = hatchQueue(all, arrivals, movement.actors, departures, reduce);
+  const hosts = new Set([...returning.keys(), ...popping.keys()]);
   exits(t, dt, reduce, returning, closing);
   const arriving = new Set();
   visits.clear();
@@ -2317,7 +2329,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   // Actual conversations, requests and celebrations take priority over play.
   const contests = disputes.update(agents, upgrades, t, reduce);
-  const busy = new Set([...pats.keys(), ...returning.keys()]);
+  const busy = new Set([...pats.keys(), ...hosts]);
   if (dialogue) busy.add(dialogue.id);
   for (const [guest, trip] of contests) {
     busy.add(agents[guest].id);
@@ -2328,9 +2340,16 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (cheerFor(a, t)) busy.add(a.id);
   }
   if (outing) busy.add(outing.uid);
+  const chats = miniVisits(all);
+  const listeners = new Set(chats.values());
+  for (const [visitor, host] of chats) {
+    if (hosts.has(host)) chats.delete(visitor);
+    busy.add(visitor);
+    busy.add(host);
+  }
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
   const audio = { typing: 0, speaking: 0, baby: 0, snoring: 0, listening: new Set() };
-  const talking = drawMinis(all, seating, plans, t, dt, reduce, audio);
+  const talking = drawMinis(all, popping, chats, seating, plans, t, dt, reduce, audio);
   keyboards.forEach((set, i) => set(sharing.get(i) ?? 0));
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
@@ -2348,7 +2367,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   plaques.forEach((apply, i) => apply(seated.get(i)));
   const groups = meetingGroups(agents);
   breaks(agents, groups, t, bays, plans, busy, reduce);
-  if (outing && returning.has(outing.uid)) outing = null;
+  if (outing && (hosts.has(outing.uid) || listeners.has(outing.uid))) outing = null;
   animateLounge(t, (outing?.lounge && outing.couch == null) || started.has("Arcade"), reduce);
   for (const weight of gym.weights) weight.visible = false;
   for (const [i, group] of groups.entries()) {
@@ -2381,7 +2400,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
               JSON.stringify(group.map((j) => [j, agents[j].id]))
             : "";
     let request = null;
-    if (key && !arriving.has(i) && !returning.has(agents[i].id)) {
+    if (key && !arriving.has(i) && !hosts.has(agents[i].id)) {
       request = challenge
         ? challengeVisit(challenge, home)
         : (roundup ?? {
@@ -2405,9 +2424,11 @@ export function draw(all, t, dt, labels, reduce, demo) {
           });
     }
     const outside = !actor.visible;
-    // Finish the pickup at the original chair if a roster change moves it.
-    const pickup = returning.get(agents[i].id)?.approach;
-    movement.update(actor, pickup ? actor.home : home, request, dt, reduce);
+    // Finish a hatch crossing at the original chair even if seats move.
+    const hosting = !reduce && hosts.has(agents[i].id);
+    const stay = hosting && actor.visit?.key === "stand";
+    if (hosting && (stay || !arriving.has(i))) request = hatchVisit(actor);
+    movement.update(actor, stay ? actor.home : home, request, dt, reduce);
     if (outside && actor.leg === "in" && upgrades.reception && !reduce)
       greet(t);
     place(pets[i], actor, dt, reduce);
@@ -2418,7 +2439,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       !actor.leg &&
       (actor.visit?.key ?? "") === key &&
       !arriving.has(i);
-    if (!actor.visit && !arriving.has(i)) completions.wave(agents[i], t);
+    if (!actor.visit && !arriving.has(i) && !hosting) completions.wave(agents[i], t);
   }
   followWorker(all);
   animateAnnex(all, t, reduce, sections, preview);
@@ -2499,7 +2520,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (pets[i].report) pets[i].report.visible = false;
     if (pets[i].burst) pets[i].burst.visible = false;
     if (pets[i].toss) pets[i].toss.visible = false;
-    const addressing = dialogue?.id === agent.id || !!returning.get(agent.id)?.approach;
+    const hatch = actor.visit?.key === "stand";
+    const addressing = dialogue?.id === agent.id || !!hatch;
     const other = talking.get(i);
     const dancing =
       party != null &&
@@ -2549,7 +2571,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       screens.get(bays[i]),
       demo,
     );
-    if (addressing && !walk) face(p, orbit.yaw, dt, reduce);
+    if (addressing && !walk) face(p, hatch ? hatchYaw : orbit.yaw, dt, reduce);
     else if (wave != null) face(p, 0.62 + 0.11 * Math.sin(s * 5), dt, reduce);
     else if (cheering)
       face(
@@ -2715,6 +2737,16 @@ export function draw(all, t, dt, labels, reduce, demo) {
     );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
+  for (const [id, child] of popping) {
+    const actor = movement.actors.get(child);
+    if (!actor?.pop) continue;
+    const mini = minis.find(m => m.index === slots.get(child).index);
+    const manager = pets[agents.findIndex(a => a.id === id)];
+    if (enterDoor({ ...mini, actor }, manager, dt, actor.pop)) {
+      delete actor.pop;
+      arrivals.delete(child);
+    }
+  }
   for (const [id, d] of returning) {
     if (!d.active || !d.approach || d.actor.leg || d.actor.visit !== d.approach) continue;
     const manager = pets[agents.findIndex(a => a.id === id)] ?? closing.get(id);
@@ -2726,10 +2758,10 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const actor = movement.actors.get(all[i].id);
     bubble.hidden =
       !showMessage(message, t, false) ||
-      (message.type !== "thinking" && all[i].talkingTo == null && !all[i].meeting && !plans.has(all[i].id)) ||
+      (message.type === "thinking" && (actor?.visit || actor?.perch)) ||
       !mini?.p.visible ||
       !!actor?.leg ||
-      !!actor?.visit;
+      (!!actor?.visit && !actor.visit.key.startsWith("chat:"));
     if (!bubble.hidden) {
       typeBubble(bubble, message, t, reduce);
       position(bubble, mini.p.position, 1.52, 15);
@@ -2808,6 +2840,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const audible = dt > 0 && (dialogue || !document.querySelector("dialog[open]"));
   babble(audible ? audio.speaking : 0);
   babyTalking(audible ? audio.baby * 0.82 : 0);
-  if (!preview) walls.update(orbit.yaw);
+  // The room preview looks in from a fixed southeast angle. Cut away
+  // its two near walls too. The isolated desk has no exterior walls.
+  if (!featuredDesk) walls.update(preview ? Math.atan2(12, 16) : orbit.yaw);
   gl.render(stage, camera);
 }

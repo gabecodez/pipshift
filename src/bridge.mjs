@@ -111,9 +111,20 @@ export function parseOffice(json) {
     const harness = [a.harness, parent.harness, parent.name].find(hasText);
     return { ...a, harness, name: babyName(harness) };
   });
+  // A peer may finish or disappear between two adapter updates. Never let
+  // a dangling invitation suppress unrelated keyboard or help animations.
+  const roster = managers.concat(children);
+  const available = new Set(roster.filter(a => a.state !== "done" && !a.question && !a.compacting).map(a => a.id));
+  for (const [i, a] of roster.entries()) {
+    if (a.talkingTo == null) continue;
+    if (a.id === a.talkingTo || !available.has(a.id) || !available.has(a.talkingTo)) {
+      const { talkingTo, ...solo } = a;
+      roster[i] = solo;
+    }
+  }
   const authors = new Map(children.map((a) => [a.id, a.name]));
   return {
-    roster: managers.concat(children),
+    roster,
     notes: boardNotes(json.notes).map((n) =>
       authors.has(n.agentId) ? { ...n, author: authors.get(n.agentId) } : n,
     ),

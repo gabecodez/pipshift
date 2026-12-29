@@ -308,9 +308,6 @@ class Studio:
         visible = [a for a in rows if a["id"] not in self.sessions and a["id"] not in aliases
                    and a["id"] not in self.dismissed
                    and not (a.get("presenceOnly") and a.get("harness") in active)]
-        for i, row in enumerate(visible):
-            if row.get("parentId") in aliases:
-                visible[i] = {**row, "parentId": aliases[row["parentId"]]}
         if local:
             # Keep launch/close locking independent of the live animation.
             readings = {row["id"]: row for row in rows}
@@ -320,7 +317,9 @@ class Studio:
                 reading = readings.get(key, {})
                 phase = session.get("phase") or reading.get("state")
                 if agent["state"] == "active":
-                    agent.update({k: reading[k] for k in ("terminal", "compacting") if k in reading})
+                    agent.update({k: reading[k] for k in ("terminal", "compacting", "talkingTo") if k in reading})
+                    if not session.get("phase"):
+                        agent.update({k: reading[k] for k in ("toolEvent", "toolWaitUntil") if k in reading})
                 client = session.get("client")
                 if client and client.process.poll() is not None:
                     agent["disconnected"] = True
@@ -332,6 +331,11 @@ class Studio:
                 if agent["state"] == "active" and phase in ("thinking", "working"):
                     agent["state"] = phase
                 visible.append(agent)
+        for i, row in enumerate(visible):
+            links = {field: aliases[row[field]] for field in ("parentId", "talkingTo")
+                     if row.get(field) in aliases}
+            if links:
+                visible[i] = {**row, **links}
         return visible
 
     def action(self, command, data, rows=(), upgrades=None):

@@ -93,7 +93,7 @@ Pipshift groups local desks by reported working directory, Git checkout or works
 
 ### Read activity
 
-When Orca identifies a Codex provider, one **Codex · Orca** desk follows the journal across thread changes. Independent Codex sessions keep their own desks.
+When Orca identifies a Codex or OpenCode provider, one desk follows the journal across known thread changes. Independent sessions keep their own desks. Linux can also detect presence by process name. Without session records, Pipshift cannot tell what that process is doing.
 
 A robot with a question raises one hand. Agents and reception blink and glance at passers-by. Readers scan the monitor. Thinking robots tap their chins when they have a public summary. Tool calls and thinking without a shared summary show typing at the monitor. Use **Settings → Reduce motion** for still poses.
 
@@ -101,7 +101,7 @@ A robot with a question raises one hand. Agents and reception blink and glance a
 
 Use the left and right buttons or **←** and **→** to turn between eight views. Walls fade above desks. **↑** and **↓** jump to north and south. Drag or hold **Shift** with the arrows to pan. Zoom with **+**, **−** or the mouse wheel.
 
-The film button holds a compass angle at each desk. Nearby sounds stand out. Help calls and cheers carry farther. Drag or turn to take control. Press **Esc** or Stop for the overview. **Reset view** faces southeast.
+The film button holds a compass angle at each desk. The tour favors the front and the two front diagonals. Side and back views appear occasionally. Nearby sounds stand out. Help calls and cheers carry farther. Drag or turn to take control. Press **Esc** or Stop for the overview. **Reset view** faces southeast.
 
 {{states}}
 
@@ -183,9 +183,9 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 ## Manage a team
 
-Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
+When a new baby joins, its manager steps away from the chair. The baby pops out of a small door on the manager’s back. When it needs to type, it hops onto the fixed desk. Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
 
-After you review any pending results, babies whose sessions ended walk back and hop through a little door on their manager’s chest, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.
+After you review any pending results, babies whose sessions ended walk back and hop through the same door, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.
 
 {{hierarchy}}
 
@@ -193,11 +193,17 @@ After you review any pending results, babies whose sessions ended walk back and 
 
 A manager may visit the arcade during context compaction and return when work resumes. Brief gaps in the transcript are normal. If the worker appears at another desk, check whether the integration preserved its ID or linked it to the previous session.
 
+## Watch agents exchange messages
+
+When a supported Codex or OpenCode record identifies both participants, Pipshift briefly shows them talking. This also works for supported Orca-hosted Codex sessions. Babies can visit a manager or another baby across the office. Pipshift uses the recipient ID for this animation and keeps the message body out of the cue. An adapter can supply `talkingTo` for a direct chat or a common `meeting` name for a group.
+
+If two agents stay at their keyboards, check that both sessions are visible and still active. A process-only desk, missing recipient ID or expired event cannot start an exchange.
+
 ### Understand a meeting
 
 Open **Agents → Meet in the hall** in any layout. With reception enabled, click Pippy or the bell and choose **Meetings**. Conflicting requests from different projects can trigger a ten-second paper-ball fight. The existing booking stays in place. Choose the hall or a conference room, select managers and start a 45-second meeting. Each room holds four. Reopen the space to end it early. Direct chats still happen at desks. Meetings move avatars. Send real messages through your harness.
 
-> Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Its sleeping pose gives no reliable measure of workload.
+> Keep an eye on the selected desk’s task and activity history. A process-only placeholder can represent multiple processes with no readable session. Check the session record to confirm its workload.
 
 ## Personalize the office
 

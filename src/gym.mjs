@@ -12,7 +12,7 @@ function dumbbell(owner, color) {
 }
 
 // One shared room, reached through the opening on the first cross aisle.
-export function buildGym({ room, wall, finish, target, scene }) {
+export function buildGym({ room, wall, windowPane, finish, target, scene }) {
   const gym = group(room, gymX, 0, gymZ);
   box(gym, finish.base, 0, -0.56, 0, 6.4, 0.28, 9.4);
   box(gym, finish.edge, 0, -0.34, 0, 6.55, 0.38, 9.5);
@@ -28,7 +28,7 @@ export function buildGym({ room, wall, finish, target, scene }) {
       0.1,
       0.71,
     );
-  wall(gymX, -5.68, 6.45, 0);
+  windowPane(wall(gymX, -5.68, 6.45, 0), 2.17, 1.03);
   // Keep the front edge low so the workout is visible from the lobby.
   box(gym, finish.panel, 3.1, 0.45, 0, 0.18, 0.9, 9.4);
   box(gym, finish.sill, 3.1, 0.95, 0, 0.22, 0.1, 9.4);
@@ -58,8 +58,9 @@ export function buildGym({ room, wall, finish, target, scene }) {
   }
   const picture = group(gym);
   picture.userData.wallSide = "north";
-  box(picture, finish.frame, -0.45, 2.96, -4.18, 4.85, 1.99, 0.16);
-  box(picture, ink, -0.45, 2.96, -4.07, 4.63, 1.8, 0.09);
+  picture.position.x = -0.25;
+  box(picture, finish.frame, -0.45, 2.96, -4.18, 3.88, 1.99, 0.16);
+  box(picture, ink, -0.45, 2.96, -4.07, 3.66, 1.8, 0.09);
   for (const [i, line] of [
     "0110110",
     "1111111",
@@ -85,7 +86,7 @@ export function buildGym({ room, wall, finish, target, scene }) {
       box(
         picture,
         gold,
-        -0.45 + side * (1.2 + 0.35 * i),
+        -0.45 + side * (1.02 + 0.29 * i),
         2.96,
         -3.98,
         0.22,

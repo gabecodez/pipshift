@@ -42,6 +42,16 @@ class Handoffs(unittest.TestCase):
         self.assertEqual([(a["id"],a["state"],a["output"]) for a in final], [("lead","done","Passed")])
         self.assertFalse(poll(8, desk("lead","done")))
 
+    def test_messages_follow_handoffs_without_addressing_the_sender(self):
+        self.clock.reconcile([self.first, self.child])
+        rows = self.clock.reconcile([
+            desk("next", _continues="lead", talkingTo="lead"),
+            desk("mini", parentId="next", talkingTo="next"),
+        ])
+        self.assertNotIn("talkingTo", rows[0])
+        self.assertEqual(rows[1]["parentId"], "lead")
+        self.assertEqual(rows[1]["talkingTo"], "lead")
+
     def test_expiry_and_ordinary_closes(self):
         self.clock.reconcile([self.first,desk("unrelated")],0)
         self.assertEqual(self.clock.reconcile([self.marker],1),[self.first])

@@ -90,18 +90,20 @@ test("opposite exterior walls fade independently with the view", () => {
   }
 });
 
-test("tour holds the eight compass bearings between short turns", () => {
-  const tour = new OfficeTour({ center: new Vector3(), yaw: -0.2, span: 35 });
+test("seven shots in eight face the front, with steady holds and occasional cutaways", () => {
   const people = [{ id: "reader", position: new Vector3() }];
-  const angles = new Set();
-  for (let i = 0; i < 8; ++i) {
-    const shot = tour.advance(people, 1.5, false);
-    angles.add(shot.yaw);
-    assert.equal(shot.yaw, bearing(wrap(4 - i)));
-    assert.equal(tour.advance(people, 3, false).yaw, shot.yaw);
-    assert.equal(tour.advance(people, 9.5, false).yaw, shot.yaw);
+  for (let start = 0; start < 8; start++) {
+    const tour = new OfficeTour({center: new Vector3(), yaw: bearing(start), span: 35});
+    const angles = new Set();
+    for (let i = 0; i < 40; i++) {
+      const { yaw } = tour.advance(people, 3.1, false);
+      if (i === 0) assert.equal(yaw, bearing(start));
+      else assert.equal(Math.abs(yaw) <= Math.PI / 4, i % 8 !== 7);
+      assert.equal(tour.advance(people, 10.91, false).yaw, yaw);
+      angles.add(yaw);
+    }
+    assert.equal(angles.size, 8);
   }
-  assert.equal(angles.size, 8);
 });
 
 test("manual turns ease in, can reverse mid-turn and respect reduced motion", () => {
@@ -125,10 +127,10 @@ test("tour starts from the current view, eases into a close-up and slows for lon
   assert.equal(early.yaw, bearing(7));
   assert(early.span > 22);
   tour.advance(cast, 12.55, false);
-  const turning = tour.advance(cast, 0.6, false);
-  assert(Math.abs(turning.yaw - (bearing(7) + bearing(6)) / 2) < 1e-8);
-  const halfway = tour.advance(cast, 2.4, false);
-  assert.equal(halfway.yaw, bearing(6));
+  const turning = tour.advance(cast, 0.9, false);
+  assert(Math.abs(turning.yaw - (bearing(7) + bearing(5)) / 2) < 1e-8);
+  const halfway = tour.advance(cast, 2.1, false);
+  assert.equal(halfway.yaw, bearing(5));
   assert(Math.abs(halfway.center.x - 17.14) < 0.01);
   assert.equal(tour.advance(cast, 3, false).center.x, 34.64);
 });
@@ -149,5 +151,5 @@ test("a manual step settles in a quarter second while film zooms without driftin
   assert.deepEqual(desk.center, detail.center);
   const wide = tour.advance(people, 13, false);
   assert(wide.span > detail.span * 1.7);
-  assert.equal(wide.yaw, bearing(1));
+  assert.equal(wide.yaw, bearing(3));
 });

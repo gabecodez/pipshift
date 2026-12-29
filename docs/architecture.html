@@ -54,6 +54,7 @@
 <a class="level-2" href="#identity-survives-a-handoff">Identity survives a handoff</a>
 <a class="level-3" href="#three-different-identifiers">Three different identifiers</a>
 <a class="level-3" href="#what-happens-during-compaction">What happens during compaction?</a>
+<a class="level-2" href="#how-does-a-conversation-reach-the-screen">How does a conversation reach the screen?</a>
 <a class="level-2" href="#from-a-state-to-a-pose">From a state to a pose</a>
 <a class="level-3" href="#drawing-one-frame">Drawing one frame</a>
 <a class="level-2" href="#how-robots-move-safely">How robots move safely</a>
@@ -175,10 +176,17 @@
 <p>A helper’s <code>parentId</code> points to its manager. The client can label two helpers “Baby Pi” and still deliver a reply to the right one.</p>
 <h3 id="what-happens-during-compaction">What happens during compaction?</h3>
 <p>A harness may compress a long conversation or continue it under a new session ID. <code>continuity.py</code> recognizes explicit markers and predecessor links. The bridge passes a compacting flag on the outgoing copy while retaining the previous seat in memory. The break controller can request a route to the arcade once per pause. Clearing the flag cancels the visit. There is no completion or door animation.</p>
-<p>Orca can also host Codex. The journal and the provider transcript may describe the same work. <code>discovery.py</code> merges known provider identities so the office can keep a single desk.</p>
+<p>Orca can also host Codex and OpenCode. The journal and the provider transcript may describe the same work. <code>discovery.py</code> merges known provider identities so the office can keep a single desk.</p>
 <blockquote>
 <p>If a duplicate appears, inspect the pairing of session IDs first. Hiding every worker with the same harness name would also hide independent sessions.</p>
 </blockquote>
+<h2 id="how-does-a-conversation-reach-the-screen">How does a conversation reach the screen?</h2>
+<ol>
+<li><code>communication.py</code> looks for an explicit sender and recipient in recent supported events. Codex task paths are scoped to their own team. OpenCode can identify a delegated session in a tool record.</li>
+<li>The bridge maps provider and handoff IDs to the desks the user sees. It sends a temporary <code>talkingTo</code> ID. The cue carries no message body.</li>
+<li><code>src/bridge.mjs</code> drops a link when its peer is unavailable. <code>src/meetings.mjs</code> picks the visitor. <code>src/navigation.mjs</code> reserves the route, then <code>src/world.js</code> turns the two characters toward one another and alternates their talking poses.</li>
+</ol>
+<p>The small door also uses the traffic system. <code>src/homecoming.mjs</code> reserves space for the manager to stand in the aisle. The baby follows the same route in reverse on arrival. Each sibling waits its turn. Refreshing with an existing roster skips the entrance.</p>
 <h2 id="from-a-state-to-a-pose">From a state to a pose</h2>
 <p>Read <code>src/activity.mjs</code> first. Its <code>deskPose</code> function chooses a short pose name from the report and any interruptions.</p>
 <table>
@@ -194,7 +202,7 @@
 </tr>
 <tr>
 <td>Thinking</td>
-<td>A head tilt, chin tap and thought cloud</td>
+<td>A thought cloud for a shared summary, otherwise a working pose</td>
 </tr>
 <tr>
 <td>Working</td>
@@ -206,7 +214,7 @@
 </tr>
 <tr>
 <td>Idle</td>
-<td>Sleep with fading blue Zs</td>
+<td>Breaks, stretches, occasional dozing and a nap</td>
 </tr>
 <tr>
 <td>Finished</td>

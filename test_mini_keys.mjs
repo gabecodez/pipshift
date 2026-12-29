@@ -167,3 +167,26 @@ test("waiting minis keep their perch without typing or starting a new climb", ()
   const wait = watch();
   assert(wait.watching && !wait.typing && wait.amount === 1);
 });
+
+test("both perches and all four shared keyboard corners fit the original tabletop", () => {
+  const keys = new Group();
+  shareKeys(keys, 1);
+  for (const x of [-0.515, 0.515]) for (const z of [-0.235, 0.235]) {
+    const corner = keys.localToWorld(new Vector3(x, 0, z));
+    assert(corner.x >= -2.14 && corner.x <= 0.04 && Math.abs(corner.z) <= 1.1);
+  }
+  for (const slot of [0, 1]) {
+    const p = new Group(), body = new Group(), feet = [new Group(), new Group()];
+    p.add(body, ...feet);
+    p.scale.setScalar(0.52);
+    const worker = { p, body, feet, head: new Group(), hands: [new Group(), new Group()] };
+    for (let i = 0; i < 100; i++) {
+      p.position.copy(miniHome([0, 0], slot));
+      onDesk(worker, {slot, amount: 1, typing: true}, [0, 0], i / 10, false);
+      const planted = feet[1 - slot].getWorldPosition(new Vector3());
+      assert(planted.z < 1.1 && planted.z > 0.65);
+      assert(planted.x > -2.14 * 0.95 && planted.x < 0);
+      assert.equal(p.position.y, 1.235 + 1.03 * Math.sin(Math.PI));
+    }
+  }
+});

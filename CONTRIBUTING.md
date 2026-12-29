@@ -49,7 +49,7 @@ The app accepts only a user-initiated, versioned link from its own local page. T
 
 ## Follow a live update
 
-1. [discovery.py](discovery.py) reads recent local sessions. Each reader yields a timestamp in milliseconds and a snapshot. `discover()` resolves parent links, flattens nested teams and adds process placeholders for unrepresented harnesses on Linux.
+1. [discovery.py](discovery.py) reads recent local sessions. Each reader yields a timestamp in milliseconds and a snapshot. [communication.py](communication.py) matches explicitly addressed events within a thread family. Keep raw message content out of these cues. `discover()` resolves parent links, flattens nested teams and adds process placeholders for unrepresented harnesses on Linux.
 2. [bridge.py](bridge.py) scans outside the lock. Under the lock, [continuity.py](continuity.py) reconciles replacements with previous identities. [runner.py](runner.py) merges locally created chats when appropriate. `seat_local()` merges explicit registrations and preserves manager order. [office.py](office.py) applies clothing, desk preferences and temporary actions.
 3. [src/bridge.mjs](src/bridge.mjs) fetches and validates a complete roster. [src/main.js](src/main.js) applies only the latest poll for the current connection. Invalid data leaves the previous office visible. [src/notes.mjs](src/notes.mjs) filters malformed notes independently.
 4. [src/lifecycle.mjs](src/lifecycle.mjs) retains unacknowledged results and compares sessions by ID. The UI updates the inbox, activity log and speech labels. [src/world.js](src/world.js) then animates the roster on each frame.

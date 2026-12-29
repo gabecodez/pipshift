@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Group, Vector3 } from "three";
-import { climb, onDesk, shareKeys, leanToShare } from "./src/mini-keys.mjs";
+import { climb, onDesk } from "./src/mini-keys.mjs";
+import { Keyboard } from "./src/keyboard.mjs";
 import {
   layout,
   miniHome,
@@ -31,9 +32,13 @@ test("five typing siblings share one keyboard per bay and keep their landing spo
     assert.equal(climb(actor, home, bay, slot, true, 0.2, false).typing, false);
     const perch = climb(actor, home, bay, slot, true, 0.27, false);
     assert(perch.typing);
-    if (!keyboards.has(bay)) keyboards.set(bay, new Group());
+    if (!keyboards.has(bay)) {
+      const desk = new Group();
+      desk.scale.x = 0.95;
+      desk.position.set(seat[0], 0, seat[1]);
+      keyboards.set(bay, new Keyboard(desk));
+    }
     const keys = keyboards.get(bay);
-    shareKeys(keys, perch.amount);
     const p = new Group(),
       body = new Group(),
       hands = [new Group(), new Group()];
@@ -41,19 +46,12 @@ test("five typing siblings share one keyboard per bay and keep their landing spo
     p.scale.setScalar(0.52);
     p.add(body);
     body.add(...hands);
-    onDesk(
-      { p, body, hands, feet: [new Group(), new Group()], head: new Group() },
-      perch,
-      seat,
-      1,
-      false,
-    );
+    const worker = { p, body, hands, feet: [new Group(), new Group()], head: new Group() };
+    onDesk(worker, perch, seat, 1, false);
+    keys.use(worker, actor, slot, 1);
+    keys.animate(0, true);
     for (const hand of hands) {
-      const tip = hand.getWorldPosition(new Vector3());
-      // Measure in the diagonal keyboard's frame, accounting for the desk scale.
-      tip.x = (tip.x - seat[0]) / 0.95;
-      tip.z -= seat[1];
-      keys.worldToLocal(tip);
+      const tip = keys.board.worldToLocal(hand.getWorldPosition(new Vector3()));
       assert(Math.abs(tip.x) < 0.5 && Math.abs(tip.z) < 0.235);
       assert(tip.x < 0.1 && tip.y > 0.15 && tip.y < 0.29);
     }
@@ -84,11 +82,6 @@ test("walking, leaving and reduced motion never produce phantom typing", () => {
   delete actor.visit;
   assert(advance(true, true).typing);
   assert.equal(climb(actor, home, null, null, false, 0.46, false), null);
-  const keys = new Group();
-  shareKeys(keys, 1);
-  shareKeys(keys, 0);
-  assert.equal(keys.scale.x, 1);
-  assert.equal(keys.rotation.y, 1.28);
 });
 
 test("a slip lands in the reserved spot and only a working mini springs back", () => {
@@ -135,29 +128,6 @@ test("reduced motion never starts a fall and can stop one in progress", () => {
   assert.equal(a.perch.slip, undefined);
 });
 
-test("the manager leans into the far end of the diagonal keyboard", () => {
-  const keys = new Group(), p = new Group(), body = new Group(), head = new Group();
-  const hands = [new Group(), new Group()];
-  p.add(body);
-  body.add(head, ...hands);
-  p.position.set(1.05, 0, 0.62);
-  p.rotation.y = Math.atan2(-2.23, -0.78);
-  body.position.y = 0.17;
-  shareKeys(keys, 1);
-  assert(keys.rotation.y > 0.4 && keys.rotation.y < 0.9);
-  for (const t of [0, 0.1, 0.2, 0.3]) {
-    leanToShare({ p, body, head, hands }, [0, 0], 1, t, false);
-    assert(body.rotation.x > 0.1);
-    for (const hand of hands) {
-      const tip = hand.getWorldPosition(new Vector3());
-      tip.x /= 0.95;
-      keys.worldToLocal(tip);
-      assert(tip.x > 0.15 && tip.x < 0.5 && Math.abs(tip.z) < 0.235);
-      assert(tip.y >= 0.27 && tip.y < 0.42);
-    }
-  }
-});
-
 test("waiting minis keep their perch without typing or starting a new climb", () => {
   const home = miniHome([0,0], 0);
   const actor = {home, position: home.clone(), visible:true};
@@ -169,10 +139,10 @@ test("waiting minis keep their perch without typing or starting a new climb", ()
 });
 
 test("both perches and all four shared keyboard corners fit the original tabletop", () => {
-  const keys = new Group();
-  shareKeys(keys, 1);
+  const keys = new Keyboard(new Group());
+  keys.place(1);
   for (const x of [-0.515, 0.515]) for (const z of [-0.235, 0.235]) {
-    const corner = keys.localToWorld(new Vector3(x, 0, z));
+    const corner = keys.board.localToWorld(new Vector3(x, 0, z));
     assert(corner.x >= -2.14 && corner.x <= 0.04 && Math.abs(corner.z) <= 1.1);
   }
   for (const slot of [0, 1]) {

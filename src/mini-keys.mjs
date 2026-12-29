@@ -1,56 +1,6 @@
-import { Vector3 } from "three";
-
-// The keyboard and the reach targets share one transform. The desk is
-// slightly narrower than its local coordinates, but actors are not scaled.
-const top = 1.235,
-  deskWidth = 0.95;
 // Both landing spots are inside the fixed front lip (z = 1.10).
-const shared = { x: -0.57, z: 0.35, angle: 0.71, stretch: 1.12 };
-const lane = (slot) => (slot ? -0.46 : -1.40);
-const edge = 0.93;
-export function shareKeys(keys, amount) {
-  const turn = Math.min(1, amount * 1.5);
-  keys.rotation.y = 1.28 + (shared.angle - 1.28) * turn;
-  keys.position.set(
-    -0.27 + (shared.x + 0.27) * turn,
-    1.27,
-    0.47 + (shared.z - 0.47) * turn,
-  );
-  keys.scale.x = 1 + (shared.stretch - 1) * turn;
-}
-
-// Two small pairs of hands on the left and middle, adult hands on the right.
-// Resolve each key into torso space after leaning, so both poses hit the keys.
-const target = new Vector3();
-function reach(worker, seat, slot, beat, blend) {
-  const mini = slot < 2;
-  const { x, z, angle, stretch } = shared;
-  const c = Math.cos(angle),
-    s = Math.sin(angle);
-  for (const [i, hand] of worker.hands.entries()) {
-    const side = i ? 1 : -1;
-    const along =
-      ([-0.33, -0.04, 0.32][slot] + side * (mini ? -0.068 : 0.09)) * stretch;
-    const across = mini ? 0.09 : -0.05 + side * 0.105;
-    const press = (1 + beat * side) / 2;
-    target.set(
-      seat[0] + deskWidth * (x + along * c + across * s),
-      1.36 + (mini ? 0.1 : 0.19) + press * (mini ? 0.085 : 0.13),
-      seat[1] + z - along * s + across * c,
-    );
-    hand.position.lerp(worker.body.worldToLocal(target), blend);
-  }
-}
-
-export function leanToShare(worker, seat, amount, time, reduce) {
-  const turn = Math.min(1, amount * 1.5);
-  const beat = reduce ? 0 : Math.sin(time * 13);
-  worker.body.rotation.x = (0.165 + 0.018 * Math.abs(beat)) * turn;
-  worker.head.rotation.x -= 0.08 * turn;
-  // Allow the chair to swivel into position before stretching the arms.
-  const facing = Math.max(0, -Math.sin(worker.p.rotation.y));
-  reach(worker, seat, 2, beat, turn * Math.min(1, facing * 1.12));
-}
+const top = 1.235, deskWidth = 0.95, edge = 0.93;
+const lane = slot => slot ? -0.46 : -1.40;
 
 // Keep the ground spot reserved in OfficeTraffic during the hop. Store
 // the progress on the session actor, since roster polls can reorder meshes.
@@ -82,7 +32,6 @@ export function climb(
     if (old.slip < 1.08) return old;
     delete old.slip;
     old.amount = 0;
-    old.recovering = true;
   }
   if (old && reduce) delete old.slip;
   const target = up ? 1 : 0;
@@ -100,7 +49,6 @@ export function climb(
   perch.amount = amount;
   perch.typing = wantsKeys && up && amount === 1;
   perch.watching = watching;
-  if (perch.typing) delete perch.recovering;
   if (perch.typing && !reduce && dt > 0) {
     // Count only actual typing time. Stagger siblings and vary later
     // mishaps without tying the odds to the display's frame rate.
@@ -156,7 +104,6 @@ export function onDesk(worker, perch, seat, t, reduce) {
       0.44,
     );
   }
-  if (perch.typing) reach(worker, seat, slot, beat, 1);
 }
 
 // Windmill, slip backwards over the edge, squash on landing and spring up.

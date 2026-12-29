@@ -32,7 +32,7 @@ Manual turns take about a quarter second. The tour alternates close-ups and wide
 
 When a subagent joins, the manager steps into the aisle and opens a tiny door on its back. Siblings pop out one by one and return the same way after their sessions close. Refreshing restores an existing crew in place.
 
-Working minis hop onto the fixed edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Occasionally a mini loses its balance, lands beside the desk and hops back up if it still has work. Typing sounds start when its hands reach the keys.
+Working minis hop onto the fixed edge of the desk and balance on their toes to share their manager’s keyboard. Each desk fits two, with larger crews sharing additional desks in the same project. Occasionally a mini loses its balance, lands beside the desk and hops back up if it still has work. A working agent grips the keyboard and slides it into place. If interrupted, the agent leaves it where it stopped. Individual keys dip under each hand and spring back between taps. Typing sounds pause during the slide.
 
 Watch the minis when the team has a quiet moment. They sometimes play peekaboo beside the desk, follow the central aisle to the next row or visit a neighboring cubicle. Their manager steps out to beckon them home. They hop in surprise, hurry back and give a little nod. These trips are visual only. They leave tasks, messages and progress alone. Meetings, help requests and completed tasks take priority. **Settings → Reduce motion** keeps the minis at their desks.
 

@@ -17,7 +17,8 @@ import { seasonal } from "./seasonal.mjs";
 import { projectSigns } from "./project-signs.mjs";
 import { buildAnnex, createPippy } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
-import { climb, shareKeys, onDesk, leanToShare } from "./mini-keys.mjs";
+import { climb, onDesk } from "./mini-keys.mjs";
+import { Keyboard } from "./keyboard.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, miniVisits, talkingTogether, walksToMeeting } from "./meetings.mjs";
@@ -783,16 +784,11 @@ const colors = [0xff9873, 0xc9a1f9, 0xf48fb2, 0x73d4a7];
 const terminals = [];
 const swivels = [];
 const keyboards = [];
-const sharing = new Map();
-const miniTyping = new Set();
-function perchMini(worker, perch, time, reduce) {
-  const { bay, amount } = perch;
-  sharing.set(
-    bay,
-    Math.max(sharing.get(bay) ?? 0, perch.recovering ? 1 : amount),
-  );
-  onDesk(worker, perch, seats[bay], time, reduce);
-  if (perch.typing) miniTyping.add(bay);
+function perchMini(worker, actor, perch, time, reduce) {
+  onDesk(worker, perch, seats[perch.bay], time, reduce);
+  const keyboard = keyboards[perch.bay];
+  keyboard.occupied = true;
+  if (perch.typing) keyboard.use(worker, actor, perch.slot, time);
 }
 function terminal(pc, i) {
   // This canvas paints text only. It cannot execute terminal input.
@@ -1147,24 +1143,8 @@ function desk(x, z, i, owner = room) {
   box(pc, leaf, 0.46, 0.23, 0.55, 0.09, 0.045, 0.03);
   for (let j = 0; j < 5; j++)
     box(pc, 0x967881, -0.627, 0.76, -0.39 + j * 0.105, 0.01, 0.38, 0.046);
-  const keys = group(p, -0.27, 1.27, 0.47);
-  keys.rotation.y = 1.28;
-  box(keys, paper, 0, 0, 0, 1.03, 0.1, 0.47);
-  for (let j = 0; j < 3; j++)
-    for (let k = 0; k < 7; k++)
-      box(
-        keys,
-        j === 2 ? 0xe2b9a6 : 0xc99e92,
-        k * 0.13 - 0.39,
-        0.07,
-        j * 0.128 - 0.13,
-        0.106,
-        0.042,
-        0.097,
-      );
-  batch(keys);
-  movable(keys);
-  keyboards[i] = (amount) => shareKeys(keys, amount);
+  keyboards[i] = new Keyboard(p);
+  movable(keyboards[i].board);
   mug(p, 1.01, 1.18, -0.92, cup);
   // Share the robot's pivot without inheriting the desk's horizontal scale.
   const chair = group(owner, x + chairX, 0, z + chairZ);
@@ -1434,6 +1414,7 @@ export function enter(rows) {
   for (const a of rows) arrivals.set(a.id, true);
 }
 const clickMouse = mouseClicks();
+const keySound = new T.Vector3();
 let ear;
 const doorPoint = new T.Vector3(entranceX, 0, entranceZ);
 export function callForHelp(id) {
@@ -1615,7 +1596,7 @@ function exits(t, dt, reduce, returning, closing) {
     }
     if (a.visit?.key === "stand" && !a.leg) face(d.p, hatchYaw, dt, reduce);
     seatWorker(d, a);
-    if (perch) perchMini(d, perch, t, reduce);
+    if (perch) perchMini(d, a, perch, t, reduce);
   }
 }
 let outing = null;
@@ -1797,7 +1778,7 @@ function drawMinis(
         pats.has(a.id) ||
         cheerFor(a, t);
       const wantsKeys = !play && deskPose(a, interrupted) === "typing";
-      const waiting = typeCall(actor, a, wantsKeys && !!actor.perch?.typing, dt);
+      const waiting = typeCall(actor, a, wantsKeys && keyboards[bay].wasTyping(actor, slot), dt);
       const perch = climb(actor, home, bay, slot, wantsKeys && !waiting, dt, reduce, wantsKeys && waiting);
       if (!perch && !actor.pop)
         movement.update(actor, home, chat ?? play?.request, dt, reduce);
@@ -1856,7 +1837,7 @@ function drawMinis(
       m.eyes.forEach((e) => (e.scale.y = sleeping ? 0.1 : 1));
       gaze.add(actor, m, sleeping || rest === "doze" ? "sleep" : dialogue?.id === a.id ? "dialogue"
         : perch?.typing || perch?.watching ? "screen" : "free");
-      if (perch) perchMini(m, perch, s, reduce);
+      if (perch) perchMini(m, actor, perch, s, reduce);
       else if (
         !playing &&
         wave == null &&
@@ -1888,8 +1869,6 @@ function drawMinis(
         if (play?.reply) effect("reply", 0.2, 0, loudness(m.p.position));
         if (sleeping)
           audio.snoring = Math.max(audio.snoring, loudness(m.p.position));
-        if (perch?.typing)
-          audio.typing = Math.max(audio.typing, loudness(m.p.position));
       }
     });
   }
@@ -2306,8 +2285,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     effect("door", 0.9, 0, loudness(doorPoint));
     effect("bell", 0.9, 0.14, loudness(doorPoint));
   }
-  sharing.clear();
-  miniTyping.clear();
+  for (const keyboard of keyboards) keyboard.begin();
   const closing = new Map();
   for (const d of departures) {
     if (d.hatch) d.hatch.frame.visible = false;
@@ -2360,12 +2338,11 @@ export function draw(all, t, dt, labels, reduce, demo) {
   const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
   const audio = { typing: 0, speaking: 0, baby: 0, snoring: 0, listening: new Set() };
   const talking = drawMinis(all, popping, chats, seating, plans, t, dt, reduce, audio);
-  keyboards.forEach((set, i) => set(sharing.get(i) ?? 0));
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
   const seated = new Map(bays.map((b, i) => [b, agents[i]]));
   terminals.forEach((fn, i) => {
     if (!seated.has(i))
-      fn(miniTyping.has(i), reduce ? 3 : t, screens.get(i), demo);
+      fn(keyboards[i].users.length > 0, reduce ? 3 : t, screens.get(i), demo);
   });
   furnishings.forEach((apply, i) => apply(seated.get(i), t, reduce));
   for (const { index, bay } of slots.values())
@@ -2568,7 +2545,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
             showMessage(labels[i].message, t, false)),
       ),
       think = pose === "thinking",
-      waiting = typeCall(actor, agent, pose === "typing" && !walk, dt),
+      waiting = typeCall(actor, agent, pose === "typing" && keyboards[bays[i]].wasTyping(actor, 2), dt),
       work = pose === "typing" && !waiting,
       watching = (pose === "typing" && waiting) || (pose === "listening" && !!agent.toolEvent);
     gaze.add(actor, pets[i], sleeping || rest === "doze" ? "sleep" : addressing ? "dialogue"
@@ -2576,7 +2553,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const s = reduce ? 0 : t + i * 2,
       beat = Math.sin(s * 13);
     terminals[bays[i]](
-      work || watching || miniTyping.has(bays[i]),
+      work || watching || keyboards[bays[i]].users.length > 0,
       reduce ? 3 : t,
       screens.get(bays[i]),
       demo,
@@ -2679,11 +2656,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
       );
     } else body.rotation.z = sleeping ? 0.075 * Math.sin(s * 2) : 0;
     body.rotation.x = 0;
-    if (!calling) deskGesture(pets[i], watching ? "watching" : pose, s, reduce);
+    const atKeys = work && !walk && !calling && actor.position.equals(actor.home) &&
+      -Math.sin(p.rotation.y) > 0.88;
+    if (!calling) deskGesture(pets[i], watching || (work && !atKeys) ? "watching" : pose, s, reduce);
     seatWorker(pets[i], actor, bays[i]);
     relax(pets[i], rest, actor.quietTime);
-    if (work && sharing.has(bays[i]))
-      leanToShare(pets[i], seats[bays[i]], sharing.get(bays[i]), s, reduce);
+    if (atKeys) keyboards[bays[i]].use(pets[i], actor, 2, s);
     if (calling && play.reading >= 0) {
       if (play.reading > 2.25) {
         speakPose(pets[i], s, reduce, false);
@@ -2704,7 +2682,6 @@ export function draw(all, t, dt, labels, reduce, demo) {
     wakeUp(pets[i], actor, rest, dt, reduce);
     if (dt > 0) {
       if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));
-      if (work) audio.typing = Math.max(audio.typing, loudness(p.position));
 
       if (sleeping)
         audio.snoring = Math.max(audio.snoring, loudness(p.position));
@@ -2747,6 +2724,10 @@ export function draw(all, t, dt, labels, reduce, demo) {
     );
     labels[i].bubble.dataset.chat = other !== undefined ? "yes" : "no";
   });
+  for (const keyboard of keyboards) {
+    if (keyboard.animate(dt, reduce) && dt > 0)
+      audio.typing = Math.max(audio.typing, loudness(keyboard.board.getWorldPosition(keySound)));
+  }
   for (const [id, child] of popping) {
     const actor = movement.actors.get(child);
     if (!actor?.pop) continue;

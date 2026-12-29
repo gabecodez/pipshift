@@ -183,7 +183,7 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 ## Manage a team
 
-When a new baby joins, its manager steps away from the chair. The baby pops out of a small door on the manager’s back. When it needs to type, it hops onto the fixed desk. Two babies can share a manager’s angled keyboard. Larger teams use nearby desks. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
+When a new baby joins, its manager steps away from the chair. The baby pops out of a small door on the manager’s back. When it needs to type, it hops onto the fixed desk. A typist pulls the keyboard into reach. Two babies can share it with a manager, pressing individual keys. Larger teams use nearby desks. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
 
 After you review any pending results, babies whose sessions ended walk back and hop through the same door, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.
 

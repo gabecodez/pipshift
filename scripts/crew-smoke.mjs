@@ -114,6 +114,28 @@ try {
     assert(guest.visit && !guest.home && !guest.walking && !guest.onDesk);
     await settle(team, 65);
   }
+  // A real click calls back a peer visit without clearing the invitation.
+  const chat = team.map(a => a.id === "a" ? { ...a, talkingTo: "b" } : a);
+  assert((await run(chat, 50)).workers.some(a => a.visit));
+  await page.locator("#whistle").click();
+  await settle(chat, 48);
+  assert((await run(chat, 100)).workers.some(a => a.visit));
+  await settle(team, 65);
+  const idle = team.map(a => a.parentId != null ? { ...a, state: "idle" } : a);
+  const wandering = await run(idle, 50);
+  assert(wandering.workers.some(a => a.visit === "wander"));
+  await page.setViewportSize({width:375, height:720});
+  const whistle = page.getByRole("button", {name:/Whistle/});
+  await whistle.click();
+  await settle(idle, 72);
+  await page.setViewportSize({width:720, height:520});
+  await settle(team, 110);
+  const breakTime = team.map(a => a.id === "b" ?
+    { ...a, state:"idle", outing:{id:"coffee",kind:"snack"} } : a);
+  assert((await run(breakTime, 55)).workers.some(a => a.visit === "break"));
+  await whistle.click();
+  await settle(breakTime, 1, true);
+  await settle(team, 100);
   const parents = Array.from({ length: 6 }, (_, i) => ({
     ...manager, id: "manager" + i, project: i < 4 ? "Website" : "Mobile",
   }));

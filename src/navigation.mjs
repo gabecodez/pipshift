@@ -1,3 +1,4 @@
+import { DeskRecall } from "./recall.mjs";
 import { chairDistance } from "./chair.mjs";
 import { Vector3 } from "three";
 
@@ -378,6 +379,7 @@ export function relocate(home, dest) {
 // Complete a reserved leg before changing direction, even on disconnect.
 export class OfficeTraffic {
   traffic = new Traffic();
+  recall = new DeskRecall();
   actors = new Map();
 
   add(id, home, scale, enter) {
@@ -429,10 +431,11 @@ export class OfficeTraffic {
       traffic.park(a, a.position, a.scale);
       return;
     }
-    // A timed break reserves the whole route. If the tool finishes early,
-    // retrace only the portion already walked, starting at the current point.
-    if (a.leg === "visit" && a.visit?.key === "break" &&
-        visit?.key !== "break") {
+    // Turn around at the current position if the way back is clear.
+    // Hatch crossings and desk transfers always complete their own routes.
+    if (a.leg === "visit" && a.visit.key !== visit?.key &&
+        (a.visit.key === "break" || a.visit.key === "wander" ||
+          (this.recall.active && a.visit.key !== "stand" && !a.exiting))) {
       const claim = traffic.claims.get(a);
       const reached = a.visit.path.length - claim.path.length;
       const back = [a.position, ...a.visit.path.slice(0, reached + 1).reverse()];

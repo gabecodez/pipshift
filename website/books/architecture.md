@@ -98,6 +98,8 @@ Orca can also host Codex and OpenCode. The journal and the provider transcript m
 2. The bridge maps provider and handoff IDs to the desks the user sees. It sends a temporary `talkingTo` ID. The cue carries no message body.
 3. `src/bridge.mjs` drops a link when its peer is unavailable. `src/meetings.mjs` picks the visitor. `src/navigation.mjs` reserves the route, then `src/world.js` turns the two characters toward one another and alternates their talking poses.
 
+The whistle in `src/recall.mjs` pauses visual trips. Visitors retrace the path they walked as soon as it clears. The bridge keeps running.
+
 The small door also uses the traffic system. `src/homecoming.mjs` reserves space for the manager to stand in the aisle. The baby follows the same route in reverse on arrival. Each sibling waits its turn. Refreshing with an existing roster skips the entrance.
 
 ## From a state to a pose

@@ -22,6 +22,14 @@ function rays(worker, pulse, mini) {
   marks.scale.setScalar((mini ? 1.35 : 0.85) * pulse);
 }
 
+export function perkUp(worker, age, mini) {
+  if (age >= 0.6) return;
+  const pop = Math.sin(age * Math.PI / 0.6);
+  rays(worker, pop, mini);
+  worker.head.rotation.x -= 0.18 * pop;
+  worker.eyes.forEach(eye => { eye.scale.y += 0.22 * pop; });
+}
+
 export function beckon(worker, age) {
   const { body, head, mouth, hands, eyes } = worker;
   const beat = Math.sin(age * 9);

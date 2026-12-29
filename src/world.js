@@ -21,7 +21,7 @@ import { climb, onDesk, keyTurns } from "./mini-keys.mjs";
 import { lapWork } from "./laptop.mjs";
 import { Keyboard } from "./keyboard.mjs";
 import { runRoundups } from "./roundup.mjs";
-import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
+import { perkUp, speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
 import { meetingGroups, miniVisits, talkingTogether, walksToMeeting } from "./meetings.mjs";
 import { deskScreens, monitorRows, monitorText } from "./monitor.mjs";
 import { cushion, backrest, sit } from "./chair.mjs";
@@ -1613,6 +1613,15 @@ function exits(t, dt, reduce, returning, closing) {
     if (perch) perchMini(d, a, perch, t, reduce);
   }
 }
+// This command only affects the local simulation. Keep tasks, completions,
+// meeting bookings, arrivals and hatch crossings on their original clocks.
+export function whistle() {
+  movement.recall.ring();
+  outing = null;
+  arcadeRequest = gymRequest = false;
+  effect("whistle", 0.85);
+}
+
 let outing = null;
 const seenBreaks = new Map();
 export function breakVisitor() {
@@ -1728,6 +1737,39 @@ function breaks(agents, groups, t, bays, plans, busy, reduce) {
   }
 }
 
+// Both sizes use the same local hand coordinates and sip clock.
+function refreshment(worker, trip, snack, atStation, holding, dt, reduce) {
+  const { p, hands, head, eyes } = worker;
+  // Reach, turn back toward the room and lift the snack or cup to the mouth.
+  const prop = snack ? worker.cookie : worker.cup;
+  const drinking = cupLift(atStation);
+  const lift = reduce
+    ? 0
+    : snack
+      ? Math.max(0, Math.sin((atStation - 1) * 4))
+      : drinking;
+  hands[1].position.set(
+    0.29 - 0.22 * lift,
+    1.49 + 0.3 * lift,
+    holding ? 0.63 : 0.92,
+  );
+  if (dt > 0 && holding && !snack && sip(trip, drinking))
+    effect("drink", 0.45, 0, loudness(p.position), trip.sipIndex);
+  prop.position.copy(hands[1].position);
+  prop.position.y += 0.16;
+  prop.position.z += 0.12;
+  prop.rotation.x = snack ? 0 : -0.78 * lift;
+  prop.scale.setScalar(
+    snack && !reduce
+      ? Math.max(0.46, 1 - 0.26 * Math.floor(atStation / 1.5))
+      : 1,
+  );
+  if (lift > 0.72) eyes.forEach((eye) => (eye.scale.y = 0.14));
+  head.rotation.x = 0.1 * lift;
+  if (dt > 0 && holding && snack && (atStation + 0.9) % 1.5 < 0.22)
+    effect("bite", 1.23, 0, loudness(p.position));
+}
+
 // A manager keeps a small, animated crew by the cubicle even while visiting a peer.
 function drawMinis(
   agents,
@@ -1775,6 +1817,7 @@ function drawMinis(
       m.index = index;
       included[index] = m;
       m.dress(a);
+      m.cup.visible = m.cookie.visible = false;
       const { home, interrupted, typing, watching } = requests[i];
       const actor = requests[i].actor ??
         movement.add(a.id, home, miniScale, arrivals.has(a.id) && !reduce);
@@ -1817,7 +1860,7 @@ function drawMinis(
           ? completions.wave(a, t)
           : null;
       const quiet =
-        m.p.visible &&
+        !movement.recall.active && m.p.visible &&
         !actor.leg &&
         !actor.visit &&
         !play &&
@@ -1877,6 +1920,12 @@ function drawMinis(
         deskGesture(m, pose, s, reduce);
       relax(m, rest, actor.quietTime);
       if (playing) toddle(m, actor, play, s);
+      if (play?.treat && play.eating != null && actor.visit === play.request && !actor.leg) {
+        const snack = play.treat === "snack";
+        const holding = play.eating > 0.45;
+        (snack ? m.cookie : m.cup).visible = holding;
+        refreshment(m, play.request, snack, play.eating, holding, dt, reduce);
+      }
       if (play?.reading >= 0) {
         if (play.reading < 1.55) {
           speakPose(m, s, reduce, false);
@@ -1895,6 +1944,7 @@ function drawMinis(
       affection(m, a, reduce);
       snore(m, sleeping, s, reduce);
       wakeUp(m, actor, rest, dt, reduce);
+      if (movement.recall.active && !reduce) perkUp(m, movement.recall.age, true);
       if (dt > 0 && actor.visible) {
         if (play?.reply) effect("reply", 0.2, 0, loudness(m.p.position));
         if (sleeping)
@@ -1905,7 +1955,7 @@ function drawMinis(
   for (let i = used; i < minis.length; i++) minis[i].p.visible = false;
   // Mini conversations use their actual positions in the aisle.
   const family = new Map();
-  if (!used) return family;
+  if (!used || movement.recall.active) return family;
   const ready = a => {
     const actor = movement.actors.get(a.id);
     if (!actor?.visible || actor.leg || actor.perch || arrivals.has(a.id)) return false;
@@ -2274,6 +2324,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   kettle(reduce ? 0 : t);
   animateItems(reduce);
+  const { recall } = movement;
+  recall.tick(movement.actors, dt);
   const seating = layout(all);
   const meetingRooms = seating.sections;
   // Keep the last occupied strip clear until the hatch return or move
@@ -2364,7 +2416,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (actor.visit) visits.set(i, actor.visit);
   }
   // Actual conversations, requests and celebrations take priority over play.
-  const contests = disputes.update(agents, upgrades, t, reduce);
+  const contests = recall.active ? new Map() : disputes.update(agents, upgrades, t, reduce);
   const busy = new Set([...pats.keys(), ...hosts]);
   if (dialogue) busy.add(dialogue.id);
   for (const [guest, trip] of contests) {
@@ -2376,14 +2428,16 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (cheerFor(a, t)) busy.add(a.id);
   }
   if (outing) busy.add(outing.uid);
-  const chats = miniVisits(all);
+  const chats = recall.active ? new Map() : miniVisits(all);
   const listeners = new Set(chats.values());
   for (const [visitor, host] of chats) {
     if (hosts.has(host)) chats.delete(visitor);
     busy.add(visitor);
     busy.add(host);
   }
-  const plans = runRoundups(all, seating, movement, t, reduce, busy, preview);
+  const plans = runRoundups(all, seating, movement, t, reduce, busy, preview, {
+    kitchen: upgrades.kitchen && !preview, recall: recall.active,
+  });
   const audio = { typing: 0, speaking: 0, baby: 0, snoring: 0, listening: new Set() };
   const talking = drawMinis(all, popping, chats, seating, plans, t, dt, reduce, audio);
   const screens = deskScreens(all, agents, slots, reduce ? 0 : t, bays);
@@ -2400,8 +2454,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
   for (const { index, bay } of slots.values())
     if (!computers.has(bay)) computers.set(bay, index);
   plaques.forEach((apply, i) => apply(seated.get(i)));
-  const groups = meetingGroups(agents);
-  breaks(agents, groups, t, bays, plans, busy, reduce);
+  const groups = recall.active ? agents.map((_, i) => [i]) : meetingGroups(agents);
+  if (!recall.active) breaks(agents, groups, t, bays, plans, busy, reduce);
   if (outing && (hosts.has(outing.uid) || listeners.has(outing.uid))) outing = null;
   animateLounge(t, (outing?.lounge && outing.couch == null) || started.has("Arcade"), reduce);
   for (const weight of gym.weights) weight.visible = false;
@@ -2559,7 +2613,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     const addressing = dialogue?.id === agent.id || !!hatch;
     const other = talking.get(i);
     const dancing =
-      party != null &&
+      !recall.active && party != null &&
       !addressing &&
       !away &&
       !cheering &&
@@ -2569,7 +2623,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       !pats.has(agent.id) &&
       canDance(agent);
     const quiet =
-      !dancing &&
+      !recall.active && !dancing &&
       !cheering &&
       !play &&
       !addressing &&
@@ -2669,34 +2723,8 @@ export function draw(all, t, dt, labels, reduce, demo) {
         0.56,
       );
     }
-    if (stop && !training && !gaming) {
-      // Reach, turn back toward the room and lift the snack or cup to the mouth.
-      const prop = outing.snack ? pets[i].cookie : pets[i].cup;
-      const drinking = cupLift(atStation);
-      const lift = reduce
-        ? 0
-        : outing.snack
-          ? Math.max(0, Math.sin((atStation - 1) * 4))
-          : drinking;
-      hands[1].position.set(
-        0.29 - 0.22 * lift,
-        1.49 + 0.3 * lift,
-        holding ? 0.63 : 0.92,
-      );
-      if (dt > 0 && holding && !outing.snack && sip(outing, drinking))
-        effect("drink", 0.45, 0, loudness(p.position), outing.sipIndex);
-      prop.position.copy(hands[1].position);
-      prop.position.y += 0.16;
-      prop.position.z += 0.12;
-      prop.rotation.x = outing.snack ? 0 : -0.78 * lift;
-      prop.scale.setScalar(
-        outing.snack && !reduce
-          ? Math.max(0.46, 1 - 0.26 * Math.floor(atStation / 1.5))
-          : 1,
-      );
-      if (lift > 0.72) eyes.forEach((eye) => (eye.scale.y = 0.14));
-      head.rotation.x = 0.1 * lift;
-    }
+    if (stop && !training && !gaming)
+      refreshment(pets[i], outing, outing.snack, atStation, holding, dt, reduce);
     if (walk) {
       body.rotation.z = 0.085 * beat;
       hands.forEach(
@@ -2728,13 +2756,12 @@ export function draw(all, t, dt, labels, reduce, demo) {
     else if (gaming) playArcade(pets[i], atStation, reduce);
     snore(pets[i], sleeping, s, reduce);
     wakeUp(pets[i], actor, rest, dt, reduce);
+    if (recall.active && !reduce) perkUp(pets[i], recall.age, false);
     if (dt > 0) {
       if (calling && play.call) effect("call", 0.42, 0, loudness(p.position));
 
       if (sleeping)
         audio.snoring = Math.max(audio.snoring, loudness(p.position));
-      if (holding && outing.snack && (atStation + 0.9) % 1.5 < 0.22)
-        effect("bite", 1.23, 0, loudness(p.position));
     }
     labels[i].bubble.classList.toggle("travelling", away);
     const { bubble, message, tag } = labels[i];

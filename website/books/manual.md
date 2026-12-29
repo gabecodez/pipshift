@@ -185,7 +185,9 @@ Use HTTPS or the local loopback office. Grant microphone permission only when yo
 
 When a new baby joins, its manager steps away from the chair. The baby pops out of a small door on the manager’s back. When it needs to type, it hops onto the fixed desk. A typist pulls the keyboard into reach. Two babies can share it with a manager, pressing individual keys. The rest open laptops on the floor nearby. Use **Agents** to find a specific baby. A paper report signals a review and sends no messages or approvals.
 
-After you review any pending results, babies whose sessions ended walk back and hop through the same door, one by one. The manager waits for the last baby before leaving. Reduced motion skips this animation.
+Idle babies can roam and visit the kitchen while their manager works. After review, closed sessions return through the hatch. Reduced motion skips these trips.
+
+Tap the pink **Whistle** near **Activity** to bring everyone back to their desks. After eight seconds together, routines resume. Tasks and bookings continue. Mute silences the whistle.
 
 {{hierarchy}}
 

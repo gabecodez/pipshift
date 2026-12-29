@@ -4,6 +4,7 @@ These recordings from Freesound are dedicated to the public domain under [CC0 1.
 
 | File | Source | Creator | Start | Length |
 | --- | --- | --- | --- | --- |
+| whistle.wav | [Attention Whistle](https://freesound.org/people/OwlStorm/sounds/320140/) | OwlStorm | 0 s | 0.727 s |
 | keys.wav | [Keyboard Typing 10](https://freesound.org/people/grcekh/sounds/546167/) | grcekh | 1.16 s | 8.00 s |
 | hey.wav | [hey](https://freesound.org/people/pinko2021/sounds/568608/) | pinko2021 | 0.98 s | 0.57 s at 1.16× |
 | yay.wav | [Small group cheering](https://freesound.org/people/dr_skitz/sounds/353923/) | dr_skitz | 0 s | 2.95 s at 1.62× |

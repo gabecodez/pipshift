@@ -1780,14 +1780,21 @@ dialog:has(.desk-access) h2 { margin-bottom:10px; }
 }
 
 /* The live notebook leaves the scene interactive while it is open. */
-#activity, #activity-drawer {
+#activity, #whistle, #activity-drawer {
   position:fixed; left:max(12px,env(safe-area-inset-left)); z-index:42;
   font:17px Pixel,monospace; border:3px solid var(--ink);
   background:var(--paper); box-shadow:0 4px #594574;
 }
 #activity { top:calc(50% - 28px); height:auto; flex-direction:column; gap:2px; padding:8px 6px; font-size:14px; }
 #activity svg { width:26px; height:26px; }
-#activity:hover { background:#ffe3a6; }
+#whistle { top:calc(50% + 49px); width:46px; height:44px; padding:0; }
+#whistle svg { width:30px; height:30px; }
+#whistle:active { translate:0 3px; box-shadow:0 1px #594574; }
+@media(max-width:600px) { #whistle { top:calc(50% + 31px); } }
+@media(max-height:500px) { #whistle { top:calc(50% - 26px); left:99px; } }
+@media(max-height:500px) and (max-width:600px) { #whistle { left:66px; } }
+#activity[aria-expanded=true] + #whistle, .preview #whistle { display:none; }
+#whistle:hover, #activity:hover { background:#ffe3a6; }
 #activity-drawer {
   top:50%; transform:translateY(-50%); width:min(326px,calc(100vw - 28px));
   max-height:min(650px,calc(100dvh - 210px)); background:#eee3f6;
@@ -1984,7 +1991,7 @@ dialog.choose-agent[open] {
 
 /* Keep the two turn arrows within reach during a cinematic pass. */
 #cinema[aria-pressed=true] { background:#9ce0cc }
-body.cinematic :is(header, nav, #activity) { visibility:hidden }
+body.cinematic :is(header, nav, #activity, #whistle) { visibility:hidden }
 body.cinematic aside > button:not(#turnLeft,#turnRight,#cinema) { display:none }
 body.cinematic aside #turnLeft::before { display:none }
 body.cinematic aside { bottom:calc(20px + env(safe-area-inset-bottom)) }

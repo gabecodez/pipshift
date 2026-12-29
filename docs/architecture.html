@@ -186,6 +186,7 @@
 <li>The bridge maps provider and handoff IDs to the desks the user sees. It sends a temporary <code>talkingTo</code> ID. The cue carries no message body.</li>
 <li><code>src/bridge.mjs</code> drops a link when its peer is unavailable. <code>src/meetings.mjs</code> picks the visitor. <code>src/navigation.mjs</code> reserves the route, then <code>src/world.js</code> turns the two characters toward one another and alternates their talking poses.</li>
 </ol>
+<p>The whistle in <code>src/recall.mjs</code> pauses visual trips. Visitors retrace the path they walked as soon as it clears. The bridge keeps running.</p>
 <p>The small door also uses the traffic system. <code>src/homecoming.mjs</code> reserves space for the manager to stand in the aisle. The baby follows the same route in reverse on arrival. Each sibling waits its turn. Refreshing with an existing roster skips the entrance.</p>
 <h2 id="from-a-state-to-a-pose">From a state to a pose</h2>
 <p>Read <code>src/activity.mjs</code> first. Its <code>deskPose</code> function chooses a short pose name from the report and any interruptions.</p>

@@ -1,3 +1,4 @@
+import whistle from "./fx/whistle.wav";
 import arcade from "./fx/arcade.wav";
 import clock from "./fx/clock.wav";
 import cooler from "./fx/cooler.wav";
@@ -25,7 +26,7 @@ import snore from "./fx/snore.wav";
 // Audio is embedded at build time. Credits and edits are in fx/README.md.
 // Pool by activity so a roomful of typists never starts dozens of loops.
 const clips = {
-  arcade, clock, cooler, espresso, fridge, fruit, meeting, paper, pet, screen, sink, weights,
+  whistle, arcade, clock, cooler, espresso, fridge, fruit, meeting, paper, pet, screen, sink, weights,
   drink,
   hey,
   yay,
@@ -39,7 +40,7 @@ const clips = {
   babble,
 };
 const levels = {
-  arcade: 0.088, clock: 0.07, cooler: 0.13, espresso: 0.084, fridge: 0.1,
+  whistle: 0.095, arcade: 0.088, clock: 0.07, cooler: 0.13, espresso: 0.084, fridge: 0.1,
   fruit: 0.08, meeting: 0.06, paper: 0.06, pet: 0.085, screen: 0.06, sink: 0.104, weights: 0.12,
   drink: 0.185,
   hey: 0.15,
@@ -121,6 +122,7 @@ export async function effect(
     return;
   }
   sound.playbackRate.value =
+    key === "whistle" ||
     key === "yay" ||
     key === "hey" ||
     key === "drink"

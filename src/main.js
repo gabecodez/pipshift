@@ -37,6 +37,7 @@ import {
   turnCamera,
   cinematic,
   callForHelp,
+  whistle,
   focusProject,
   focusAgent,
   queueFace,
@@ -70,6 +71,7 @@ const $ = (s) => document.querySelector(s),
   modal = $("dialog"),
   section = $("section");
 const icons = {
+  whistle: "M2 11h3V9h7V7h3v2h2V7h5v5h-5l-2 2v3h-2v2H5v-2H3v-3H2z M7 13h3v3H7z M9 6L7 3m6 2V1m4 4 2-3",
   reception: "M3 17v-2a9 9 0 0 1 18 0v2z M2 20h20M12 6V3M9 3h6",
   talk: "M9 3H15V14H9ZM5 10V15H7V17H17V15H19V10M12 17V21M8 21H16",
   agents: "M3 7h3V4h3v3h5V4h3v3h3v12H3z M7 12v2m8-2v2m-5 2h2",
@@ -99,6 +101,7 @@ function icon(id) {
     '" fill="' +
     ({
       reception: "#ffbf58",
+      whistle: "#ff8491",
       board: "#ffdd76",
       design: "#ff9cae",
       studio: "#ffac8b",
@@ -780,6 +783,15 @@ const moveCamera = cameraControls({
   stop: () => setMovie(false, true),
   blocked: () => preview || firstTour || modal.open || !$("#activity-drawer").hidden,
 });
+$("#whistle").onclick = () => {
+  setMovie(false);
+  whistle();
+  if (paused) notify("Returning to desks when motion resumes");
+  else if (reduce) notify("Back to desks!");
+  else $("#whistle svg").animate(
+    ["rotate(0)", "rotate(-16deg)", "rotate(12deg)", "rotate(-6deg)", "rotate(0)"]
+      .map(transform => ({ transform })), { duration: 420 });
+};
 $("#fit").onclick = () => {
   setMovie(false);
   resetCamera();

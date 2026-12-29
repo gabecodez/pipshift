@@ -62,8 +62,8 @@ export function approachChair(d, manager, traffic) {
   d.approach = { key: "homecoming", path: route, speed: 3.8 };
 }
 
-// Reserve the same path in reverse, including the overflow aisle. The
-// normal return leg starts only after the hatch animation lands the mini.
+// Reserve the full return route before the hatch opens. The mini starts
+// walking only after it lands.
 export function beginPop(actor, manager, traffic) {
   const path = chairRoute(actor, manager, traffic);
   if (!path || !traffic.start(actor, [...path].reverse(), actor.scale)) return false;

@@ -1,5 +1,4 @@
 """Project identities stay independent of launch permissions and agent IDs."""
-from collections import Counter
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -38,7 +37,6 @@ def venue(row):
 def seating(rows):
     """Mirror navigation.layout. Each project starts a new pair of cubicles."""
     groups = {}
-    children = Counter(a.get("parentId") for a in rows)
     for a in rows:
         if not a.get("parentId"):
             key = (a.get("projectId"), a.get("project"))
@@ -48,5 +46,5 @@ def seating(rows):
     for ids in groups.values():
         count += count % 2
         seats.update((uid, count + i + 1) for i, uid in enumerate(ids))
-        count += sum(max(1, (children[uid] + 1) // 2) for uid in ids)
+        count += len(ids)
     return seats, [venue(i) for i in range(max(2, (count + 1) // 2))]

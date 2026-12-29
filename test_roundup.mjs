@@ -4,6 +4,7 @@ import { Vector3 } from "three";
 import {
   layout,
   miniHome,
+  miniScale,
   OfficeTraffic,
   columns,
   rowZ,
@@ -31,7 +32,7 @@ function office(counts) {
   }
   for (const m of managers) motion.add(m.id, home(m.id), 1);
   for (const [id, { bay, slot }] of layout(rows).slots)
-    motion.add(id, miniHome(seat(bay), slot), 0.52);
+    motion.add(id, miniHome(seat(bay), slot), miniScale).family = bay;
   const gone = [];
   function depart(id) {
     gone.push(motion.depart(id));
@@ -78,7 +79,7 @@ function office(counts) {
       for (const [i, a] of actors.entries())
         for (const b of actors.slice(i + 1))
           assert(
-            a.position.distanceTo(b.position) >=
+            Math.hypot(a.position.distanceTo(b.position), (a.hop || 0) - (b.hop || 0)) >=
               (a.scale + b.scale) * 1.03 - 1e-6,
             "actors overlap at " + t,
           );
@@ -131,7 +132,7 @@ test("one manager call and one staggered reply per returning baby", () => {
   assert.equal(cues.length, 3);
 });
 
-test("crowded rows and overflow bays take turns without collisions", () => {
+test("siblings around one crowded desk take turns without collisions", () => {
   const o = office([5, 2, 2, 2, 2, 2]);
   const active = new Set();
   o.run(145, {

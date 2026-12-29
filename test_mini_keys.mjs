@@ -1,70 +1,50 @@
+import { lapWork } from "./src/laptop.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Group, Vector3 } from "three";
-import { climb, onDesk } from "./src/mini-keys.mjs";
+import { climb, keyTurns, onDesk } from "./src/mini-keys.mjs";
 import { Keyboard } from "./src/keyboard.mjs";
 import {
   layout,
   miniHome,
+  miniScale,
   OfficeTraffic,
   columns,
   rowZ,
 } from "./src/navigation.mjs";
 import { runRoundups } from "./src/roundup.mjs";
 
-test("five typing siblings share one keyboard per bay and keep their landing spots", () => {
+test("two siblings keep their keyboard spots while the others work on laptops", () => {
   const parent = { id: 0, state: "active" };
-  const crew = Array.from({ length: 5 }, (_, i) => ({
-    id: i + 1,
-    parentId: 0,
-    state: "working",
-  }));
-  const all = [parent, ...crew],
-    seating = layout(all),
-    room = new OfficeTraffic();
-  const keyboards = new Map();
+  const crew = Array.from({length:5}, (_,i) => ({ id:i+1, parentId:0, state:"working" }));
+  const all = [parent, ...crew], seating = layout(all), room = new OfficeTraffic();
+  const seat = [columns[0], rowZ(0)];
   room.add(0, new Vector3(-2.62, 0, -2.73), 1);
-  for (const mini of crew) {
-    const { bay, slot } = seating.slots.get(mini.id);
-    const seat = [columns[bay % 2], rowZ(Math.floor(bay / 2))];
-    const home = miniHome(seat, slot);
-    const actor = room.add(mini.id, home, 0.52);
-    assert.equal(climb(actor, home, bay, slot, true, 0.2, false).typing, false);
-    const perch = climb(actor, home, bay, slot, true, 0.27, false);
-    assert(perch.typing);
-    if (!keyboards.has(bay)) {
-      const desk = new Group();
-      desk.scale.x = 0.95;
-      desk.position.set(seat[0], 0, seat[1]);
-      keyboards.set(bay, new Keyboard(desk));
+  const requests = crew.map(a => {
+    const { bay, slot } = seating.slots.get(a.id);
+    assert.equal(bay, 0);
+    const actor = room.add(a.id, miniHome(seat, slot), miniScale);
+    assert(actor.visible);
+    return { actor, typing: true, spot: slot };
+  });
+  const typed = new Set();
+  for (let i=0; i<500; i++) {
+    if (i === 115) requests.reverse();
+    const turns = keyTurns(requests, []);
+    const perches = new Set();
+    for (const { actor } of requests) {
+      const perch = climb(actor, actor.home, 0, turns.get(actor), turns.has(actor), 0.05, false);
+      if (!perch) continue;
+      assert(!perches.has(perch.slot));
+      assert([0,1].includes(perch.slot));
+      perches.add(perch.slot);
+      if (perch.typing) typed.add(actor);
     }
-    const keys = keyboards.get(bay);
-    const p = new Group(),
-      body = new Group(),
-      hands = [new Group(), new Group()];
-    p.position.copy(home);
-    p.scale.setScalar(0.52);
-    p.add(body);
-    body.add(...hands);
-    const worker = { p, body, hands, feet: [new Group(), new Group()], head: new Group() };
-    onDesk(worker, perch, seat, 1, false);
-    keys.use(worker, actor, slot, 1);
-    keys.animate(0, true);
-    for (const hand of hands) {
-      const tip = keys.board.worldToLocal(hand.getWorldPosition(new Vector3()));
-      assert(Math.abs(tip.x) < 0.5 && Math.abs(tip.z) < 0.235);
-      assert(tip.x < 0.1 && tip.y > 0.15 && tip.y < 0.29);
-    }
-    assert(actor.position.equals(home));
-    assert(p.position.y > 1.2);
   }
-  assert.equal(keyboards.size, 3);
-  for (const t of [0, 2, 6])
-    assert.equal(runRoundups(all, seating, room, t, false, new Set()).size, 0);
-  const first = room.actors.get(1);
-  assert.equal(climb(first, first.home, 0, 0, false, 0.1, false).typing, false);
-  assert.equal(climb(first, first.home, 0, 0, false, 0.4, false), null);
-  assert(room.actors.get(2).perch.typing);
+  assert.equal(typed.size, 2);
+  assert.equal(keyTurns(requests, []).size, 2);
+  assert.equal(seating.desks, 1);
+  assert.equal(runRoundups(all, seating, room, 6, false, new Set()).size, 0);
 });
 
 test("walking, leaving and reduced motion never produce phantom typing", () => {
@@ -159,4 +139,24 @@ test("both perches and all four shared keyboard corners fit the original tableto
       assert.equal(p.position.y, 1.235 + 1.03 * Math.sin(Math.PI));
     }
   }
+});
+
+test("a laptop opens, pauses between tool calls and stays off a reused rig", () => {
+  const worker = { p: new Group(), body: new Group(), head: new Group(),
+    hands: [new Group(), new Group()], feet: [new Group(), new Group()] };
+  const actor = {};
+  lapWork(worker, actor, 1, 0.1, false, true, false);
+  const { base, hinge, keys } = worker.laptop;
+  assert(base.visible && !actor.laptopTyping && hinge.rotation.x < 0);
+  lapWork(worker, actor, 2, 0.35, false, true, false);
+  assert(actor.laptopTyping && hinge.rotation.x > 0);
+  assert.notEqual(keys[0].position.y, keys[1].position.y);
+  lapWork(worker, actor, 3, 0.1, false, true, true);
+  assert(!actor.laptopTyping && base.visible);
+  assert.equal(keys[0].position.y, keys[1].position.y);
+  lapWork(worker, {}, 4, 0, false, false, false);
+  assert(!base.visible);
+  lapWork(worker, {}, 5, 0, true, true, false);
+  assert(base.visible && hinge.rotation.x > 0);
+  assert.equal(keys[0].position.y, keys[1].position.y);
 });

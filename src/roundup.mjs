@@ -24,18 +24,19 @@ function start(manager, crew, slots, motion, busy, round, lastRow) {
   const { actors, traffic } = motion;
   const path = roundupPath(manager.home);
   if (!traffic.canStart(manager, path)) return;
-  // Rotate through overflow bays. A busy sibling can sit this turn out.
-  const pairs = new Map();
+  // Pick a different pair from the same cubicle on each excursion.
+  const availableKids = [];
   for (const a of crew) {
     const actor = actors.get(a.id);
     if (!available(a, actor, busy) || !atDesk(actor)) continue;
     const { bay, slot } = slots.get(a.id);
-    if (!pairs.has(bay)) pairs.set(bay, []);
-    pairs.get(bay).push({ id: a.id, actor, slot, bay });
+    availableKids.push({ id: a.id, actor, slot, bay });
   }
-  if (!pairs.size) return;
-  const pair = [...pairs.values()][round % pairs.size];
-  const turn = Math.floor(round / pairs.size);
+  if (!availableKids.length) return;
+  const pairs = Math.ceil(availableKids.length / 2);
+  const start = (round % pairs) * 2;
+  const pair = availableKids.slice(start, start + 2);
+  const turn = Math.floor(round / pairs);
   if (turn % 2) pair.reverse();
   const kids = [];
   let excursion = false;

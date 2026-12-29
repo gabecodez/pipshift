@@ -45,6 +45,7 @@ export class Keyboard {
     this.depth = new Float32Array(21);
     this.previous = new Float32Array(21).fill(-1);
     this.paint();
+    this.blocked = new Set();
     this.users = [];
     this.last = [];
     this.begin();
@@ -78,6 +79,7 @@ export class Keyboard {
     this.depth.fill(0);
     [this.last, this.users] = [this.users, this.last];
     this.users.length = 0;
+    this.blocked.clear();
     this.occupied = false;
   }
 

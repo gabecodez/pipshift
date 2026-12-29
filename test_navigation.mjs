@@ -11,6 +11,7 @@ import {
   playPath,
   roundupPath,
   layout,
+  floorPlan,
   rowVenue,
   venueRow,
   tableCenter,
@@ -141,7 +142,7 @@ test("all chair, meeting, kitchen and exit routes clear the walls, counters and 
   }
 });
 
-test("overflow minis have individual bays outside traffic lanes", () => {
+test("large crews stay at their manager’s desk without reserving extra bays", () => {
   const { slots, desks } = layout([
     { id: 1 },
     { id: 2 },
@@ -150,7 +151,8 @@ test("overflow minis have individual bays outside traffic lanes", () => {
       parentId: (id % 2) + 1,
     })),
   ]);
-  assert.equal(desks, 5);
+  assert.equal(desks, 2);
+  for (const [id, place] of slots) assert.equal(place.bay, (id - 3) % 2);
   assert.equal(
     new Set([...slots.values()].map((s) => JSON.stringify(s))).size,
     9,
@@ -230,7 +232,7 @@ test("roster swaps and counter trips can finish without crossing occupied chairs
   assert(people[0].position.equals(positions[0]));
 });
 
-test("mixed crews retain roster indices and allocate overflow by manager order", () => {
+test("mixed crews retain roster indices and share the correct manager desk", () => {
   const lead = { id: 0 },
     peer = { id: 1 };
   const minis = [1, 0, 1, 0, 1, 0].map((parentId, i) => ({
@@ -239,8 +241,8 @@ test("mixed crews retain roster indices and allocate overflow by manager order",
   }));
   const { crews, slots } = layout([lead, peer, ...minis]);
   assert.deepEqual(crews.get(0), [minis[1], minis[3], minis[5]]);
-  assert.deepEqual(slots.get(7), { index: 7, bay: 2, slot: 0 });
-  assert.deepEqual(slots.get(6), { index: 6, bay: 3, slot: 0 });
+  assert.deepEqual(slots.get(7), { index: 7, bay: 0, slot: 2 });
+  assert.deepEqual(slots.get(6), { index: 6, bay: 1, slot: 2 });
 });
 
 test("two full conference rooms and a hall pair can arrive and return independently", () => {
@@ -280,12 +282,12 @@ test("project bays stay together across interleaved rows, minis and duplicate na
   }));
   for (let i = 0; i < 5; i++) agents.push({ id: "kid" + i, parentId: "b" });
   const { bays, sections, slots } = layout(agents);
-  assert.deepEqual(bays, [0, 4, 1, 8, 5, 2]);
+  assert.deepEqual(bays, [0, 4, 1, 6, 5, 2]);
   assert.deepEqual(
     sections.map((g) => g.name),
-    ["One", "One", "Two", "Two", "Three"],
+    ["One", "One", "Two", "Three"],
   );
-  assert.equal(slots.get("kid4").bay, 7);
+  assert.equal(slots.get("kid4").bay, 4);
   assert.equal(sections[2].people.length, 7);
   const same = layout(
     ["a", "b"].map((id) => ({ id, project: "app", projectId: id })),
@@ -327,5 +329,24 @@ test("expanded offices keep the automatic door on the perimeter with both halls 
       if (s.edge === -9.6) assert(s.b <= -1.65 || s.a >= 1.65);
     }
     assert(spans.some(s => s.side === "east" && s.edge === 23.45));
+  }
+});
+
+test("large sibling groups get open floor without taking desks or obstructing the aisles", () => {
+  const managers = ["a","b","c"].map(id => ({id}));
+  const children = managers.slice(0,2).flatMap(({id}) =>
+    Array.from({length: 34}, (_, k) => ({id: id + k, parentId:id})));
+  const plan = layout([...managers,...children]);
+  assert.equal(plan.desks, 3);
+  assert.deepEqual([...floorPlan(plan)], [1,2]);
+  assert.deepEqual(plan.bays, [0,1,6]);
+  const points = [];
+  for (const {bay, slot} of plan.slots.values()) {
+    assert(bay === 0 || bay === 1);
+    const pos = miniHome(seats[bay], slot);
+    assert(Math.abs(pos.x) > 1.57);
+    assert(points.every(p => p.distanceTo(pos) > 1.07));
+    for (let row = 0; row < 3; row++) assert(Math.abs(pos.z - rowZ(row) - 4.96) > 1.56);
+    points.push(pos);
   }
 });

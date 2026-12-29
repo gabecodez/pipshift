@@ -45,7 +45,7 @@ export function monitorRows(screen) {
   return rows;
 }
 
-// Minis use their manager's CRT or the overflow desk beside their bay.
+// Every sibling shares the manager's CRT, including helpers using laptops.
 export function deskScreens(all, managers, slots, t, bays = []) {
   const feeds = new Map();
   function add(desk, agent) {

@@ -207,13 +207,13 @@ export function buildAnnex({
     });
     const backdrop = box(screen, ink, 0, 0, 0.255, 4.96, 2.23, 0.04);
     backdrop.userData.personal = true;
-    function update(section, preview, count) {
+    function update(section, preview, count, meetingRoom) {
       divide.visible = !!(row && section?.start === row);
       const start = section?.start === row;
       const named = start && (section.name || row > 0 || count > section.end);
       wallSign(!preview && named ? section.label : null);
-      backdrop.visible = upgrades.extraRooms && !preview && !!section;
-      screenSign(backdrop.visible ? section.label : null);
+      backdrop.visible = upgrades.extraRooms && !preview && !!meetingRoom;
+      screenSign(backdrop.visible ? meetingRoom.label : null);
     }
     rooms.push({ venue, lamp, update });
   }
@@ -264,9 +264,9 @@ export function buildAnnex({
   bot.p.rotation.y = 0.3;
   bot.p.position.y = 0.32;
   target(lobby, "Reception", 10.05, 1.65, 7.61, 4.23, 3.34, 2.55);
-  function animate(agents, t, reduce, sections, preview) {
+  function animate(agents, t, reduce, sections, preview, meetingRooms = sections) {
     for (const [index, { venue, lamp, update }] of rooms.entries()) {
-      update(sections[index], preview, sections.length);
+      update(sections[index], preview, sections.length, meetingRooms[index]);
       lamp.color.set(
         agents.some((a) => a.meeting && a.venue === venue) ? rose : 0x6fffa1,
       );

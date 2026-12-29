@@ -147,3 +147,28 @@ function tumble(worker, seat, slot, age) {
     );
   }
 }
+
+// A busy typist keeps its place. The others can work on laptops without
+// repeatedly closing them to swap seats. Reserve a landing through a slip
+// or descent and let minis waiting for a tool keep watching their screen.
+export function keyTurns(candidates, blocked) {
+  const turns = new Map();
+  const taken = new Set(blocked);
+  for (const { actor, typing, watching } of candidates) {
+    const perch = actor?.perch;
+    if (!perch) continue;
+    taken.add(perch.slot);
+    if (!perch.leaving && (typing || watching)) turns.set(actor, perch.slot);
+    else perch.leaving = true;
+  }
+  const nearby = candidates.filter(c => c.typing && !c.actor?.perch && c.spot < 4);
+  nearby.sort((a, b) => a.spot - b.spot);
+  for (const { actor, spot } of nearby) {
+    if (taken.size === 2) break;
+    const preferred = spot % 2;
+    const slot = taken.has(preferred) ? 1 - preferred : preferred;
+    taken.add(slot);
+    turns.set(actor, slot);
+  }
+  return turns;
+}

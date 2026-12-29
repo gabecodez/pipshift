@@ -11,14 +11,14 @@ const hooks = {
     window.updateOffice = async (count, reduced) => {
       reduce = reduced;
       await poll(live);
-      return window.inspectMotion(count, () => {
+      return window.inspectMotion(agents, count, () => {
         elapsed += 0.1;
         paintFrame(0.1);
       });
     };
   `,
   "world.js": `
-    window.inspectMotion = (count, step) => {
+    window.inspectMotion = (roster, count, step) => {
       // Skip rasterization between samples, but run every pose and route.
       const render = gl.render;
       gl.render = () => {};
@@ -29,12 +29,13 @@ const hooks = {
       }
       step();
       return {
+        desks: layout(roster).desks,
         waiting: [...arrivals.keys()],
         leaving: departures.filter(d => d.active).map(d => d.sessionId),
         talking: document.querySelectorAll('[data-chat="yes"]').length,
         workers: [...movement.actors].map(([id, a]) => ({
-          id, visible: a.visible, walking: !!a.leg, visit: a.visit?.key,
-          home: a.position.equals(a.home), onDesk: !!a.perch,
+          id, scale: a.scale, laptop: !!a.laptopTyping, visible: a.visible, walking: !!a.leg, visit: a.visit?.key,
+          home: a.position.equals(a.home), onDesk: !!a.perch, bay: a.perch?.bay, slot: a.perch?.slot,
         })),
       };
     };
@@ -123,13 +124,29 @@ try {
   await settle([...parents, ...crew.filter((_, i) => i % 3 !== 1)], 900);
   await settle([...parents, ...crew.reverse()], 1200);
   await settle([manager], 1800);
+  const siblings = Array.from({ length: 12 }, (_, i) => ({
+    ...manager, id: "helper-" + i, parentId: manager.id,
+  }));
+  for (const size of [2, 3, 6, 4, 1, 5, 8, 12, 3]) {
+    const family = [manager, ...siblings.slice(0, size)];
+    await settle(family, 650);
+    const state = await run(family, 1);
+    assert.equal(state.desks, 1);
+    assert.equal(state.workers.length, size + 1);
+    assert(state.workers.filter(w => w.id !== "a").every(w => w.scale === 0.52));
+    assert.equal(state.workers.filter(w => w.laptop).length, Math.max(0, size - 2));
+    const up = state.workers.filter(w => w.onDesk);
+    assert(up.length > 0 && up.length <= 2 && up.every(w => w.bay === 0));
+    assert.equal(new Set(up.map(w => w.slot)).size, up.length);
+  }
+  await settle([manager], 750);
   await run(team, 15);
   await settle([manager], 350);
   const reduced = await run(team, 1, true);
   assert(reduced.workers.every(w => w.visible && w.home && !w.walking));
   await settle(team, 1, true); // Arrival bookkeeping clears on the next frame.
   assert.deepEqual(errors, []);
-  console.log("Refresh, visits, 24 workers, overflow, reorder, hatch interruption and reduced motion passed.");
+  console.log("Refresh, visits, 24 workers, crowded desks, reorder, hatch interruption and reduced motion passed.");
 } finally {
   await browser.close();
 }

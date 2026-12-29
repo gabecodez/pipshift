@@ -125,7 +125,7 @@ The face and the UI live in different coordinate systems. The face has a positio
 
 ## How robots move safely
 
-`src/navigation.mjs` starts by grouping managers by project. Each project starts on a new row. It assigns helpers near their manager and adds overflow bays when the team grows.
+`src/navigation.mjs` starts by grouping managers by project. Each project starts on a new row. Only managers occupy cubicles. Helpers reserve individual floor spots at the same desk. Two can share the keyboard. Other typists use laptops on the floor. Large groups get more floor space without changing desk numbers.
 
 ### A trip to the kitchen
 

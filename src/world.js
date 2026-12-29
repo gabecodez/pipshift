@@ -17,7 +17,8 @@ import { seasonal } from "./seasonal.mjs";
 import { projectSigns } from "./project-signs.mjs";
 import { buildAnnex, createPippy } from "./annex.mjs";
 import { tailLayer } from "./tails.mjs";
-import { climb, onDesk } from "./mini-keys.mjs";
+import { climb, onDesk, keyTurns } from "./mini-keys.mjs";
+import { lapWork } from "./laptop.mjs";
 import { Keyboard } from "./keyboard.mjs";
 import { runRoundups } from "./roundup.mjs";
 import { speakPose, beckon, toddle, deskGesture } from "./play-poses.mjs";
@@ -49,6 +50,8 @@ import {
   visitPath,
   meetingPath,
   miniHome,
+  miniScale,
+  floorPlan,
 } from "./navigation.mjs";
 import { interiors, savedDesign } from "./interiors.mjs";
 import { deskPose } from "./activity.mjs";
@@ -788,6 +791,7 @@ function perchMini(worker, actor, perch, time, reduce) {
   onDesk(worker, perch, seats[perch.bay], time, reduce);
   const keyboard = keyboards[perch.bay];
   keyboard.occupied = true;
+  keyboard.blocked.add(perch.slot);
   if (perch.typing) keyboard.use(worker, actor, perch.slot, time);
 }
 function terminal(pc, i) {
@@ -1074,7 +1078,10 @@ function accessories(p, i, panels, cup) {
   };
 }
 
+const deskRoots = [];
 function desk(x, z, i, owner = room) {
+  // Keep each extra row independently hideable for laptop floor space.
+  if (i >= 2) owner = deskRoots[i] = group(owner);
   const p = group(owner, x, 0, z),
     c = colors[i % 4];
   p.scale.x = 0.95;
@@ -1236,6 +1243,10 @@ function robotAtSeat(i) {
 }
 seats.forEach(([x, z], i) => {
   if (!featuredDesk || i) desk(x, z, i);
+  if (deskRoots[i]) {
+    scene.attach(deskRoots[i]);
+    batch(deskRoots[i]);
+  }
 });
 // Render the actual dressed model into the wardrobe swatch before the room.
 let fitting, portrait;
@@ -1387,6 +1398,7 @@ function fitOffice(count) {
       const i = seats.length;
       seats.push([x, z]);
       desk(x, z, i, row);
+      batch(deskRoots[i]);
       const worker = robotAtSeat(i);
       worker.p.traverse((o) => (o.castShadow = false));
       pets.push(worker);
@@ -1429,6 +1441,7 @@ function loudness(position) {
 function place(worker, actor, dt, reduce) {
   worker.p.visible = actor.visible;
   worker.p.position.copy(actor.position);
+  if (!reduce && actor.leg && actor.hop) worker.p.position.y += actor.hop;
   if (actor.angle != null) {
     face(worker.p, actor.angle, dt, reduce);
     if (!reduce && dt > 0) {
@@ -1555,6 +1568,7 @@ function exits(t, dt, reduce, returning, closing) {
     const perch = a.perch && climb(a, a.home, null, null, false, dt, reduce);
     if (!perch) movement.update(a, a.home, waiting ? hatchVisit(a) : d.approach, dt, reduce);
     place(d, a, dt, reduce);
+    if (d.parentId != null) d.p.scale.setScalar(a.scale);
     d.active = a.visible;
     if (!d.active) continue;
     d.cup.visible = false;
@@ -1731,24 +1745,41 @@ function drawMinis(
   for (const manager of managers) {
     const crew = crews.get(manager.id);
     if (!crew) continue;
-    crew.forEach((a) => {
+    // Keep the old lanes clear until departing siblings reach the hatch.
+    const returning = departures.some(d => d.active && d.parentId === manager.id);
+    const desk = keyboards[slots.get(crew[0].id).bay];
+    const requests = crew.map(a => {
+      const actor = movement.actors.get(a.id);
+      const { bay, slot } = slots.get(a.id);
+      const home = returning && actor?.visible ? actor.home : miniHome(seats[bay], slot);
+      const interrupted = dialogue?.id === a.id || pats.has(a.id) || cheerFor(a, t) ||
+        agents.some(b => b !== a && talkingTogether(a, b));
+      const wants = !plans.has(a.id) && deskPose(a, interrupted) === "typing";
+      const waiting = actor && typeCall(actor, a, wants &&
+        (actor.laptopTyping || desk.wasTyping(actor, actor.perch?.slot)), dt);
+      const ready = actor?.visible && !actor.leg && !actor.visit && actor.home.equals(home) &&
+        actor.position.equals(home) && !arrivals.has(a.id);
+      return { actor, home, spot: slot, interrupted, typing: ready && wants && !waiting,
+        watching: ready && wants && waiting };
+    });
+    const turns = keyTurns(requests, desk.blocked);
+    crew.forEach((a, i) => {
       if (!minis[used]) {
         const m = robotAtSeat([3, 1, 2, 0][used % 4]);
-        m.p.scale.setScalar(0.52);
+        m.p.scale.setScalar(miniScale);
         m.p.traverse((o) => (o.castShadow = false));
         minis.push(m);
       }
       const m = minis[used++];
-      const { index, bay, slot } = slots.get(a.id);
+      const { index, bay } = slots.get(a.id);
       m.index = index;
       included[index] = m;
       m.dress(a);
-      const home = miniHome(seats[bay], slot);
-      const actor =
-        movement.actors.get(a.id) ??
-        movement.add(a.id, home, 0.52, arrivals.has(a.id) && !reduce);
-      // Pooled meshes may have been partway through a tiny hatch last frame.
-      m.p.scale.setScalar(actor.scale);
+      const { home, interrupted, typing, watching } = requests[i];
+      const actor = requests[i].actor ??
+        movement.add(a.id, home, miniScale, arrivals.has(a.id) && !reduce);
+      actor.family = manager.id;
+      m.p.scale.setScalar(miniScale);
       if (arrivals.has(a.id)) {
         if (reduce) {
           delete actor.pop;
@@ -1765,24 +1796,21 @@ function drawMinis(
       }
       const play = plans.get(a.id);
       const s = reduce ? 0 : t + used * 1.2;
-      const chatting = agents.some((b) => b !== a && talkingTogether(a, b));
       const host = movement.actors.get(chats.get(a.id));
       const chat = host && !arrivals.has(a.id) && !arrivals.has(chats.get(a.id)) &&
         host.visible && !host.leg && !host.visit && !host.perch ? {
           key: "chat:" + chats.get(a.id),
           path: visitPath(home, host.home, host.scale < 1 ? 1.25 : 1.95),
         } : null;
-      const interrupted =
-        dialogue?.id === a.id ||
-        chatting ||
-        pats.has(a.id) ||
-        cheerFor(a, t);
-      const wantsKeys = !play && deskPose(a, interrupted) === "typing";
-      const waiting = typeCall(actor, a, wantsKeys && keyboards[bay].wasTyping(actor, slot), dt);
-      const perch = climb(actor, home, bay, slot, wantsKeys && !waiting, dt, reduce, wantsKeys && waiting);
+      const slot = turns.get(actor);
+      const perch = climb(actor, home, bay, slot, slot != null && typing, dt, reduce,
+        slot != null && watching);
       if (!perch && !actor.pop)
         movement.update(actor, home, chat ?? play?.request, dt, reduce);
       place(m, actor, dt, reduce);
+      if (!returning && !actor.leg && actor.position.equals(home))
+        actor.floorSpot = requests[i].spot;
+      const laptop = !perch && (typing || watching);
       const dest = new T.Vector3(seats[bay][0] - 1.18, 0, seats[bay][1] - 0.16);
       const wave =
         m.p.visible && !actor.leg && !actor.visit && play?.reading == null
@@ -1794,11 +1822,8 @@ function drawMinis(
         !actor.visit &&
         !play &&
         !perch &&
-        !cheerFor(a, t) &&
         wave == null &&
-        dialogue?.id !== a.id &&
-        !chatting &&
-        !pats.has(a.id) && offDuty(a, completions.pending(a));
+        !interrupted && offDuty(a, completions.pending(a));
       const rest = deskBreak(actor, quiet, dt, index, reduce);
       const sleeping = rest === "nap";
       const pose = deskPose(a, interrupted || actor.leg || actor.visit);
@@ -1816,7 +1841,9 @@ function drawMinis(
               direction.z - m.p.position.z,
             )
           : 0.52 + (playing ? 0.42 * Math.sin(s * 3) : 0);
-        face(m.p, dialogue?.id === a.id ? orbit.yaw : heading, dt, reduce);
+        const spot = slots.get(a.id).slot;
+        const yaw = spot === 4 || spot === 5 ? -Math.sign(home.x) * 0.65 : spot % 2 ? -0.27 : 0.32;
+        face(m.p, dialogue?.id === a.id ? orbit.yaw : laptop ? yaw : heading, dt, reduce);
       }
       m.body.rotation.x = 0;
       m.body.rotation.z = 0;
@@ -1836,7 +1863,10 @@ function drawMinis(
       m.hands.forEach((h, k) => h.position.set(k ? 0.47 : -0.47, 1.34, 0.49));
       m.eyes.forEach((e) => (e.scale.y = sleeping ? 0.1 : 1));
       gaze.add(actor, m, sleeping || rest === "doze" ? "sleep" : dialogue?.id === a.id ? "dialogue"
-        : perch?.typing || perch?.watching ? "screen" : "free");
+        : laptop || perch?.typing || perch?.watching ? "screen" : "free");
+      lapWork(m, actor, s, dt, reduce, laptop, watching);
+      if (actor.laptopTyping && dt > 0)
+        audio.typing = Math.max(audio.typing, loudness(m.p.position));
       if (perch) perchMini(m, actor, perch, s, reduce);
       else if (
         !playing &&
@@ -1961,7 +1991,7 @@ function followWorker(all) {
   const worker = mini ? minis.find(m => m.index === i) : pets[i];
   if (!worker?.p.visible) return;
   const center = worker.p.position.clone();
-  center.y += mini ? 0.72 : 1.48;
+  center.y += mini ? 1.38 * worker.p.scale.y : 1.48;
   center.project(camera);
   const unit = Math.max((mini ? 4.6 : 7) / w, (mini ? 5 : 7.5) / h);
   const factor = (camera.right - camera.left) / (w * unit);
@@ -2245,9 +2275,20 @@ export function draw(all, t, dt, labels, reduce, demo) {
   kettle(reduce ? 0 : t);
   animateItems(reduce);
   const seating = layout(all);
-  const { managers: agents, slots, desks, bays, sections } = seating;
+  const meetingRooms = seating.sections;
+  // Keep the last occupied strip clear until the hatch return or move
+  // completes. Otherwise a shrinking crew can land inside a rebuilt desk.
+  const occupied = new Map();
+  function reserveFloor(actor) {
+    if (actor.floorSpot >= 6)
+      occupied.set(actor.family, Math.max(occupied.get(actor.family) ?? 0, actor.floorSpot + 1));
+  }
+  for (const actor of movement.actors.values()) reserveFloor(actor);
+  for (const d of departures) if (d.active) reserveFloor(d.actor);
+  const openFloor = floorPlan(seating, occupied);
+  const { managers: agents, slots, bays, sections } = seating;
   // Keep the floor beneath the last traveler until their row is empty.
-  let needed = desks;
+  let needed = sections.length * 2;
   const ids = new Set(all.map((a) => a.id));
   // A restored session reuses its body position if it was still lingering.
   for (const d of departures) {
@@ -2259,7 +2300,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
   }
   for (const id of arrivals.keys()) if (!ids.has(id)) arrivals.delete(id);
   for (const [id, a] of movement.actors) {
-    if (!ids.has(id) || a.scale !== (slots.has(id) ? 0.52 : 1)) {
+    if (!ids.has(id) || (a.scale < 1) !== slots.has(id)) {
       movement.traffic.remove(a);
       movement.actors.delete(id);
       continue;
@@ -2274,6 +2315,13 @@ export function draw(all, t, dt, labels, reduce, demo) {
       needed = Math.max(needed, 4 + 2 * Math.ceil((z - floorEnd) / pitch));
   }
   fitOffice(needed);
+  const movingOut = departures.some(d => d.active && occupied.has(d.parentId));
+  deskRoots.forEach((root, i) => {
+    const closing = !root.visible && movingOut;
+    const show = !openFloor.has(Math.floor(i / 2)) && (!closing || bays.includes(i));
+    if (show !== root.visible) gl.shadowMap.needsUpdate = true;
+    root.visible = show;
+  });
   if (focus) {
     const current = seating.groups.get(focus.key);
     if (!current || focus.start !== current.start || focus.end !== current.end)
@@ -2429,7 +2477,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
     if (!actor.visit && !arriving.has(i) && !hosting) completions.wave(agents[i], t);
   }
   followWorker(all);
-  animateAnnex(all, t, reduce, sections, preview);
+  animateAnnex(all, t, reduce, sections, preview, meetingRooms);
   greeting.hidden = !upgrades.reception || t >= helloUntil || !!dialogue;
   if (!greeting.hidden) {
     position(greeting, animateAnnex.secretary.p.position, 3.32);
@@ -2755,7 +2803,7 @@ export function draw(all, t, dt, labels, reduce, demo) {
       (!!actor?.visit && !actor.visit.key.startsWith("chat:"));
     if (!bubble.hidden) {
       typeBubble(bubble, message, t, reduce);
-      position(bubble, mini.p.position, 1.52, 15);
+      position(bubble, mini.p.position, 2.92 * mini.p.scale.y, 15);
     }
   }
   // Give help requests the clearest space. Lift overlapping bubbles by one line at a time.

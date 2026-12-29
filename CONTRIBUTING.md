@@ -19,7 +19,7 @@ Open the [homepage](http://127.0.0.1:8080/) or [demo office](http://127.0.0.1:80
 | `npm run check` | Runs both suites, then checks that the committed website pages and bundle match a fresh in-memory build. It leaves the working tree alone. |
 | `python3 -m unittest test_discovery test_continuity` | Runs just the session reader and handoff tests. |
 | `node --test test_navigation.mjs test_meetings.mjs test_roundup.mjs` | Runs the route, meeting and mini roundup tests. |
-| `node scripts/crew-smoke.mjs` | Exercises the WebGL office with a synthetic 24-agent roster, direct visits, overflow desks, interrupted hatch crossings and reduced motion. Requires Playwright Chromium. |
+| `node scripts/crew-smoke.mjs` | Exercises the WebGL office with a synthetic 24-agent roster, direct visits, crowded manager desks, interrupted hatch crossings and reduced motion. Requires Playwright Chromium. |
 | `node scripts/resize-smoke.mjs` | Checks Chromium screenshots between WebGL frames during window resizing. On Windows also compare both View menu graphics modes during normal use, resizing and maximization. |
 
 To test the bridge with synthetic data, run `python3 bridge.py serve --manual` and open [the local office](http://127.0.0.1:8765/). This disables discovery and leaves launching off. Use the [adapter examples](README.md#explicit-integrations) in another terminal. Port 8765 must be free. If an installed service already owns that port, the static demo and automated tests can run alongside it.
@@ -103,7 +103,7 @@ npm run check
 
 The print script checks the copy against its footer after fonts and images load. If a page overflows, shorten it or split the chapter. Check the cover and contents, test links, then unzip the kit and open `samples.html`. The ZIP manifest lives in `scripts/kit.py`. Commit regenerated editions in `docs/downloads/` with the sources. Pages builds the manuals again on every deployment. Updating a feature still requires a human edit to its chapter.
 
-Keep the seat plans in `projects.py` and `src/navigation.mjs` aligned. Use `python3 -m unittest test_projects` and `node --test test_navigation.mjs` for mixed project rosters and overflow desks.
+Keep the seat plans in `projects.py` and `src/navigation.mjs` aligned. Use `python3 -m unittest test_projects` and `node --test test_navigation.mjs` for mixed project rosters and crowded manager desks.
 
 Run `node scripts/office-smoke.mjs` after building to test the secretary, bookings and version notices with a synthetic roster and mocked GitHub releases. Keep room geometry in `src/annex.mjs`, routes in `src/navigation.mjs`, controls in `src/reception.mjs` and reservations in `office.py`. Test changes to `src/updates.mjs` with `node --test test_updates.mjs`.
 

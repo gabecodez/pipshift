@@ -8,21 +8,21 @@ from office import environment, Office
 
 
 class Projects(unittest.TestCase):
-    def test_sections_with_overflow_and_named_meetings(self):
+    def test_sections_with_siblings_and_named_meetings(self):
         rows = [dict(id=k, project=project, state="active") for k, project in
                 zip("abcdef", ("One", "Two", "One", "Three", "Two", "One"))]
         rows.extend(dict(id=str(i), parentId="b", state="active") for i in range(5))
         seats, rooms = projects.seating(rows)
-        self.assertEqual(seats, dict(a=1, c=2, f=3, b=5, e=6, d=9))
-        self.assertEqual(rooms, list("abcde"))
+        self.assertEqual(seats, dict(a=1, c=2, f=3, b=5, e=6, d=7))
+        self.assertEqual(rooms, list("abcd"))
         scene = environment(rows, "2", {"conference": True, "extraRooms": True})
         self.assertEqual(scene["yourDesk"], 5)
-        self.assertEqual(scene["cubicles"]["total"], 10)
-        self.assertEqual(len(scene["conferenceRooms"]), 5)
+        self.assertEqual(scene["cubicles"]["total"], 8)
+        self.assertEqual(len(scene["conferenceRooms"]), 4)
         office = Office()
         office.configure({"conference": True, "extraRooms": True})
         result = office.act(dict(id="d", action="meet", invite=["b"]), rows)
-        self.assertEqual(result[1]["venue"], "e")
+        self.assertEqual(result[1]["venue"], "d")
         office.act(dict(id="a", action="project", project="Three"), rows)
         self.assertEqual(office.view(rows)[0]["project"], "Three")
         office.act(dict(id="a", action="project", project=""), rows)

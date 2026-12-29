@@ -12,9 +12,22 @@ const aisle = (row) => rowZ(row) + 4.96;
 export const floorEnd = aisle(1) + 2.03;
 const point = (x, z) => new Vector3(x, 0, z);
 const rowOf = (pos) => Math.floor((pos.z - rowZ(0) + 1.7) / pitch);
-export function miniHome(seat, slot) {
-  return point(seat[0] + (slot ? -0.76 : -1.95), seat[1] + 2.14);
+// Two clear landing sites at the desk, two in front and two along
+// the outside wall. Keep the chair approach and the central aisle open.
+export const miniScale = 0.52;
+const floorCapacity = 20;
+export function miniHome([x, z], slot) {
+  if (slot < 4)
+    return point(x + (slot % 2 ? -0.76 : -1.95), z + (slot < 2 ? 2.14 : 3.36));
+  if (slot < 6)
+    return point(x + (x < 0 ? -3.10 : 2.78), z + (slot === 4 ? 2.12 : 3.33));
+  // Larger families get open floor between their desk and the next row.
+  const n = slot - 6;
+  const row = Math.floor(n / floorCapacity) + 1;
+  return point(x - 1.86 + (n % 4) * 1.24,
+    z + row * pitch - 1.59 + Math.floor((n % floorCapacity) / 4) * 1.24);
 }
+
 // A wandering mini uses the cross aisle. Its sibling takes a shorter path
 // away from the other bay, leaving room for the manager to step out.
 export function playPath(home, slot, destination, lastRow = 1) {
@@ -222,19 +235,23 @@ export class Traffic {
   }
   canStart(who, path, scale = 1) {
     const radius = 1.03 * scale;
-    for (const [id, other] of this.claims)
-      if (
-        id !== who &&
-        // Short play trips keep a clear way back when the manager calls.
-        (conflicts(
+    for (const [id, other] of this.claims) {
+      if (who === id) continue;
+      // A mini can vault a seated sibling. Neither the landing nor the
+      // path of another moving robot may be shared.
+      if (who.family != null && who.family === id.family && !id.leg &&
+          !id.visit && other.path.length === 1 &&
+          !conflicts([path.at(-1)], other.path, radius + other.radius)) continue;
+      // Short play trips keep a clear way back when the manager calls.
+      if (conflicts(
           path,
           id.visit?.reserveReturn ? id.visit.path : other.path,
           radius + other.radius,
         ) ||
           // An absent visitor still needs their chair for the return leg.
           (id.visit && conflicts(path, [id.home], radius + other.radius)))
-      )
         return false;
+    }
     return true;
   }
   start(who, path, scale = 1) {
@@ -252,6 +269,15 @@ export class Traffic {
       path.shift();
     } else position.addScaledVector(dir, step / distance);
     path[0] = position;
+    if (who.family != null) {
+      who.hop = 0;
+      for (const other of this.claims.keys()) {
+        if (other === who || other.family !== who.family || other.leg) continue;
+        const distance = position.distanceTo(other.position);
+        const lift = Math.min(1, Math.max(0, (1.12 - distance) / 0.54));
+        who.hop = Math.max(who.hop, 1.65 * lift * (2 - lift));
+      }
+    }
     return Math.atan2(dir.x, dir.z);
   }
   moving(who) {
@@ -262,8 +288,7 @@ export class Traffic {
   }
 }
 
-// Distribute overflow crews into unused pairs of bays instead of stacking
-// more minis in the aisle. Reserve each manager's own bays first.
+// Only managers consume cubicles. The slot is a floor position within a family.
 export function layout(agents) {
   const managers = agents.filter((a) => a.parentId == null);
   const slots = new Map();
@@ -299,20 +324,50 @@ export function layout(agents) {
       (group.name || "General") + (number > 1 ? " · " + number : "");
     for (const i of group.members) bays[i] = desks++;
     for (const seat of group.members) {
-      let bay = bays[seat],
-        index = 0;
-      for (const a of crews.get(managers[seat].id) ?? []) {
-        if (index === 2) {
-          bay = desks++;
-          index = 0;
-        }
-        Object.assign(slots.get(a.id), { bay, slot: index++ });
-      }
+      // Keep the same floor spots when a poll merely reorders the siblings.
+      const crew = [...(crews.get(managers[seat].id) ?? [])];
+      crew.sort((a, b) => String(a.id).localeCompare(String(b.id)));
+      crew.forEach((a, slot) => Object.assign(slots.get(a.id), { bay: bays[seat], slot }));
     }
     group.end = Math.ceil(desks / 2);
     while (sections.length < group.end) sections.push(group);
   }
   return { managers, slots, desks, crews, bays, sections, groups };
+}
+
+// Preserve the logical desk numbers used by the bridge. Only the scene
+// needs to know about the extra strips of bare floor for very large crews.
+export function floorPlan(seating, occupied = new Map()) {
+  const { sections, managers, crews, slots, bays, groups } = seating;
+  const padding = new Map();
+  managers.forEach((manager, i) => {
+    const count = Math.max(occupied.get(manager.id) ?? 0, crews.get(manager.id)?.length ?? 0);
+    if (count <= 6) return;
+    const row = Math.floor(bays[i] / 2);
+    padding.set(row, Math.max(padding.get(row) || 0, Math.ceil((count - 6) / floorCapacity)));
+  });
+  const open = new Set();
+  if (!padding.size) return open;
+  const starts = [];
+  const expanded = [];
+  for (const [i, section] of sections.entries()) {
+    starts.push(expanded.length);
+    expanded.push(section);
+    for (let j = 0; j < (padding.get(i) ?? 0); j++) {
+      open.add(expanded.length);
+      expanded.push(section);
+    }
+  }
+  starts.push(expanded.length);
+  for (const group of groups.values()) {
+    group.start = starts[group.start];
+    group.end = starts[group.end];
+  }
+  const physical = bay => starts[Math.floor(bay / 2)] * 2 + bay % 2;
+  seating.bays = bays.map(physical);
+  for (const spot of slots.values()) spot.bay = physical(spot.bay);
+  seating.sections = expanded;
+  return open;
 }
 
 export function relocate(home, dest) {

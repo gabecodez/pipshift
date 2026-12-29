@@ -12,7 +12,7 @@ function model(scene) {
     feet: [new Group(), new Group()] };
 }
 
-test("siblings from a shared desk and an overflow row enter one at a time before the manager exits", () => {
+test("siblings returning from different rows enter one at a time before the manager exits", () => {
   const scene = new Group(), host = model(scene), office = new OfficeTraffic();
   const chair = new Vector3(columns[0] + chairX, 0, rowZ(0) + chairZ);
   const manager = office.add(0, chair, 1, false);

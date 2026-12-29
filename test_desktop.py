@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import bridge
-from desktop.runtime import LocalOffice, local_page, office_running
+from desktop.runtime import LocalOffice, issue_link, local_page, office_running
 
 
 class DesktopTest(unittest.TestCase):
@@ -85,6 +85,14 @@ class DesktopTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Cannot open"):
                 with LocalOffice():
                     self.fail("Unexpected server")
+
+    def test_report_can_only_open_the_project_issue_editor(self):
+        url = "https://github.com/gabecodez/pipshift/issues/new?title=Flash&body=One%0ATwo%23"
+        self.assertTrue(issue_link(url))
+        for bad in (url.replace("github.com", "github.com.example"), url.replace("pipshift", "other"),
+                    url.replace("https:", "http:"), url + "&labels=x", url + "&body=extra",
+                    url + "#fragment", url + "x" * 2000, url.split("&")[0], url.split("One")[0]):
+            self.assertFalse(issue_link(bad))
 
     def test_desktop_navigation_stays_inside_the_office(self):
         for url in [bridge.LOCAL, bridge.LOCAL + "/", bridge.LOCAL + "/?demo"]:

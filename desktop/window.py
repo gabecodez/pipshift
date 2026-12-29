@@ -11,7 +11,7 @@ import bridge
 from desktop import update_ui
 from desktop.graphics import configure
 from desktop.updates import CLICK
-from desktop.runtime import LocalOffice, local_page
+from desktop.runtime import LocalOffice, issue_link, local_page
 
 GUIDE = "https://github.com/gabecodez/pipshift"
 
@@ -101,6 +101,8 @@ class Window(QMainWindow):
                 update_ui.start(self, url.toString()[len(CLICK):])
             elif local_page(url.toString()):
                 self.home()
+            elif local_page(self.page.url().toString()) and issue_link(bytes(url.toEncoded()).decode("ascii")):
+                QDesktopServices.openUrl(url)
             else:
                 external(url)
 

@@ -81,6 +81,30 @@ try {
     await page.waitForSelector("#reception");
   };
   const only = process.env.OFFICE_TEST;
+  if (!only || only === "report") {
+    await page.goto(base + "?demo");
+    await page.click("#settings");
+    await click("Report a bug");
+    const review = page.getByRole("button", { name: "Review on GitHub" });
+    assert(await review.isDisabled());
+    await page.getByLabel("Short summary").fill("Office flashes");
+    const details = page.getByLabel("What went wrong?");
+    await details.fill("🐛".repeat(200));
+    assert(await review.isDisabled());
+    await details.fill("Resize & zoom #1");
+    // Intercept the draft locally. Never send a test report to GitHub.
+    await page.evaluate(() => window.open = (...args) => window.draft = args);
+    await review.click();
+    const [href, target, options] = await page.evaluate(() => window.draft);
+    const draft = new URL(href);
+    assert.equal(draft.origin + draft.pathname, "https://github.com/gabecodez/pipshift/issues/new");
+    assert.equal(draft.searchParams.get("title"), "[Bug] Office flashes");
+    assert(draft.searchParams.get("body").startsWith("Resize & zoom #1\n\n### Environment\nPipshift "));
+    assert.equal(target, "_blank");
+    assert.equal(options, "noopener,noreferrer");
+    await click("Back to settings");
+    await page.click("#close");
+  }
   if (only === "ack") {
     team[0].state = "done";
     team[0].output = "A long report with test results. ".repeat(100);

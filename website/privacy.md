@@ -10,6 +10,10 @@ The homepage checks platform and processor information in your browser to sugges
 
 By default, the office requests the latest public release from GitHub at startup and daily. GitHub receives the usual network information, including your IP address. The check sends no bridge credentials, cookies, prompts or agent data. Embedded previews skip checks. Turn automatic checks off in **Settings**. You can still check manually. On desktop, choosing **Update now** requests release metadata, a signed manifest and the archive for your OS and processor from GitHub and its download servers. The download identifies the selected platform. Pipshift verifies the archive locally and keeps a backup of the old app beside the installation. Closing an office for an update clears its in-memory state.
 
+## Bug reports
+
+**Settings → Report a bug** keeps your draft in the open panel until you choose **Review on GitHub**. That opens GitHub with the text you typed, Pipshift version, client type and operating system in the URL, which may remain in browser history. Pipshift attaches no logs, files or chats. GitHub publishes the issue under your account when you choose **Create**. Leave private information out of the draft.
+
 ## Connecting an office
 
 The local bridge saves four office upgrade switches in its configuration folder under `pipshift/office.json`. The demo saves its own switches in your browser. An Orca journal can identify hosted Codex and OpenCode sessions. To match agents communicating, the bridge can read recent events from corresponding local Codex session files under Orca’s account folders. It matches thread IDs and task paths locally. The conversation cue shares the peer’s office ID with connected clients and excludes the message body.

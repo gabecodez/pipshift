@@ -56,6 +56,7 @@
 <a class="level-3" href="#let-agents-choose-their-style">Let agents choose their style</a>
 <a class="level-2" href="#start-your-office">Start your office</a>
 <a class="level-3" href="#desktop-app">Desktop app</a>
+<a class="level-3" href="#report-a-bug">Report a bug</a>
 <a class="level-3" href="#release-notifications">Release notifications</a>
 <a class="level-3" href="#mobile-preview">Mobile preview</a>
 <a class="level-3" href="#web-and-command-line">Web and command line</a>
@@ -177,6 +178,8 @@
 <p>Use <strong>Office → Demo office</strong> to explore with a simulated crew, <strong>Office → Local office</strong> to return, or <strong>Office → Open in browser</strong> to use the same live sessions in a browser. <strong>View → Always on top</strong> keeps the window visible over your editor. Browser and desktop preferences are stored separately. Speech support depends on the runtime. Use a compatible browser if desktop speech recognition is unavailable.</p>
 <p>Quitting the window that started the bridge ends its local server and clears in-memory chats and notes. Minimize that window to keep them running. For integrations that need a private bridge token, start the CLI bridge first and then open the app.</p>
 <p><strong>Windows flicker</strong> — For an immediate workaround, choose <strong>Office → Open in browser</strong> and minimize the desktop window. If the desktop still flashes with the window stationary, select <strong>View → Graphics compatibility mode (after restart)</strong>. Save any chat text you need, then quit and reopen Pipshift. This switches the window to OpenGL and can increase CPU usage. Uncheck it and reopen to return to the default. If the office fails to start in compatibility mode, the next launch tries the default automatically.</p>
+<h3 id="report-a-bug">Report a bug</h3>
+<p>Open <strong>Settings → Report a bug</strong>. Enter a short summary and describe what you did, what you expected and what happened. <strong>Review on GitHub</strong> opens a draft with that text, the app version, client type and operating system. Sign in to GitHub, review the draft and choose <strong>Create</strong> to publish the issue. Anyone can read it. Keep credentials, private chats and identifying project details out of reports.</p>
 <h3 id="release-notifications">Release notifications</h3>
 <p>From 0.7.0 onward, the office checks GitHub for a newer stable release on startup and daily while open. In <strong>Settings</strong>, turn off automatic checks or use <strong>Check for updates</strong> at any time. The desktop Help menu also offers a manual check. The embedded homepage previews skip these requests.</p>
 <p><strong>Remind me later</strong> waits a day. <strong>Skip this version</strong> hides that release until a manual check or a newer version. In desktop versions starting with 0.8.0, <strong>Update now</strong> downloads the matching package, verifies its signed checksum, tests it and restarts Pipshift in place. Keep the app in its own writable folder with at least 2 GB free. The installer waits for your click. If a local agent is busy, retry after it finishes. If quitting would clear in-memory chats, notes or registrations, Pipshift asks before restarting.</p>

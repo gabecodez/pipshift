@@ -5,9 +5,18 @@ import os
 import secrets
 import sys
 from threading import Thread
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlsplit
 
 import bridge
+
+
+def issue_link(url):
+    """Only accept the public issue composer for this repository."""
+    if (len(url) > 2000 or not url.startswith("https://github.com/gabecodez/pipshift/issues/new?")
+            or "#" in url):
+        return False
+    fields = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+    return [key for key, _ in fields] == ["title", "body"] and all(value.strip() for _, value in fields)
 
 
 def office_running():

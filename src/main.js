@@ -8,6 +8,7 @@ import { layout } from "./navigation.mjs";
 import { projectDirectory, projectPicker } from "./directory.mjs";
 import { version } from "../package.json";
 import { installUpdates } from "./updates.mjs";
+import { reportBug } from "./bug-report.mjs";
 import { reception, expireBookings, briefing } from "./reception.mjs";
 import { agentGallery } from "./agent-gallery.mjs";
 import { harnessPicker, launchNote, displayName } from "./create.mjs";
@@ -2263,6 +2264,10 @@ $("#settings").onclick = () => {
     });
   design.after(items);
   if (updateSettings) items.after(updateSettings(section));
+  items.after(action(section, "Report a bug", () => reportBug({
+    panel, section, append, action, version, mobile: PIPSHIFT_MOBILE,
+    back: () => $("#settings").click(),
+  }), "row"));
   design.before(action(section, "Replay setup guide", setupTour, "row"));
   $("#motion").checked = reduce;
   $("#motion").onchange = (e) => {

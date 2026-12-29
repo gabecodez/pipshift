@@ -114,6 +114,10 @@ Quitting the window that started the bridge ends its local server and clears in-
 
 **Windows flicker** — For an immediate workaround, choose **Office → Open in browser** and minimize the desktop window. If the desktop still flashes with the window stationary, select **View → Graphics compatibility mode (after restart)**. Save any chat text you need, then quit and reopen Pipshift. This switches the window to OpenGL and can increase CPU usage. Uncheck it and reopen to return to the default. If the office fails to start in compatibility mode, the next launch tries the default automatically.
 
+### Report a bug
+
+Open **Settings → Report a bug**. Enter a short summary and describe what you did, what you expected and what happened. **Review on GitHub** opens a draft with that text, the app version, client type and operating system. Sign in to GitHub, review the draft and choose **Create** to publish the issue. Anyone can read it. Keep credentials, private chats and identifying project details out of reports.
+
 ### Release notifications
 
 From 0.7.0 onward, the office checks GitHub for a newer stable release on startup and daily while open. In **Settings**, turn off automatic checks or use **Check for updates** at any time. The desktop Help menu also offers a manual check. The embedded homepage previews skip these requests.

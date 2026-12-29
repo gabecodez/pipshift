@@ -280,7 +280,7 @@ Start with a single test desk. Change one variable at a time. Keep the original 
 
 ### Before reporting an issue
 
-Record the platform, app version, connection mode and smallest sequence that reproduces the problem. Replace project names and excerpts with invented examples. Remove tokens before sharing a screenshot or log in [GitHub Issues](https://github.com/gabecodez/pipshift/issues).
+Open **Settings → Report a bug** and describe the shortest way to reproduce the problem. Use invented examples and omit secrets. **Review on GitHub** sends the draft, platform and app version to [GitHub Issues](https://github.com/gabecodez/pipshift/issues). Sign in and select **Create** to publish it.
 
 ## Know what stays behind
 
